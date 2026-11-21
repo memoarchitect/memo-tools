@@ -91,6 +91,8 @@ export interface KindRegistryEntry {
      * ontology's own kinds.
      */
     extension?: { name: string; label: string };
+    /** The colour a `KindRendering` gives this kind itself; `colorOf` resolves the one it is drawn in. */
+    color?: string;
     /**
      * Names of the attributes the definition's own body declares.
      *
@@ -295,10 +297,16 @@ export class KindRegistry {
      */
     withProjectExtensionsFromApi(api: ApiModel, fileOf: (element: ApiElement) => string): KindRegistry {
         const discovered = new KindRegistry();
-        const { kinds, views } = apiKindEntries(api, fileOf, 'project');
+        const { kinds, views, colors } = apiKindEntries(api, fileOf, 'project');
         for (const view of views) discovered.registerViewDefinition(view.name, view.defaults, view.superType);
         for (const kind of kinds) discovered.register({ ...kind, origin: 'project' });
-        return this.extendedWith(discovered);
+        const extended = this.extendedWith(discovered);
+        // A project's `KindRendering` recolours a kind the ontology declares as well as its own.
+        for (const [name, color] of colors) {
+            const entry = extended.kinds.get(name);
+            if (entry) extended.kinds.set(name, { ...entry, color });
+        }
+        return extended;
     }
 
     /** A copy of this registry extended with the kinds a project discovered. */
@@ -371,6 +379,20 @@ export class KindRegistry {
      * Only the fields relationship legality needs — chiefly superType, which
      * carries the specialization chain that conformance walks.
      */
+    /**
+     * The colour a kind is drawn in: its own `KindRendering`, else the nearest supertype's along the primary
+     * specialization chain. Undefined when nothing up the chain declares one.
+     */
+    colorOf(name: string): string | undefined {
+        const seen = new Set<string>();
+        for (let current = this.kinds.get(name); current && !seen.has(current.name);
+            current = current.superType ? this.kinds.get(current.superType.split('::').pop()!) : undefined) {
+            seen.add(current.name);
+            if (current.color) return current.color;
+        }
+        return undefined;
+    }
+
     toDefinitionDTOs(): KindDefinitionDTO[] {
         return Array.from(this.kinds.values()).map(entry => ({
             name: entry.name,
@@ -383,6 +405,7 @@ export class KindRegistry {
             namespace: entry.namespace,
             origin: entry.origin ?? 'ontology',
             ...(entry.extension ? { extension: entry.extension } : {}),
+            ...(this.colorOf(entry.name) ? { color: this.colorOf(entry.name) } : {}),
         }));
     }
 

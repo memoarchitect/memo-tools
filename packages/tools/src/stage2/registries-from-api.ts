@@ -175,8 +175,11 @@ export function apiKindEntries(
     include?: (namespace: ApiElement) => boolean,
 ): {
     kinds: KindRegistryEntry[]; views: ApiViewDefinition[]; viewpoints: ApiViewpointUsage[];
+    /** The colour each `KindRendering` gives a kind, by the kind's declared name. */
+    colors: Map<string, string>;
 } {
     const kinds: KindRegistryEntry[] = [];
+    const colors = new Map<string, string>();
     const views: ApiViewDefinition[] = [];
     const viewpoints: ApiViewpointUsage[] = [];
     const walk = (pkg: ApiElement, path: string[], file: string, extension?: KindRegistryEntry['extension']) => {
@@ -198,6 +201,14 @@ export function apiKindEntries(
                     if (key && api.value(attribute['@id']) && facts[key] !== undefined) defaults[key] = facts[key];
                 }
                 views.push({ name: memberName, defaults, superType: superTypes(api, member)[0] });
+                continue;
+            }
+            if (type === 'PartUsage') {
+                const typeElement = api.types(member['@id'])[0];
+                if (typeElement && api.name(typeElement['@id']) === 'KindRendering') {
+                    const facts = apiDefinitionFacts(api, member).attributes;
+                    if (facts.kindName && facts.kindColor) colors.set(facts.kindName, facts.kindColor);
+                }
                 continue;
             }
             if (type === 'ViewpointUsage') {
@@ -239,7 +250,11 @@ export function apiKindEntries(
     const roots = rootPackages(api, role, include);
     const extensions = extensionsOf(api, roots, fileOf);
     for (const pkg of roots) walk(pkg, [], fileOf(pkg), extensions.get(pkg));
-    return { kinds, views, viewpoints };
+    for (const kind of kinds) {
+        const color = colors.get(kind.name);
+        if (color) kind.color = color;
+    }
+    return { kinds, views, viewpoints, colors };
 }
 
 /** Every relationship type the handoff's connection and allocation definitions declare. */

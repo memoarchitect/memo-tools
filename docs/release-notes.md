@@ -4,6 +4,8 @@ Versioned under [semantic versioning](https://semver.org/). Before 1.0 a breakin
 
 ## Unreleased
 
+- **Added.** `registries.kinds[].color`: the colour the ontology's `KindRendering` gives a kind, resolved through its supertypes (`KindRegistry.colorOf`). Every application reading the model draws a kind alike.
+- **Removed.** `LAYER_COLORS`, memo-tools' own layer palette. A layer the ontology gives no `LayerRendering` has an empty `color`, and a client draws it in the colour its kinds share.
 - **Added.** `ValidationResult.ruleResults`: for each rule the ontology evaluates, the subjects it judged and how many failed, so a report can say satisfied, partly or not met (`ruleStatus`). `memo validate --format json` includes it.
 - **Added.** `element:move-package` takes `targetPart`: the element's declaration moves into that part's body, which is how a loose part is placed in its tree. A move that would leave a relationship naming the element unresolved is refused.
 - **Added.** `memo.user.yaml` keeps `hiddenLayers` (method layers a person hid from Architect's sidebar, by declared name) and `foldedGroups` (the sidebar groups they folded).

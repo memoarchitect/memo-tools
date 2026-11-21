@@ -14,7 +14,6 @@ import type {
     ExplorerPlacement, LayerPalette, OntologyKindInfo, OntologyLayerInfo, OntologyPackageInfo,
     OntologyRelationshipInfo,
 } from '../model/ontology-loader.js';
-import { LAYER_COLORS } from '../model/ontology-loader.js';
 import type { ApiElement, ApiModel } from './api-model.js';
 import { apiDefinitionFacts } from './build-from-api.js';
 import { apiRelationshipEntries } from './registries-from-api.js';
@@ -193,7 +192,9 @@ function buildLayers(definitions: readonly Declared[], sysmlDir: string): Ontolo
         layers.push({
             id,
             label: id.charAt(0).toUpperCase() + id.slice(1).replace(/-/g, ' '),
-            color: LAYER_COLORS[id] ?? '#6B7280',
+            // Empty unless the ontology's `LayerRendering` gives this layer a colour; a client then draws the
+            // layer in the colour its kinds share.
+            color: '',
             kindCount: kinds.length,
             kinds,
         });

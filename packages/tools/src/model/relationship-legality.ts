@@ -132,6 +132,8 @@ export interface KindDefinitionDTO {
      * ontology's own kinds.
      */
     extension?: { name: string; label: string };
+    /** The colour every view draws this kind in, resolved through its supertypes from the ontology's `KindRendering`. */
+    color?: string;
 }
 
 /** Both ontology registries in serializable form, as shipped to the client. */
