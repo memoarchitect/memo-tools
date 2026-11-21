@@ -52,6 +52,8 @@ const moveIntoGroupingPackage = (root: string, request: Parameters<typeof writer
     writer.moveIntoGroupingPackage(root, request, outlines());
 const moveElementToPackage = (root: string, request: Parameters<typeof writer.moveElementToPackage>[1], index: IrIdentityIndex) =>
     writer.moveElementToPackage(root, request, index, outlines());
+const moveElementIntoPart = (root: string, request: Parameters<typeof writer.moveElementIntoPart>[1], index: IrIdentityIndex) =>
+    writer.moveElementIntoPart(root, request, index, outlines());
 const saveElementToFile = (root: string, element: Parameters<typeof save>[1]) => save(root, element, undefined, outlines());
 
 let projectRoot: string;
@@ -367,6 +369,47 @@ describe.runIf(compilerConfigured)('a grouping package inside a usage body', () 
         expect(result.success).toBe(false);
         expect(result.error).toContain('cannot group itself');
         expect(readProjectFile('model/ui.sysml')).toContain('part btnBack : UIElement {');
+    });
+});
+
+describe.runIf(compilerConfigured)('moveElementIntoPart', () => {
+    it('places a loose part in the body of its parent, and gives a part written without a body one', async () => {
+        writeProjectFile('model/plant.sysml', PROJECT);
+        const index = await compile();
+
+        const result = await moveElementIntoPart(projectRoot, {
+            elementId: 'Plant::valve', irIdentity: index.byMemoElement['Plant::valve'],
+            sourceFile: 'model/plant.sysml', targetFile: 'model/plant.sysml', targetPart: 'Plant::pump',
+        }, index);
+
+        expect(result.success).toBe(true);
+        const { built } = await build();
+        expect(built.elements.get('Plant::pump::valve')?.owner).toBe('Plant::pump');
+        expect(built.elements.get('Plant::valve')).toBeUndefined();
+        // The declaration moves verbatim.
+        expect(readProjectFile('model/plant.sysml')).toContain('attribute :>> note = "valve"');
+
+        writeProjectFile('model/plant.sysml', 'package Plant {\n    part pump : Component;\n    part valve : Component;\n}\n');
+        const bare = await compile();
+        const placed = await moveElementIntoPart(projectRoot, {
+            elementId: 'Plant::valve', irIdentity: bare.byMemoElement['Plant::valve'],
+            sourceFile: 'model/plant.sysml', targetFile: 'model/plant.sysml', targetPart: 'Plant::pump',
+        }, bare);
+        expect(placed.success).toBe(true);
+        expect((await build()).built.elements.get('Plant::pump::valve')?.owner).toBe('Plant::pump');
+    });
+
+    it('moves a part into a parent declared in another file', async () => {
+        writeProjectFile('model/plant.sysml', 'package Plant {\n    part pump : Component {\n    }\n}\n');
+        writeProjectFile('model/loose.sysml', 'package Loose {\n    part valve : Component;\n}\n');
+        const index = await compile();
+        const result = await moveElementIntoPart(projectRoot, {
+            elementId: 'Loose::valve', irIdentity: index.byMemoElement['Loose::valve'],
+            sourceFile: 'model/loose.sysml', targetFile: 'model/plant.sysml', targetPart: 'Plant::pump',
+        }, index);
+        expect(result.success).toBe(true);
+        expect(readProjectFile('model/loose.sysml')).not.toContain('valve');
+        expect((await build()).built.elements.get('Plant::pump::valve')?.owner).toBe('Plant::pump');
     });
 });
 

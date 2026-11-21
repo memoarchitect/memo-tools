@@ -9,7 +9,7 @@
 
 import { validateModelConstraints } from './model-constraints.js';
 import type { MemoModel } from '../model/semantic.js';
-import type { Violation, ValidationResult, ViolationRuleProvenance } from './types.js';
+import type { RuleResult, Violation, ValidationResult, ViolationRuleProvenance } from './types.js';
 import type { EffectiveRule } from '../model/methodology-resolver.js';
 import type { CompiledConstraint } from './constraint-eval.js';
 import { evaluateConstraintSubjects } from './constraint-eval.js';
@@ -99,6 +99,7 @@ export function validateModel(
     const nativeViolations: Violation[] = [];
     let nativePassed = 0;
     let nativeVacuous = 0;
+    const ruleResults: Record<string, RuleResult> = {};
     // A constraint carrying a non-native `evaluator` is a first-class rule
     // whose predicate a TypeScript function computes — AR-IBD-001, AR-EXCH-001 and AR-EXCH-002. Its violations come from the built-in validator above, so it
     // is skipped here, but it still has to be counted: skipping it silently
@@ -122,6 +123,7 @@ export function validateModel(
             : (element: import('../model/semantic.js').MemoElement) => own(element) && (!methodologyScope || methodologyScope(element));
         const { violations, subjectCount } = evaluateConstraintSubjects(
             constraint, constraint.ast, model, kindRegistry, subjectScope, workspace?.foreign);
+        ruleResults[constraint.id] = { subjects: subjectCount, failed: new Set(violations.map(violation => violation.elementId)).size };
         if (subjectCount === 0) nativeVacuous++;
         else if (violations.length === 0) nativePassed++;
         nativeViolations.push(...violations);
@@ -154,6 +156,7 @@ export function validateModel(
         rulesEvaluated: BUILTIN_RULE_IDS.length + nativeConstraints.length,
         rulesPassed: builtinPassed + delegatedPassed + nativePassed,
         rulesVacuous: nativeVacuous,
+        ruleResults,
         timestamp: Date.now(),
     };
 }

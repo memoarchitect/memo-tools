@@ -53,6 +53,21 @@ export interface ViolationRuleProvenance {
     sourceFile?: string;
 }
 
+/** One rule over one scope: the subjects it judged and the ones that failed it. */
+export interface RuleResult {
+    subjects: number;
+    failed: number;
+}
+
+/** Satisfied, partly or not met, or `untested` when the rule judged nothing. */
+export type RuleStatus = 'satisfied' | 'partly' | 'not' | 'untested';
+
+export function ruleStatus(result: RuleResult): RuleStatus {
+    if (result.subjects === 0) return 'untested';
+    if (result.failed === 0) return 'satisfied';
+    return result.failed >= result.subjects ? 'not' : 'partly';
+}
+
 /** Validation result for the entire model */
 export interface ValidationResult {
     /** All violations found */
@@ -62,6 +77,12 @@ export interface ValidationResult {
      * (`memo validate --workspace`). Present when the model declares a System.
      */
     byWorkspace?: Record<string, ValidationResult>;
+    /**
+     * Per rule the ontology evaluates natively: how many subjects it judged and how many of them failed.
+     * A rule is satisfied when none failed, partly when some did and not met when all did; a rule with no
+     * subject tested nothing, which is none of the three.
+     */
+    ruleResults?: Record<string, RuleResult>;
     /** Total rules evaluated */
     rulesEvaluated: number;
     /** Rules that ran on at least one subject and raised no violation */

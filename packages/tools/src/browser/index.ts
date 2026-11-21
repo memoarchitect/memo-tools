@@ -34,6 +34,7 @@ export * from '../import/import-sources.js';
 export * from '../import/recipes.js';
 export * from '../import/column-mapper.js';
 export type * from '../validator/types.js';
+export { ruleStatus } from '../validator/types.js';
 export type * from '../protocol/messages.js';
 export type { StandardsReport } from '../dhf/standards-report.js';
 export { layersWithRules, standardsWithRules, rulesSelectedBy } from '../model/methodology-resolver.js';

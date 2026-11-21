@@ -4,6 +4,8 @@ Versioned under [semantic versioning](https://semver.org/). Before 1.0 a breakin
 
 ## Unreleased
 
+- **Added.** `ValidationResult.ruleResults`: for each rule the ontology evaluates, the subjects it judged and how many failed, so a report can say satisfied, partly or not met (`ruleStatus`). `memo validate --format json` includes it.
+- **Added.** `element:move-package` takes `targetPart`: the element's declaration moves into that part's body, which is how a loose part is placed in its tree. A move that would leave a relationship naming the element unresolved is refused.
 - **Added.** `memo.user.yaml` keeps `hiddenLayers` (method layers a person hid from Architect's sidebar, by declared name) and `foldedGroups` (the sidebar groups they folded).
 - **Added.** A kind an extension declares names its extension (`extension: { name, label }` on the kind registry and on `registries.kinds`): the extension's folder and the label its package's `@MemoIdentity` states.
 

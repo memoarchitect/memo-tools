@@ -30,7 +30,7 @@ import {
 } from '../model/ir-identity.js';
 import { commitSource } from './persistor.js';
 import {
-    dedent, insertIntoBody, locateContainers, locatePackages, removedLine, removeLine, spliceIndented,
+    dedent, insertIntoBody, insertIntoContainer, locateContainers, locatePackages, removedLine, removeLine, spliceIndented,
 } from './package-source.js';
 import { spliceOutline, type SourceOutline } from '../authoring/source-outline.js';
 import type { OutlineSource } from '../authoring/outline-source.js';
@@ -489,6 +489,75 @@ export async function moveElementToPackage(
         };
     }
     return { success: true, filePaths: [targetFile, sourceFile], qualifiedName: targetPackage };
+}
+
+/**
+ * Move a part's declaration into the body of the part it belongs to.
+ *
+ * This is how an element that sits outside its layer's tree is placed in it: the declaration is moved
+ * verbatim, as a package move is, and becomes a member of the parent. A parent written with no body
+ * (`part x : T;`) is given one. The caller decides whether the move is safe: a move changes the
+ * element's qualified name, so anything that names it from outside stops resolving.
+ */
+export async function moveElementIntoPart(
+    cwd: string,
+    request: {
+        elementId: string;
+        irIdentity: string;
+        sourceFile: string;
+        targetFile: string;
+        /** The parent part's qualified name, as the file declares it. */
+        targetPart: string;
+    },
+    index: IrIdentityIndex,
+    outlines: OutlineSource,
+): Promise<PackageWriteResult> {
+    const { elementId, irIdentity, sourceFile, targetFile, targetPart } = request;
+    const sourceAbsolute = resolve(cwd, sourceFile);
+    const targetAbsolute = resolve(cwd, targetFile);
+    if (!existsSync(sourceAbsolute)) return { success: false, filePaths: [], error: `${sourceFile} does not exist.` };
+    if (!existsSync(targetAbsolute)) return { success: false, filePaths: [], error: `${targetFile} does not exist.` };
+
+    const source = readFileSync(sourceAbsolute, 'utf8');
+    let located: { start: number; end: number; outline: SourceOutline };
+    try {
+        located = await locateByIdentity(sourceFile.replaceAll('\\', '/'), source, index, irIdentity, elementId, outlines);
+    } catch (e) {
+        if (e instanceof StaleIrIdentityError) return { success: false, filePaths: [], stale: true, error: e.message };
+        return { success: false, filePaths: [], error: String(e) };
+    }
+
+    const declaration = dedent(source.slice(located.start, located.end).replace(/\s+$/, ''));
+    const removed = removedLine(source, located.start, located.end);
+    const withoutElement = removeLine(source, located.start, located.end);
+    const sameFile = sourceAbsolute === targetAbsolute;
+    const targetSource = sameFile ? withoutElement : readFileSync(targetAbsolute, 'utf8');
+    const targetOutline = sameFile
+        ? spliceOutline(located.outline, removed.from, removed.to, '')
+        : await outlineOf(outlines, targetFile, targetSource);
+    if (typeof targetOutline === 'string') return { success: false, filePaths: [], error: targetOutline };
+    const updatedTarget = insertIntoContainer(targetSource, targetOutline, targetPart, `${declaration}\n`);
+    if (updatedTarget === undefined) {
+        return { success: false, filePaths: [], error: `${targetFile} does not declare "${targetPart}".` };
+    }
+
+    if (sameFile) {
+        const committed = await commitSource(targetAbsolute, targetFile, updatedTarget, outlines);
+        if (!committed.success) return { success: false, filePaths: [], error: committed.error };
+        return { success: true, filePaths: [targetFile], qualifiedName: targetPart };
+    }
+    // The destination is written first, so a failure leaves the only copy where it was.
+    const committedTarget = await commitSource(targetAbsolute, targetFile, updatedTarget, outlines);
+    if (!committedTarget.success) return { success: false, filePaths: [], error: committedTarget.error };
+    const committedSource = await commitSource(sourceAbsolute, sourceFile, withoutElement, outlines);
+    if (!committedSource.success) {
+        return {
+            success: false, filePaths: [targetFile],
+            error: `${committedSource.error} "${elementId}" is now declared in both ${sourceFile} and ${targetFile}; `
+                + 'remove the one you do not want.',
+        };
+    }
+    return { success: true, filePaths: [targetFile, sourceFile], qualifiedName: targetPart };
 }
 
 // ─── Source location ─────────────────────────────────────────────────────────

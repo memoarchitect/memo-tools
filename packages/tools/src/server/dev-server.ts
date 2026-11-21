@@ -41,7 +41,7 @@ import type { SourceImportPayload, SourceImportResultMessage, SuspectReviewMessa
 import { removeElement } from './element-writer.js';
 import { projectEntrypoint } from '../model/native-project.js';
 import {
-    createPackage, deletePackage, deletePackageWithContents, moveElementToPackage, moveIntoGroupingPackage, movePackage, renamePackage,
+    createPackage, deletePackage, deletePackageWithContents, moveElementIntoPart, moveElementToPackage, moveIntoGroupingPackage, movePackage, renamePackage,
     type PackageWriteResult,
 } from './package-writer.js';
 import { writeRelease, type ReleaseCreateRequest } from './release-writer.js';
@@ -1335,6 +1335,40 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
      * package with no members yet still has a file — the model carries the
      * declared packages, not only the ones with contents.
      */
+    /**
+     * Place a part under the part it belongs to (`element:move-package` with `targetPart`).
+     *
+     * The move gives the element a new qualified name, so anything that names it, or anything inside it,
+     * from outside stops resolving. Rewriting those references is not done here: a move that would break
+     * one is refused with the count, and the element is placed by hand.
+     */
+    async function moveIntoPart(model: MemoModelDTO, element: MemoModelDTO['elements'][string], targetPartId: string): Promise<PackageWriteResult> {
+        const target = model.elements[targetPartId];
+        if (!target) return { success: false, filePaths: [], error: `Part "${targetPartId}" was not found.` };
+        if (target.construct !== 'part') return { success: false, filePaths: [], error: `"${target.name}" is not a part.` };
+        if (target.provenance && !target.provenance.declaration.writable) {
+            return { success: false, filePaths: [], error: `"${target.name}" is read-only ${target.provenance.declaration.origin} content.` };
+        }
+        const within = (id: string | undefined) => id === element.id || Boolean(id?.startsWith(`${element.id}::`));
+        if (within(target.id)) return { success: false, filePaths: [], error: `"${element.name}" cannot be placed inside itself.` };
+        const references = model.relationships.filter(relationship => relationship.type !== 'composes'
+            && (within(relationship.sourceId) || within(relationship.targetId)));
+        if (references.length > 0) {
+            return {
+                success: false, filePaths: [],
+                error: `"${element.name}" is named by ${references.length} ${references.length === 1 ? 'relationship' : 'relationships'}, `
+                    + 'which would stop resolving once it moves. Move its declaration by hand and update them.',
+            };
+        }
+        const irIdentity = irIndex().byMemoElement[element.id];
+        if (!irIdentity) {
+            return { success: false, filePaths: [], error: `"${element.id}" has no address in the current revision; reload before moving it.` };
+        }
+        return moveElementIntoPart(options.projectRoot, {
+            elementId: element.id, irIdentity, sourceFile: element.file, targetFile: target.file, targetPart: target.id,
+        }, irIndex(), (await authoringContext()).outlines);
+    }
+
     async function handlePackageMutation(
         type: 'package:create' | 'package:rename' | 'package:delete' | 'package:move' | 'element:move-package',
         payload: Record<string, any>,
@@ -1398,6 +1432,8 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
                 error: `Element "${elementId}" is read-only ${element.provenance.declaration.origin} content.`,
             };
         }
+        const targetPartId: string | undefined = payload.targetPart || undefined;
+        if (targetPartId) return moveIntoPart(model, element, targetPartId);
         const targetPackage: string | undefined = payload.targetPackage || undefined;
         const targetFile = targetPackage ? fileOf(targetPackage) : element.file;
         if (targetPackage && !targetFile) {

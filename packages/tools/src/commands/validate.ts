@@ -498,6 +498,8 @@ export async function runValidation(
             toolchain: Object.fromEntries(effectiveToolchain.selections.map(s =>
                 [s.role === 'package' ? 'packager' : s.role, s.provider])),
             diagnostics: sysmlDiagnostics,
+            // Per rule: the subjects it judged and how many failed (satisfied, partly or not met).
+            ruleResults: result.ruleResults,
             violations: result.violations.map(v => ({
                 ruleId: v.ruleId,
                 severity: v.severity,
