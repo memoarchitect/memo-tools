@@ -41,3 +41,20 @@ describe.runIf(compilerConfigured)('moving a declaration into a package under a 
         });
     }, 180_000);
 });
+
+describe.runIf(compilerConfigured)('the outline source Architect uses', () => {
+    it('checks an edit across files together, so a change valid only with its partner is accepted', async () => {
+        await withExample({
+            'model/a.sysml': 'package A {\n    part def Old;\n}\n',
+            'model/b.sysml': 'package B {\n    private import A::*;\n    part x : Old;\n}\n',
+        }, async (_project, root) => {
+            const outlines = selectedOutlineSource(root, config);
+            const renamed = 'package A {\n    part def New;\n}\n';
+            // Alone, b.sysml no longer resolves; with its partner rewritten, both do.
+            await expect(outlines.verify('model/a.sysml', renamed)).rejects.toThrow();
+            // Accepted: the compiler returns the outline, or nothing when it has none to give.
+            await outlines.verify('model/a.sysml', renamed,
+                new Map([['model/b.sysml', 'package B {\n    private import A::*;\n    part x : New;\n}\n']]));
+        });
+    }, 180_000);
+});

@@ -84,8 +84,9 @@ describe.runIf(compilerConfigured && examplesPresent)('the steps of a method, fr
             ] });
             expect(layers.find(l => l.name === 'layerOperational')!.elementKinds).toEqual(expect.arrayContaining(['ClinicalUseCase', 'OperationalUseCase', 'ClinicalWorkflow', 'OperationalWorkflow', 'OperativeScenario']));
             expect(layers.find(l => l.name === 'layerLogical')).toMatchObject({
-                purpose: 'How the system will work.', stages: ['logical'],
+                purpose: 'How the system will work.', stages: ['logical'], workbench: 'architecture', treeKinds: [],
             });
+            expect(layers.find(l => l.name === 'layerImplementation')).toMatchObject({ workbench: 'architecture', treeKinds: ['PhysicalElement', 'SoftwareElement'] });
             expect(layers.find(l => l.name === 'layerLogical')!.viewpoints).toEqual([
                 { id: 'memo_viewpoints_catalog::vpLogicalArchitecture', name: 'vpLogicalArchitecture', label: 'Logical architecture', viewKind: 'general' },
                 { id: 'memo_viewpoints_catalog::vpInternalInterconnection', name: 'vpInternalInterconnection', label: 'Internal interconnection', viewKind: 'interconnection' },

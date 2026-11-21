@@ -1141,13 +1141,98 @@
         "elementId": "memo_examples_nested_architecture_dsm_architecture_logical_structure::sysTherapyDelivery"
       },
       {
+        "rule": "CR-ONT-112",
+        "severity": "warning",
+        "elementId": "memo_examples_nested_architecture_dsm_architecture_logical_structure::sysTherapyDelivery::subControl"
+      },
+      {
+        "rule": "CR-ONT-112",
+        "severity": "warning",
+        "elementId": "memo_examples_nested_architecture_dsm_architecture_logical_structure::sysTherapyDelivery::subControl::lcDoseController"
+      },
+      {
+        "rule": "CR-ONT-112",
+        "severity": "warning",
+        "elementId": "memo_examples_nested_architecture_dsm_architecture_logical_structure::sysTherapyDelivery::subControl::lcTherapyStateStore"
+      },
+      {
+        "rule": "CR-ONT-112",
+        "severity": "warning",
+        "elementId": "memo_examples_nested_architecture_dsm_architecture_logical_structure::sysTherapyDelivery::subControl::subSafetyMonitor"
+      },
+      {
+        "rule": "CR-ONT-112",
+        "severity": "warning",
+        "elementId": "memo_examples_nested_architecture_dsm_architecture_logical_structure::sysTherapyDelivery::subControl::subSafetyMonitor::lcPressureIntegrityChannel"
+      },
+      {
+        "rule": "CR-ONT-112",
+        "severity": "warning",
+        "elementId": "memo_examples_nested_architecture_dsm_architecture_logical_structure::sysTherapyDelivery::subControl::subSafetyMonitor::lcWatchdogChannel"
+      },
+      {
+        "rule": "CR-ONT-112",
+        "severity": "warning",
+        "elementId": "memo_examples_nested_architecture_dsm_architecture_logical_structure::sysTherapyDelivery::subFluidPath"
+      },
+      {
+        "rule": "CR-ONT-112",
+        "severity": "warning",
+        "elementId": "memo_examples_nested_architecture_dsm_architecture_logical_structure::sysTherapyDelivery::subFluidPath::lcOcclusionChannel"
+      },
+      {
+        "rule": "CR-ONT-112",
+        "severity": "warning",
+        "elementId": "memo_examples_nested_architecture_dsm_architecture_logical_structure::sysTherapyDelivery::subFluidPath::lcPumpMechanism"
+      },
+      {
+        "rule": "CR-ONT-112",
+        "severity": "warning",
+        "elementId": "memo_examples_nested_architecture_dsm_architecture_logical_structure::sysTherapyDelivery::subFluidPath::lcReservoirInterface"
+      },
+      {
+        "rule": "CR-ONT-112",
+        "severity": "warning",
+        "elementId": "memo_examples_nested_architecture_dsm_architecture_logical_structure::sysTherapyDelivery::subPower"
+      },
+      {
+        "rule": "CR-ONT-112",
+        "severity": "warning",
+        "elementId": "memo_examples_nested_architecture_dsm_architecture_logical_structure::sysTherapyDelivery::subPower::lcBatteryManager"
+      },
+      {
+        "rule": "CR-ONT-112",
+        "severity": "warning",
+        "elementId": "memo_examples_nested_architecture_dsm_architecture_logical_structure::sysTherapyDelivery::subPower::lcPowerRailMonitor"
+      },
+      {
+        "rule": "CR-ONT-112",
+        "severity": "warning",
+        "elementId": "memo_examples_nested_architecture_dsm_architecture_logical_structure::sysTherapyDelivery::subUserInterface"
+      },
+      {
+        "rule": "CR-ONT-112",
+        "severity": "warning",
+        "elementId": "memo_examples_nested_architecture_dsm_architecture_logical_structure::sysTherapyDelivery::subUserInterface::lcAlarmAnnunciator"
+      },
+      {
+        "rule": "CR-ONT-112",
+        "severity": "warning",
+        "elementId": "memo_examples_nested_architecture_dsm_architecture_logical_structure::sysTherapyDelivery::subUserInterface::lcDisplayManager"
+      },
+      {
+        "rule": "CR-ONT-112",
+        "severity": "warning",
+        "elementId": "memo_examples_nested_architecture_dsm_architecture_logical_structure::sysTherapyDelivery::subUserInterface::lcKeypadHandler"
+      },
+      {
         "rule": "XL-002",
         "severity": "warning",
         "elementId": "memo_examples_nested_architecture_dsm_assurance_requirements::reqStatusVisibility"
       }
     ],
     "counts": {
-      "warning": 2
+      "warning": 19
     }
   },
   "errors": [],

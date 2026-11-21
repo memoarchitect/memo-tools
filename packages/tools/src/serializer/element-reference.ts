@@ -20,3 +20,38 @@ export function elementPath(elementId: string, model: Pick<MemoModelDTO, 'elemen
     }
     return [outermost, ...nested].join('.');
 }
+
+/** Comments and string literals, which name nothing and are never rewritten. */
+const INERT = /\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g;
+
+/**
+ * Re-point the references in one declaration's text from an element's old address to its new path.
+ *
+ * A reference names the element by its declared name, bare or qualified by any tail of the packages and
+ * owners it is in (`sensor`, `pkg::sensor`), and may go on into it as a feature chain (`sensor.portIn`).
+ * The name is replaced, with whatever qualified it, and the chain is kept, so `sensor.portIn` becomes
+ * `pkg::device.sensors.sensor.portIn`. A name after a dot is a feature of something else and is left; so
+ * is a declaration of that name (`sensor : T`), and anything inside a comment or a string. A reference
+ * that goes on with `::` cannot be written on a feature path and is counted as `unwritable`.
+ */
+export function rewriteReferences(text: string, oldId: string, newPath: string): { text: string; count: number; unwritable: number } {
+    const segments = oldId.split('::');
+    const name = segments.at(-1)!;
+    const qualifiers = new Set(segments.slice(0, -1).map((_, index, owners) => owners.slice(index).map(owner => `${owner}::`).join('')));
+    qualifiers.add('');
+    const inert: [number, number][] = [];
+    for (const match of text.matchAll(INERT)) inert.push([match.index!, match.index! + match[0].length]);
+    const isInert = (at: number) => inert.some(([from, to]) => at >= from && at < to);
+    const reference = new RegExp(`(?<![\\w.:])((?:[A-Za-z_]\\w*::)*)${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w])`, 'g');
+    let count = 0;
+    let unwritable = 0;
+    const rewritten = text.replace(reference, (whole, qualifier: string, at: number, all: string) => {
+        if (isInert(at) || !qualifiers.has(qualifier)) return whole;
+        const after = all.slice(at + whole.length);
+        if (/^\s*:(?![:>])/.test(after)) return whole;
+        if (after.startsWith('::')) { unwritable++; return whole; }
+        count++;
+        return newPath;
+    });
+    return { text: rewritten, count, unwritable };
+}

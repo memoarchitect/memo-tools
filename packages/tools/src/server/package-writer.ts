@@ -18,7 +18,8 @@
 // and rewriting every reference needs workspace-wide name resolution — the
 // linker, which does not exist yet. The caller is told so, in the same words
 // the element rename uses, rather than being handed a broken model presented as
-// a successful edit.
+// a successful edit. The one exception is placing a part under another: the
+// model already says which declarations name it, so each is re-pointed.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { existsSync, readFileSync } from 'node:fs';
@@ -35,6 +36,7 @@ import {
 import { spliceOutline, type SourceOutline } from '../authoring/source-outline.js';
 import type { OutlineSource } from '../authoring/outline-source.js';
 import { resolveOutlineIdentity } from '../authoring/outline-identity.js';
+import { rewriteReferences } from '../serializer/element-reference.js';
 
 /**
  * Why a package rename or delete is only a text edit.
@@ -491,13 +493,25 @@ export async function moveElementToPackage(
     return { success: true, filePaths: [targetFile, sourceFile], qualifiedName: targetPackage };
 }
 
+/** A dependency declaration, named or not, with any metadata prefixed (`#Refines dependency x from a to b`). */
+const DEPENDENCY = /^\s*(?:#\w+\s+)*dependency\b/;
+
+/** A declaration that names the element being moved: a relationship's range in the current revision, in UTF-8 bytes. */
+export interface MovedReference {
+    file: string;
+    offset: number;
+    length: number;
+}
+
 /**
  * Move a part's declaration into the body of the part it belongs to.
  *
  * This is how an element that sits outside its layer's tree is placed in it: the declaration is moved
  * verbatim, as a package move is, and becomes a member of the parent. A parent written with no body
- * (`part x : T;`) is given one. The caller decides whether the move is safe: a move changes the
- * element's qualified name, so anything that names it from outside stops resolving.
+ * (`part x : T;`) is given one. The move changes the element's address, so each declaration that names
+ * it (`references`) is re-pointed to its new path, and its id is rewritten wherever a view quotes it.
+ * A reference that cannot be re-pointed refuses the move. Every file is checked together and written
+ * all or none.
  */
 export async function moveElementIntoPart(
     cwd: string,
@@ -508,6 +522,14 @@ export async function moveElementIntoPart(
         targetFile: string;
         /** The parent part's qualified name, as the file declares it. */
         targetPart: string;
+        /** The element's address once moved, as a reference writes it (`pkg::device.sensors.sensor`). */
+        newPath?: string;
+        /** The element's id once moved (`pkg::device::sensors::sensor`). */
+        newId?: string;
+        /** The declarations that name the element, in the current revision. */
+        references?: readonly MovedReference[];
+        /** Project files that may quote the element's id, such as views. */
+        idFiles?: readonly string[];
     },
     index: IrIdentityIndex,
     outlines: OutlineSource,
@@ -518,7 +540,10 @@ export async function moveElementIntoPart(
     if (!existsSync(sourceAbsolute)) return { success: false, filePaths: [], error: `${sourceFile} does not exist.` };
     if (!existsSync(targetAbsolute)) return { success: false, filePaths: [], error: `${targetFile} does not exist.` };
 
-    const source = readFileSync(sourceAbsolute, 'utf8');
+    // Every file the move touches, read once: what it was is what the write is checked against.
+    const original = new Map<string, string>();
+    const read = (file: string) => original.get(file) ?? original.set(file, readFileSync(resolve(cwd, file), 'utf8')).get(file)!;
+    const source = read(sourceFile);
     let located: { start: number; end: number; outline: SourceOutline };
     try {
         located = await locateByIdentity(sourceFile.replaceAll('\\', '/'), source, index, irIdentity, elementId, outlines);
@@ -527,11 +552,41 @@ export async function moveElementIntoPart(
         return { success: false, filePaths: [], error: String(e) };
     }
 
+    // Re-point what names the element, before anything moves, against the text the ranges were taken from.
+    // A declaration inside the element moves with it and names it as before; one inside another is
+    // rewritten with its container.
+    const name = elementId.split('::').at(-1)!;
+    // A compiled range counts UTF-8 bytes, as the handoff does; the text here is characters.
+    const byteAt = (text: string, offset: number) => Buffer.byteLength(text.slice(0, offset), 'utf8');
+    const moved = { start: byteAt(source, located.start), end: byteAt(source, located.end) };
+    const references = (request.references ?? []).filter(reference => !(reference.file === sourceFile
+        && reference.offset >= moved.start && reference.offset + reference.length <= moved.end));
+    const outermost = references.filter(reference => !references.some(other => other !== reference && other.file === reference.file
+        && other.offset <= reference.offset && other.offset + other.length >= reference.offset + reference.length
+        && (other.offset !== reference.offset || other.length !== reference.length)));
+    const rewrites: { file: string; from: string; to: string }[] = [];
+    for (const reference of outermost) {
+        if (!request.newPath) return { success: false, filePaths: [], error: `"${name}" is named elsewhere and has no new path to name it by.` };
+        if (!existsSync(resolve(cwd, reference.file))) return { success: false, filePaths: [], error: `${reference.file} does not exist.` };
+        const from = Buffer.from(read(reference.file), 'utf8').subarray(reference.offset, reference.offset + reference.length).toString('utf8');
+        if (rewrites.some(rewrite => rewrite.file === reference.file && rewrite.from === from)) continue;
+        // A dependency's ends are qualified names, where a feature path is not written (`dependency from a::b to c`).
+        const path = DEPENDENCY.test(from) ? request.newId ?? request.newPath : request.newPath;
+        const rewritten = rewriteReferences(from, elementId, path);
+        if (rewritten.count === 0 || rewritten.unwritable > 0) {
+            return {
+                success: false, filePaths: [],
+                error: `${reference.file} names "${name}" in a way MEMO cannot re-point (${from.trim().split('\n')[0]}). Move its declaration by hand and update it.`,
+            };
+        }
+        rewrites.push({ file: reference.file, from, to: rewritten.text });
+    }
+
     const declaration = dedent(source.slice(located.start, located.end).replace(/\s+$/, ''));
     const removed = removedLine(source, located.start, located.end);
     const withoutElement = removeLine(source, located.start, located.end);
     const sameFile = sourceAbsolute === targetAbsolute;
-    const targetSource = sameFile ? withoutElement : readFileSync(targetAbsolute, 'utf8');
+    const targetSource = sameFile ? withoutElement : read(targetFile);
     const targetOutline = sameFile
         ? spliceOutline(located.outline, removed.from, removed.to, '')
         : await outlineOf(outlines, targetFile, targetSource);
@@ -541,23 +596,34 @@ export async function moveElementIntoPart(
         return { success: false, filePaths: [], error: `${targetFile} does not declare "${targetPart}".` };
     }
 
-    if (sameFile) {
-        const committed = await commitSource(targetAbsolute, targetFile, updatedTarget, outlines);
-        if (!committed.success) return { success: false, filePaths: [], error: committed.error };
-        return { success: true, filePaths: [targetFile], qualifiedName: targetPart };
+    const updated = new Map<string, string>([[targetFile, updatedTarget]]);
+    if (!sameFile) updated.set(sourceFile, withoutElement);
+    const current = (file: string) => updated.get(file) ?? read(file);
+    // Text outside the moved declaration is unchanged by the move, so each declaration is found by what it says.
+    for (const rewrite of rewrites) {
+        const text = current(rewrite.file);
+        const at = text.indexOf(rewrite.from);
+        if (at < 0 || text.indexOf(rewrite.from, at + 1) >= 0) {
+            return { success: false, filePaths: [], error: `${rewrite.file} could not be updated for the move: a declaration naming "${name}" is not where it was.` };
+        }
+        updated.set(rewrite.file, text.slice(0, at) + rewrite.to + text.slice(at + rewrite.from.length));
     }
-    // The destination is written first, so a failure leaves the only copy where it was.
-    const committedTarget = await commitSource(targetAbsolute, targetFile, updatedTarget, outlines);
-    if (!committedTarget.success) return { success: false, filePaths: [], error: committedTarget.error };
-    const committedSource = await commitSource(sourceAbsolute, sourceFile, withoutElement, outlines);
-    if (!committedSource.success) {
-        return {
-            success: false, filePaths: [targetFile],
-            error: `${committedSource.error} "${elementId}" is now declared in both ${sourceFile} and ${targetFile}; `
-                + 'remove the one you do not want.',
-        };
+    // A view quotes ids, not paths: `"pkg::sensor"` and anything under it.
+    if (request.newId && request.newId !== elementId) {
+        const quoted = new RegExp(`"${elementId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=(?:::[^"]*)?")`, 'g');
+        for (const file of request.idFiles ?? []) {
+            if (!existsSync(resolve(cwd, file))) continue;
+            const text = current(file);
+            const next = text.replace(quoted, `"${request.newId}`);
+            if (next !== text) updated.set(file, next);
+        }
     }
-    return { success: true, filePaths: [targetFile, sourceFile], qualifiedName: targetPart };
+
+    const others = new Map([...updated].filter(([file]) => file !== targetFile).map(([file, text]) => [resolve(cwd, file), text] as const));
+    const expected = new Map([...updated.keys()].map(file => [resolve(cwd, file), original.get(file)] as const));
+    const committed = await commitSource(targetAbsolute, targetFile, updated.get(targetFile)!, outlines, others, cwd, expected);
+    if (!committed.success) return { success: false, filePaths: [], error: committed.error };
+    return { success: true, filePaths: [...updated.keys()], qualifiedName: targetPart };
 }
 
 // ─── Source location ─────────────────────────────────────────────────────────

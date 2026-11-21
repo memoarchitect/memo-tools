@@ -27,6 +27,10 @@ import { RECOMMENDED_COMPILER } from '../packages/tools/lib/toolchain/providers/
 // place, packages/tools/src/toolchain/providers/recommended.ts.
 process.env.MEMO_TOOLCHAIN_COMPILER ??= RECOMMENDED_COMPILER;
 
+// Re-frozen 2026-11-21 (Implementation placement and realization rules): `gpca` adds fifteen CR-ONT-111
+// warnings (its package-level hardware parts) and five CR-ONT-112 (its subsystems; the pump is realized as a
+// whole); `robot-cell-family` six and `nested-architecture-dsm` seventeen CR-ONT-112. Nothing else moved.
+
 // Re-frozen 2026-11-17 (operational level renamed; system placement rules): `gpca` and `robot-cell-family`
 // record `OperationalUseCase` and `OperationalWorkflow` where they recorded `SystemUseCase` and
 // `SystemWorkflow`. `robot-cell-family` adds three CR-ONT-106 warnings (its System definitions are in four

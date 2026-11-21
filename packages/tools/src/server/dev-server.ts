@@ -1,3 +1,4 @@
+import { elementPath } from '../serializer/element-reference.js';
 import { writeOperationalWork } from './operational-writer.js';
 import { writeFunctionalFlow } from './functional-flow-writer.js';
 import { createFunction } from './function-writer.js';
@@ -1338,9 +1339,8 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
     /**
      * Place a part under the part it belongs to (`element:move-package` with `targetPart`).
      *
-     * The move gives the element a new qualified name, so anything that names it, or anything inside it,
-     * from outside stops resolving. Rewriting those references is not done here: a move that would break
-     * one is refused with the count, and the element is placed by hand.
+     * The move gives the element a new address, so every relationship that names it, or anything inside
+     * it, is re-pointed in the same write. One that cannot be (no range in this revision) refuses the move.
      */
     async function moveIntoPart(model: MemoModelDTO, element: MemoModelDTO['elements'][string], targetPartId: string): Promise<PackageWriteResult> {
         const target = model.elements[targetPartId];
@@ -1351,21 +1351,29 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
         }
         const within = (id: string | undefined) => id === element.id || Boolean(id?.startsWith(`${element.id}::`));
         if (within(target.id)) return { success: false, filePaths: [], error: `"${element.name}" cannot be placed inside itself.` };
-        const references = model.relationships.filter(relationship => relationship.type !== 'composes'
+        const naming = model.relationships.filter(relationship => relationship.type !== 'composes'
             && (within(relationship.sourceId) || within(relationship.targetId)));
-        if (references.length > 0) {
+        const unaddressed = naming.filter(relationship => !relationship.sourceRange || !relationship.file);
+        if (unaddressed.length > 0) {
             return {
                 success: false, filePaths: [],
-                error: `"${element.name}" is named by ${references.length} ${references.length === 1 ? 'relationship' : 'relationships'}, `
-                    + 'which would stop resolving once it moves. Move its declaration by hand and update them.',
+                error: `"${element.name}" is named by ${unaddressed.length} ${unaddressed.length === 1 ? 'relationship' : 'relationships'} `
+                    + 'with no place in the current source; reload and try again.',
             };
         }
         const irIdentity = irIndex().byMemoElement[element.id];
         if (!irIdentity) {
             return { success: false, filePaths: [], error: `"${element.id}" has no address in the current revision; reload before moving it.` };
         }
+        const name = element.shortName ?? element.id.split('::').at(-1)!;
+        // A part's members are features of it: a reference reaches the moved part through its new owner.
+        const newPath = target.isDefinition ? `${target.id}::${name}` : `${elementPath(target.id, model)}.${name}`;
         return moveElementIntoPart(options.projectRoot, {
             elementId: element.id, irIdentity, sourceFile: element.file, targetFile: target.file, targetPart: target.id,
+            newPath, newId: `${target.id}::${name}`,
+            references: naming.map(relationship => ({ file: relationship.file, offset: relationship.sourceRange!.offset, length: relationship.sourceRange!.length })),
+            idFiles: [...new Set(Object.values(model.elements).filter(item => item.provenance?.declaration.writable !== false)
+                .map(item => item.file).filter((file): file is string => !!file))],
         }, irIndex(), (await authoringContext()).outlines);
     }
 

@@ -181,8 +181,8 @@ export function selectedOutlineSource(projectRoot: string, config: MEMOConfig): 
         async outline(file, text) {
             return (await source()).outline(file, text);
         },
-        async verify(file, text) {
-            return verifyWithSelected(projectRoot, config, file, text);
+        async verify(file, text, also) {
+            return verifyWithSelected(projectRoot, config, file, text, also);
         },
         rename: renamerFor(projectRoot, config),
     };

@@ -411,6 +411,64 @@ describe.runIf(compilerConfigured)('moveElementIntoPart', () => {
         expect(readProjectFile('model/loose.sysml')).not.toContain('valve');
         expect((await build()).built.elements.get('Plant::pump::valve')?.owner).toBe('Plant::pump');
     });
+
+    it('re-points what names the part, in every file, and leaves comments and other names alone', async () => {
+        writeProjectFile('model/plant.sysml', 'package Plant {\n    part pump : Component {\n    }\n}\n');
+        writeProjectFile('model/loose.sysml', 'package Loose {\n    part valve : Component {\n        port inlet;\n    }\n}\n');
+        writeProjectFile('model/links.sysml', [
+            'package Links {',
+            '    private import Loose::*;',
+            '    private import Plant::*;',
+            '    // the valve is allocated to the pump — one link per end, “quoted”',
+            '    allocate pump to valve;',
+            '    connect pump to Loose::valve.inlet;',
+            '    dependency from valve to pump;',
+            '    part record : Component { attribute :>> note = "Loose::valve::inlet"; }',
+            '}',
+            '',
+        ].join('\n'));
+        const { dto } = await build();
+        const index = await compile();
+        const naming = dto.relationships.filter(relationship => [relationship.sourceId, relationship.targetId]
+            .some(id => id === 'Loose::valve' || id.startsWith('Loose::valve::')));
+        expect(naming.length).toBe(3);
+        const result = await moveElementIntoPart(projectRoot, {
+            elementId: 'Loose::valve', irIdentity: index.byMemoElement['Loose::valve'],
+            sourceFile: 'model/loose.sysml', targetFile: 'model/plant.sysml', targetPart: 'Plant::pump',
+            newPath: 'Plant::pump.valve', newId: 'Plant::pump::valve',
+            references: naming.map(relationship => ({ file: relationship.file, offset: relationship.sourceRange!.offset, length: relationship.sourceRange!.length })),
+            idFiles: ['model/links.sysml'],
+        }, index);
+        expect(result.success, result.error).toBe(true);
+        const links = readProjectFile('model/links.sysml');
+        expect(links).toContain('allocate pump to Plant::pump.valve;');
+        expect(links).toContain('connect pump to Plant::pump.valve.inlet;');
+        // A dependency names its ends by qualified name, never by a feature path.
+        expect(links).toContain('dependency from Plant::pump::valve to pump;');
+        expect(links).toContain('// the valve is allocated to the pump — one link per end, “quoted”');
+        expect(links).toContain('"Plant::pump::valve::inlet"');
+        const moved = (await build()).dto;
+        expect(moved.elements['Plant::pump::valve']).toBeDefined();
+        const ends = moved.relationships.flatMap(relationship => [relationship.sourceId, relationship.targetId]);
+        expect(ends).toEqual(expect.arrayContaining(['Plant::pump::valve', 'Plant::pump::valve::inlet']));
+        expect(ends.some(id => id.startsWith('Loose::'))).toBe(false);
+    });
+
+    it('refuses a move whose references cannot be re-pointed, and writes nothing', async () => {
+        writeProjectFile('model/plant.sysml', 'package Plant {\n    part pump : Component {\n    }\n    part valve : Component;\n    allocate pump to valve;\n}\n');
+        const { dto } = await build();
+        const index = await compile();
+        const before = readProjectFile('model/plant.sysml');
+        const allocation = dto.relationships.find(relationship => relationship.targetId === 'Plant::valve')!;
+        const result = await moveElementIntoPart(projectRoot, {
+            elementId: 'Plant::valve', irIdentity: index.byMemoElement['Plant::valve'],
+            sourceFile: 'model/plant.sysml', targetFile: 'model/plant.sysml', targetPart: 'Plant::pump',
+            // A range that does not hold the reference.
+            references: [{ file: allocation.file, offset: 0, length: 14 }], newPath: 'Plant::pump.valve',
+        }, index);
+        expect(result.success).toBe(false);
+        expect(readProjectFile('model/plant.sysml')).toBe(before);
+    });
 });
 
 describe.runIf(compilerConfigured)('moveElementToPackage', () => {

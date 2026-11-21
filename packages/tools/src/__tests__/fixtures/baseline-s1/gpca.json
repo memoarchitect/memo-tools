@@ -9803,6 +9803,106 @@
         "elementId": "memo_examples_gpca_pump_gpca_behavior_subsystems::lfPrescriptionEntry"
       },
       {
+        "rule": "CR-ONT-111",
+        "severity": "warning",
+        "elementId": "memo_examples_gpca_pump_gpca_architecture::airInLineSensor"
+      },
+      {
+        "rule": "CR-ONT-111",
+        "severity": "warning",
+        "elementId": "memo_examples_gpca_pump_gpca_architecture::antiFreeFlowValve"
+      },
+      {
+        "rule": "CR-ONT-111",
+        "severity": "warning",
+        "elementId": "memo_examples_gpca_pump_gpca_architecture::audibleAlarm"
+      },
+      {
+        "rule": "CR-ONT-111",
+        "severity": "warning",
+        "elementId": "memo_examples_gpca_pump_gpca_architecture::batteryPack"
+      },
+      {
+        "rule": "CR-ONT-111",
+        "severity": "warning",
+        "elementId": "memo_examples_gpca_pump_gpca_architecture::bolusButton"
+      },
+      {
+        "rule": "CR-ONT-111",
+        "severity": "warning",
+        "elementId": "memo_examples_gpca_pump_gpca_architecture::controllerBoard"
+      },
+      {
+        "rule": "CR-ONT-111",
+        "severity": "warning",
+        "elementId": "memo_examples_gpca_pump_gpca_architecture::doorSensor"
+      },
+      {
+        "rule": "CR-ONT-111",
+        "severity": "warning",
+        "elementId": "memo_examples_gpca_pump_gpca_architecture::enclosure"
+      },
+      {
+        "rule": "CR-ONT-111",
+        "severity": "warning",
+        "elementId": "memo_examples_gpca_pump_gpca_architecture::flowSensor"
+      },
+      {
+        "rule": "CR-ONT-111",
+        "severity": "warning",
+        "elementId": "memo_examples_gpca_pump_gpca_architecture::occlusionSensor"
+      },
+      {
+        "rule": "CR-ONT-111",
+        "severity": "warning",
+        "elementId": "memo_examples_gpca_pump_gpca_architecture::operatorDisplay"
+      },
+      {
+        "rule": "CR-ONT-111",
+        "severity": "warning",
+        "elementId": "memo_examples_gpca_pump_gpca_architecture::operatorKeypad"
+      },
+      {
+        "rule": "CR-ONT-111",
+        "severity": "warning",
+        "elementId": "memo_examples_gpca_pump_gpca_architecture::powerSupply"
+      },
+      {
+        "rule": "CR-ONT-111",
+        "severity": "warning",
+        "elementId": "memo_examples_gpca_pump_gpca_architecture::pumpMotorAssembly"
+      },
+      {
+        "rule": "CR-ONT-111",
+        "severity": "warning",
+        "elementId": "memo_examples_gpca_pump_gpca_architecture::reservoirSensor"
+      },
+      {
+        "rule": "CR-ONT-112",
+        "severity": "warning",
+        "elementId": "memo_examples_gpca_pump_gpca_architecture::GpcaPumpSystem::lcDrugDelivery"
+      },
+      {
+        "rule": "CR-ONT-112",
+        "severity": "warning",
+        "elementId": "memo_examples_gpca_pump_gpca_architecture::GpcaPumpSystem::lcOperatorInterface"
+      },
+      {
+        "rule": "CR-ONT-112",
+        "severity": "warning",
+        "elementId": "memo_examples_gpca_pump_gpca_architecture::GpcaPumpSystem::lcPowerSubsystem"
+      },
+      {
+        "rule": "CR-ONT-112",
+        "severity": "warning",
+        "elementId": "memo_examples_gpca_pump_gpca_architecture::GpcaPumpSystem::lcSafetyMonitoring"
+      },
+      {
+        "rule": "CR-ONT-112",
+        "severity": "warning",
+        "elementId": "memo_examples_gpca_pump_gpca_architecture::GpcaPumpSystem::lcTherapyControl"
+      },
+      {
         "rule": "MC-001",
         "severity": "info",
         "elementId": "memo_examples_gpca_pump_gpca_interfaces::BolusFrequencySetting"
@@ -9845,7 +9945,7 @@
     ],
     "counts": {
       "info": 8,
-      "warning": 15
+      "warning": 35
     }
   },
   "errors": [],

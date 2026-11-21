@@ -625,10 +625,40 @@
         "rule": "CR-ONT-106",
         "severity": "warning",
         "elementId": "robot_cell_family_systems_perception_perception_system::PerceptionSystem"
+      },
+      {
+        "rule": "CR-ONT-112",
+        "severity": "warning",
+        "elementId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::gripperDrive"
+      },
+      {
+        "rule": "CR-ONT-112",
+        "severity": "warning",
+        "elementId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::motionController"
+      },
+      {
+        "rule": "CR-ONT-112",
+        "severity": "warning",
+        "elementId": "robot_cell_family_systems_navigation_navigation_system::NavigationSystem::mapEngine"
+      },
+      {
+        "rule": "CR-ONT-112",
+        "severity": "warning",
+        "elementId": "robot_cell_family_systems_navigation_navigation_system::NavigationSystem::safetyRelay"
+      },
+      {
+        "rule": "CR-ONT-112",
+        "severity": "warning",
+        "elementId": "robot_cell_family_systems_perception_perception_system::PerceptionSystem::safetyRelay"
+      },
+      {
+        "rule": "CR-ONT-112",
+        "severity": "warning",
+        "elementId": "robot_cell_family_systems_perception_perception_system::PerceptionSystem::sensorHub"
       }
     ],
     "counts": {
-      "warning": 3
+      "warning": 9
     }
   },
   "errors": [],
