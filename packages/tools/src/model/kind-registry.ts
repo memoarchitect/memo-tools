@@ -86,6 +86,12 @@ export interface KindRegistryEntry {
     /** `project` for a definition the project itself declares (see `withProjectExtensionsFromApi`); the ontology's own are unmarked. */
     origin?: 'project';
     /**
+     * The extension that declares the kind, for a kind an extension adds (`RosNode`): the extension's folder name
+     * (`ros`) and the label its package's `@MemoIdentity` states (`ROS 2`), else the folder name. Absent for the
+     * ontology's own kinds.
+     */
+    extension?: { name: string; label: string };
+    /**
      * Names of the attributes the definition's own body declares.
      *
      * Not the inherited ones: the chain is walked by `declaresAttribute` when a
@@ -376,6 +382,7 @@ export class KindRegistry {
             isAbstract: entry.isAbstract,
             namespace: entry.namespace,
             origin: entry.origin ?? 'ontology',
+            ...(entry.extension ? { extension: entry.extension } : {}),
         }));
     }
 

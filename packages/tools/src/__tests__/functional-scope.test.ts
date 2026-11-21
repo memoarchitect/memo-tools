@@ -58,11 +58,11 @@ describe('allocation boundaries in a functional decomposition', () => {
         expect(functionalStructure(source, 'SoS').candidates.some(element => element.id === 'stray')).toBe(false);
         expect(functionalScope(source, 'A').visible.has('stray')).toBe(false);
     });
-    it('creates a distinct system root instead of adopting a shared global function or a definition', () => {
+    it('never adopts a function or a definition as a system\'s root on its own', () => {
         const source = model(); source.elements.reusable = { ...source.elements.local, id: 'reusable', isDefinition: true };
         source.relationships.push({ id: 'defAlloc', type: 'allocatedTo', sourceId: 'reusable', targetId: 'a' } as never);
         const structure = functionalStructure(source, 'A');
-        expect(structure.candidates.map(candidate => candidate.id).sort()).toEqual(['local', 'override']);
-        expect(structure.adoptable).toBeUndefined(); expect(structure.home.id).toBe('A');
+        expect(structure.candidates).toEqual([]);
+        expect(structure.adoptable).toBeUndefined(); expect(structure.root?.id).toBe('sharedRoot');
     });
 });

@@ -1614,6 +1614,10 @@ export interface UserPreferencesDTO {
     recentViews?: string[];
     /** The elements (short ids) the person opened last, most recent first. */
     recentElements?: string[];
+    /** The method layers this person hid from the sidebar, by the layer's declared name (`layerRisk`). */
+    hiddenLayers?: string[];
+    /** The sidebar groups this person folded: a method axis (`architecture`, `assurance`), `extensions` or a navigation section. */
+    foldedGroups?: string[];
 }
 
 /** What a favorite points at: the model's own id for it, never one Architect makes up. */

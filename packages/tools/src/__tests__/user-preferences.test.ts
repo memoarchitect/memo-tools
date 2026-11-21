@@ -58,6 +58,14 @@ describe('one person\'s choices for a model', () => {
         expect(loadUserPreferences(dir)).toEqual({});
     });
 
+    it('keep the layers hidden and the groups folded in the sidebar, once each, and drop them when none are', () => {
+        const dir = root();
+        saveUserPreferences(dir, { hiddenLayers: ['layerRisk', ' layerRisk', 'layerUsability', ''], foldedGroups: ['assurance', 'extensions'] });
+        expect(loadUserPreferences(dir)).toEqual({ hiddenLayers: ['layerRisk', 'layerUsability'], foldedGroups: ['assurance', 'extensions'] });
+        saveUserPreferences(dir, { hiddenLayers: [], foldedGroups: [] });
+        expect(loadUserPreferences(dir)).toEqual({});
+    });
+
     it('drop the role when it is cleared', () => {
         const dir = root();
         saveUserPreferences(dir, { role: 'safetyEngineer' });

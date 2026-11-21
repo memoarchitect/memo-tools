@@ -126,6 +126,12 @@ export interface KindDefinitionDTO {
      * Absent on a registry built before this was recorded: read it as `ontology` only if you must.
      */
     origin?: 'ontology' | 'project';
+    /**
+     * The extension that declares the kind, for a kind an extension adds (`RosNode`): the extension's folder name
+     * (`ros`) and the label its package's `@MemoIdentity` states (`ROS 2`), else the folder name. Absent for the
+     * ontology's own kinds.
+     */
+    extension?: { name: string; label: string };
 }
 
 /** Both ontology registries in serializable form, as shipped to the client. */

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { writeFunctionalFlow } from '../server/functional-flow-writer.js';
 import { functionalFlowSteps, realizingFunctions, functionalCatalog } from '../model/functional-work.js';
 import { createFunction } from '../server/function-writer.js';
-import { functionTrees } from '../model/functional-structure.js';
+import { functionalStructure, functionTrees } from '../model/functional-structure.js';
 import { modelToDTO } from '../model/semantic.js';
 import { computeWorkspaceMembership, workspaceMembershipToDTO } from '../model/workspace-membership.js';
 import { selectedOutlineSource } from '../authoring/outline-source.js';
@@ -47,13 +47,16 @@ function dto(project: Awaited<ReturnType<typeof loadProjectModel>>) {
 }
 const config = () => ({ toolchain: { compiler: process.env.MEMO_TOOLCHAIN_COMPILER } }) as any;
 describe.runIf(compilerConfigured && examplesPresent)('native functional structure authoring', () => {
-    it('adopts an exclusively local nested responsibility as the explicit root without moving it', async () => {
-        const single = source.replace('allocate sharedResponsibility.regulate to pump;', 'allocate sharedResponsibility.regulate to monitor;');
-        await withExample({ [file]: single, [otherFile]: otherSource }, async (project, root) => {
-            const result = await createFunction(root, dto(project), { workspace: 'function_creation::PumpSystem' }, '', selectedOutlineSource(root, config()), file);
-            expect(result.success, result.error).toBe(true);
-            expect(result.elementId).toBe('function_creation::sharedResponsibility::measure');
-            expect(readFileSync(join(root, file), 'utf8')).toContain('FunctionalRoot dependency from function_creation::PumpSystem to function_creation::sharedResponsibility::measure;');
+    it('takes a top function allocated to the system\'s usage as its tree, and writes nothing', async () => {
+        await withExample({ [file]: source, [otherFile]: otherSource }, async (project, root) => {
+            const model = dto(project);
+            expect(functionalStructure(model, 'function_creation::PumpSystem').root?.id).toBe('function_creation::sharedResponsibility');
+            expect(functionTrees(model).find(tree => tree.root.id === 'function_creation::sharedResponsibility')?.systems.sort())
+                .toEqual(['function_creation::MonitorSystem', 'function_creation::PumpSystem']);
+            const before = readFileSync(join(root, file), 'utf8');
+            const result = await createFunction(root, model, { workspace: 'function_creation::PumpSystem' }, '', selectedOutlineSource(root, config()), file);
+            expect(result).toMatchObject({ success: true, elementId: 'function_creation::sharedResponsibility' });
+            expect(readFileSync(join(root, file), 'utf8')).toBe(before);
         });
     }, 180_000);
 
@@ -72,16 +75,16 @@ describe.runIf(compilerConfigured && examplesPresent)('native functional structu
         });
     }, 180_000);
 
-    it('creates one explicit root referencing existing functions, then an allocated component function, preserving identities', async () => {
-        await withExample({ [file]: source, [otherFile]: otherSource }, async (project, root) => {
+    it('starts a bare tree for a system with none, never pulling other functions under it, then an allocated component function', async () => {
+        const bare = source.replace('    allocation allocate sharedResponsibility to pump;\n', '').replace('    allocation allocate sharedResponsibility to monitor;\n', '');
+        await withExample({ [file]: bare, [otherFile]: otherSource }, async (project, root) => {
             const outlines = selectedOutlineSource(root, config());
             const result = await createFunction(root, dto(project), { workspace: 'function_creation::PumpSystem' }, '', outlines, file);
             expect(result).toMatchObject({ success: true, elementId: 'function_creation::rootFunction' });
             const next = await loadProjectModel({ projectRoot: root, config: config(), cache: false });
             expect(next.model.elements.has('function_creation::sharedResponsibility::measure')).toBe(true);
-            expect(next.model.elements.get('function_creation::rootFunction::responsibility1')?.kind).toBe('SystemFunction');
             expect(next.model.relationships.some(edge => edge.type === 'functionalRoot' && edge.targetId === result.elementId)).toBe(true);
-            expect(readFileSync(join(root, file), 'utf8')).toContain('perform action responsibility1 : memo_architecture_functional_functions::SystemFunction :> function_creation::sharedResponsibility.measure');
+            expect(readFileSync(join(root, file), 'utf8')).not.toContain('perform action responsibility');
             const child = await createFunction(root, dto(next), { workspace: 'function_creation::PumpSystem', componentId: 'component_template::ControllerTemplate::worker', componentKinds, componentSourceHash: layoutBlindRevision(readFileSync(join(root, otherFile), 'utf8')) }, 'Compute rate', outlines, file);
             expect(child.success, child.error).toBe(true);
             expect(child.sourceFiles).toEqual(expect.arrayContaining([file, otherFile]));

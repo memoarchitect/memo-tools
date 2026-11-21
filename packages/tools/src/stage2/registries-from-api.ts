@@ -120,6 +120,27 @@ function rootPackages(
 }
 
 /**
+ * The extensions the root packages belong to: an extension is a folder `extensions/<name>/` of a MEMO package, as
+ * the manifest lays extensions out, and may hold several root packages (a vocabulary beside the main package).
+ * It is named by its folder and labelled by the `@MemoIdentity` label one of its packages states.
+ */
+function extensionsOf(api: ApiModel, roots: readonly ApiElement[], fileOf: (element: ApiElement) => string): Map<ApiElement, NonNullable<KindRegistryEntry['extension']>> {
+    const folderOf = (pkg: ApiElement) => /(?:^|\/)extensions\/([^/]+)\//.exec(fileOf(pkg).replace(/\\/g, '/'))?.[1];
+    const labels = new Map<string, string>();
+    for (const pkg of roots) {
+        const folder = folderOf(pkg);
+        const label = folder && apiDefinitionFacts(api, pkg).attributes['label'];
+        if (folder && label && !labels.has(folder)) labels.set(folder, label);
+    }
+    const out = new Map<ApiElement, NonNullable<KindRegistryEntry['extension']>>();
+    for (const pkg of roots) {
+        const folder = folderOf(pkg);
+        if (folder) out.set(pkg, { name: folder, label: labels.get(folder) ?? folder });
+    }
+    return out;
+}
+
+/**
  * The names a definition specializes, first the one `superType` keeps: a
  * standard library type by its qualified name (`Connections::BinaryConnection`,
  * as the ontology writes it), any other by its own name.
@@ -158,13 +179,13 @@ export function apiKindEntries(
     const kinds: KindRegistryEntry[] = [];
     const views: ApiViewDefinition[] = [];
     const viewpoints: ApiViewpointUsage[] = [];
-    const walk = (pkg: ApiElement, path: string[], file: string) => {
+    const walk = (pkg: ApiElement, path: string[], file: string, extension?: KindRegistryEntry['extension']) => {
         const name = api.name(pkg['@id']);
         const here = name ? [...path, name] : path;
         for (const member of api.ownedMembers(pkg['@id'])) {
             const type = member['@type'];
             if (type === 'Package' || type === 'LibraryPackage') {
-                walk(member, here, file);
+                walk(member, here, file, extension);
                 continue;
             }
             const memberName = api.declaredName(member['@id']);
@@ -211,10 +232,13 @@ export function apiKindEntries(
                 qualifiedName: [...here, memberName].join('::'),
                 sourceFile: file,
                 attributeNames: declared.length ? declared : undefined,
+                ...(extension ? { extension } : {}),
             });
         }
     };
-    for (const pkg of rootPackages(api, role, include)) walk(pkg, [], fileOf(pkg));
+    const roots = rootPackages(api, role, include);
+    const extensions = extensionsOf(api, roots, fileOf);
+    for (const pkg of roots) walk(pkg, [], fileOf(pkg), extensions.get(pkg));
     return { kinds, views, viewpoints };
 }
 

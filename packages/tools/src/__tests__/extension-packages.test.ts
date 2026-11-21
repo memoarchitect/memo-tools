@@ -39,6 +39,12 @@ describe.runIf(compilerConfigured && existsSync(ROS_PROJECT))('a project that im
         expect(kinds.getKind('RosNode')).toMatchObject({
             superType: 'SoftwareComponent', layer: 'implementation',
         });
+        // Each extension kind names its extension, labelled as the extension's package declares it; the base's
+        // own kinds name none.
+        expect(kinds.getKind('RosNode')?.extension).toEqual({ name: 'ros', label: 'ROS 2' });
+        expect(kinds.getKind('ContainerImage')?.extension).toEqual({ name: 'container', label: 'Containers' });
+        expect(kinds.getKind('SoftwareComponent')?.extension).toBeUndefined();
+        expect(kinds.toDefinitionDTOs().find(kind => kind.name === 'RosNode')?.extension).toEqual({ name: 'ros', label: 'ROS 2' });
         // Two links up: RosContainerImage -> ContainerImage -> DeploymentUnit.
         expect(kinds.getKind('RosContainerImage')).toMatchObject({
             superType: 'ContainerImage', layer: 'realization',

@@ -1,4 +1,3 @@
-import { functionalScope } from '../model/functional-scope.js';
 import { canonicalFunctionId, type FunctionalWriteContext } from '../model/functional-work.js';
 import { layoutBlindRevision } from '../model/view-layout-block.js';
 import type { SourceOutline } from '../authoring/source-outline.js';
@@ -33,13 +32,14 @@ async function createFunctionSource(
     if (!system || !model.workspaceMembership?.workspaces.some(workspace => workspace.root === system.id)) return fail('Choose a current system or system of systems.');
     const roots = model.relationships.filter(edge => edge.type === 'functionalRoot' && edge.sourceId === system.id);
     if (roots.length > 1) return fail('This system has more than one functional root; resolve the duplicate associations first.');
-    let root = roots[0] ? model.elements[roots[0].targetId] : undefined;
+    let root = roots[0] ? model.elements[roots[0].targetId] : functionalStructure(model, system.id).root;
     if (root && (root.isDefinition === true || !conforms(root.id, 'SystemFunction'))) return fail('The functional root must be a system function.');
+    const systemMembers = functionalStructure(model, system.id).members;
     const operation = context.operation ?? (context.componentId ? 'component-function' : 'root');
     const systemFunction = context.systemFunctionId ? model.elements[canonicalFunctionId(model, context.systemFunctionId)] : undefined;
-    if (context.systemFunctionId && (!systemFunction || systemFunction.isDefinition || !conforms(systemFunction.id, 'SystemFunction') || !functionalScope(model, system.id).members.has(systemFunction.id))) return fail('Choose a system function in this system.');
+    if (context.systemFunctionId && (!systemFunction || systemFunction.isDefinition || !conforms(systemFunction.id, 'SystemFunction') || !systemMembers.has(systemFunction.id))) return fail('Choose a system function in this system.');
     const existingImplementation = context.componentFunctionId ? model.elements[context.componentFunctionId] : undefined;
-    if (context.componentFunctionId && (!existingImplementation || existingImplementation.isDefinition || !conforms(existingImplementation.id, 'ComponentFunction') || !functionalScope(model, system.id).members.has(existingImplementation.id))) return fail('Choose a component function in this system.');
+    if (context.componentFunctionId && (!existingImplementation || existingImplementation.isDefinition || !conforms(existingImplementation.id, 'ComponentFunction') || !systemMembers.has(existingImplementation.id))) return fail('Choose a component function in this system.');
     const component = context.componentId ? model.elements[context.componentId] : undefined;
     if (context.componentId && (!component || component.isDefinition || !(context.componentKinds ?? []).some(kind => conforms(component.id, kind)) || !model.workspaceMembership.membership[component.id]?.includes(system.id))) return fail('Choose a software or hardware component inside the selected system.');
     if ((component || operation === 'system-function') && !existingImplementation && !name.trim()) return fail('Name the component function.');
@@ -48,7 +48,7 @@ async function createFunctionSource(
     const { candidates, adoptable } = functionalStructure(model, system.id);
     if (!root && adoptable) root = adoptable;
     const parent = operation === 'system-function' && root ? model.elements[canonicalFunctionId(model, context.parentFunctionId ?? root.id)] : root;
-    if (operation === 'system-function' && (!root || !parent || parent.isDefinition || !conforms(parent.id, 'SystemFunction') || !functionalScope(model, system.id).members.has(parent.id))) return fail('Set up the parent function, then choose a function in this system.');
+    if (operation === 'system-function' && (!root || !parent || parent.isDefinition || !conforms(parent.id, 'SystemFunction') || !systemMembers.has(parent.id))) return fail('Set up the parent function, then choose a function in this system.');
     const home = existingImplementation ?? (operation === 'system-function' ? parent! : root ?? system);
     if (home.file !== expectedFile) return fail('The functional root changed; reload before creating the function.');
     if (home.provenance && !home.provenance.declaration.writable) return fail('The functional root source is read-only.');

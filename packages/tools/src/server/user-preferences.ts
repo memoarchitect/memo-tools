@@ -2,7 +2,7 @@
 //
 // What a person chose for themselves in Architect while working on this model —
 // the role whose viewpoints they want to see, how the explorer splits its folders, the experimental features they switched on and the default ones they switched off, the workspace (the system of systems, or one
-// system) they are working in, favorites, recent items, whether Pathways guides them, and the method step they last opened. It is not model content
+// system) they are working in, favorites, recent items, whether Pathways guides them, the method step they last opened, and the layers and groups they hid or folded in the sidebar. It is not model content
 // and not something the team shares, so it lives in one visible file at the
 // model root, `memo.user.yaml`, which the model's `.gitignore` keeps out of git
 // (added the first time it is written, as personal dashboards are).
@@ -60,6 +60,7 @@ export function loadUserPreferences(projectRoot: string): UserPreferencesDTO {
     const own = clean({
         role: parsed.role, workspace: parsed.workspace, explorerSplit: parsed.explorerSplit, features: parsed.features,
         featuresOff: parsed.featuresOff, packageFolders: parsed.packageFolders, pathways: parsed.pathways, lastStep: parsed.lastStep, favorites: parsed.favorites, recentViews: parsed.recentViews, recentElements: parsed.recentElements,
+        hiddenLayers: parsed.hiddenLayers, foldedGroups: parsed.foldedGroups,
     });
     const merged: UserPreferencesDTO = { ...defaults, ...own };
     // Explicit "none" choices are dropped by clean(); a user key that is present still overrides the project.
@@ -84,9 +85,9 @@ function clean(raw: Record<string, unknown>): UserPreferencesDTO {
     if (raw.packageFolders === false) out.packageFolders = false;
     // Pathways is on unless the person switched it off, so only `false` is kept.
     if (raw.pathways === false) out.pathways = false;
-    // The feature ids switched on, and the default ones switched off: lists of non-empty strings, each once,
-    // in the order given.
-    for (const key of ['features', 'featuresOff'] as const) {
+    // The feature ids switched on, the default ones switched off, and the sidebar's hidden layers and folded groups:
+    // lists of non-empty strings, each once, in the order given.
+    for (const key of ['features', 'featuresOff', 'hiddenLayers', 'foldedGroups'] as const) {
         const list = raw[key];
         if (!Array.isArray(list)) continue;
         const ids = [...new Set(list.filter((id): id is string => typeof id === 'string' && id.trim() !== '').map(id => id.trim()))];

@@ -2,6 +2,13 @@
 
 Versioned under [semantic versioning](https://semver.org/). Before 1.0 a breaking change to the ontology raises the minor number; any other release raises the patch. Every release is tagged in the repository. The notes for all three packages are also on [memoarchitect.com/releases.html](https://memoarchitect.com/releases.html).
 
+## Unreleased
+
+- **Added.** `memo.user.yaml` keeps `hiddenLayers` (method layers a person hid from Architect's sidebar, by declared name) and `foldedGroups` (the sidebar groups they folded).
+- **Added.** A kind an extension declares names its extension (`extension: { name, label }` on the kind registry and on `registries.kinds`): the extension's folder and the label its package's `@MemoIdentity` states.
+
+- **Changed.** A system's function trees are the top functions given to it directly: its `FunctionalRoot`, or an allocation of the top function to the system's usage. A function allocated further down no longer makes the whole tree the system's. Setting up a tree no longer adopts or references other functions on its own. `functionalStructure` returns the system's `trees` and their `members`; `treeMembers` lists a tree's functions.
+
 ## 0.24.0
 
 - **Breaking, from the ontology.** The guide reads a task's allocation kinds as a list, `allocationKinds`. Creating a component function checks its component against the kinds the client sends from the method's realization task, not a fixed `LogicalComponent`.
