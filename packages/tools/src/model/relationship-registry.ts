@@ -512,6 +512,7 @@ export class RelationshipRegistry {
             isReflexive: this.inherited(entry, 'isReflexive'),
             isUnique: this.inherited(entry, 'isUnique'),
             isTrace: this.inherited(entry, 'isTrace'),
+            isConnector: this.inherited(entry, 'isConnector'),
             nativeKeyword: entry.nativeKeyword,
             ...(entry.sysmlConstruct === 'allocation def' || entry.sysmlConstruct === 'interface def' || entry.sysmlConstruct === 'flow def' ? { sysmlConstruct: entry.sysmlConstruct } : {}),
             ...(entry.sysmlConstruct === 'metadata def' && entry.qualifiedName ? { typedDependency: entry.qualifiedName } : {}),

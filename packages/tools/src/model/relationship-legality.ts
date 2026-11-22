@@ -86,6 +86,11 @@ export interface RelationshipDefinitionDTO {
      */
     isTrace?: boolean;
     /**
+     * Whether the relation is a connector between two parts, from the ontology's `isConnector` attribute, so a page
+     * that connects parts offers it and not a relation that merely holds between them. Undefined reads as false.
+     */
+    isConnector?: boolean;
+    /**
      * The SysML v2 keyword that writes this relation natively — `satisfy`,
      * `verify`, `allocate` — when the language already provides one. Set means
      * the relation is a usage, not a `connection def` instance, and must not be

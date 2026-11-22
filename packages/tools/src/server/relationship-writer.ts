@@ -374,8 +374,9 @@ export async function writeRelationship(
     const featureError = endFeatureError(request, definition);
     if (featureError) return { success: false, error: featureError };
 
-    // A succession orders the steps of one action, so it is written in that action, naming its steps.
-    const stepOwner = notationFor(definition) === 'succession' ? commonStepOwner(request, model) : undefined;
+    // A succession orders the steps of one action, so it is written in that action, naming its steps; a
+    // connection between two parts of one part is written in that part, naming its parts.
+    const stepOwner = commonOwner(request, definition, model);
     const placement: RelationshipPlacement = stepOwner?.file && isWritableRelationshipFile(stepOwner.file, options)
         ? { file: stepOwner.file, reason: 'source-element-file', willCreate: false }
         : resolveRelationshipPlacement(request, model, options);
@@ -422,7 +423,7 @@ export async function writeRelationship(
         const inOwner = stepOwner && placement.file === stepOwner.file
             ? insertIntoContainer(original, outline, stepOwner.id, `${declaration}\n`) : undefined;
         if (stepOwner && inOwner === undefined) {
-            return { success: false, error: `${placement.file} does not declare ${stepOwner.id} with a body to hold the succession` };
+            return { success: false, error: `${placement.file} does not declare ${stepOwner.id} with a body to hold the ${notation}` };
         }
         const inserted = inOwner !== undefined ? { ok: true as const, text: inOwner } : insertIntoPackage(outline, declaration);
         if (!inserted.ok) return { success: false, error: inserted.error };
@@ -543,6 +544,24 @@ function endFeatureError(
     return bad === undefined ? undefined : `"${bad}" is not a parameter name`;
 }
 
+/**
+ * Where a relationship is written when its ends are members of one owner, which then names them by their own
+ * names: the action both steps of a succession are steps of, or the part both parts of a connection are parts of.
+ * A connection that ends at a port, or between parts that no one part holds, is written as before.
+ */
+function commonOwner(
+    request: Pick<RelationshipCreateRequest, 'sourceId' | 'targetId'>,
+    definition: RelationshipDefinitionDTO,
+    model: Pick<MemoModelDTO, 'elements'>,
+): { id: string; file?: string } | undefined {
+    const notation = notationFor(definition);
+    if (notation === 'succession') return commonStepOwner(request, model);
+    const isPart = (id: string) => model.elements[id]?.construct === 'part';
+    if (notation !== 'connection' || !isPart(request.sourceId) || !isPart(request.targetId)) return undefined;
+    const owner = commonStepOwner(request, model);
+    return owner && model.elements[owner.id]?.construct === 'part' ? owner : undefined;
+}
+
 /** The action that owns both steps a succession joins, when one does. */
 function commonStepOwner(
     request: Pick<RelationshipCreateRequest, 'sourceId' | 'targetId'>,
@@ -597,7 +616,7 @@ export async function updateRelationship(
     const located = locateRelationship(outline, relationship);
     if (typeof located === 'string') return { success: false, error: located };
 
-    const byStep = notationFor(definition) === 'succession' && commonStepOwner(request, model) !== undefined;
+    const byStep = commonOwner(request, definition, model) !== undefined;
     const declaration = generateRelationshipDeclaration(
         declaredNameOf(relationship),
         definition,

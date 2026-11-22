@@ -10,6 +10,8 @@ export type { WorkspaceMembershipDTO } from '../model/workspace-membership.js';
 export type { OperationalLevel } from '../model/operational-level.js';
 export * from '../model/source-affinity.js';
 export * from '../model/relationship-legality.js';
+// How the writer states a relationship, so a page offers only what it would write in the form it expects.
+export { notationFor, notationIsNameable, type RelationshipNotation } from '../server/sysml-notation.js';
 export * from '../model/activity-notation.js';
 // The SysML metaclass names, generated from SysML.ecore. A consumer asking
 // "is this kind SysML, or is it undefined entirely?" needs the vocabulary the

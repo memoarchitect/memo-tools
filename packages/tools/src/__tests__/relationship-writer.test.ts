@@ -239,6 +239,41 @@ describe('a succession between the steps of one action', () => {
     });
 });
 
+describe('a connection between two parts of one part', () => {
+    const link: RelationshipDefinitionDTO = {
+        name: 'link', sysmlName: 'Link', label: 'Link', layer: 'logical',
+        sourceEnd: { name: 'a' }, targetEnd: { name: 'b' },
+    };
+    const file = 'model/catalog/pump.sysml';
+    const source = 'package Sys {\n    connection def Link { end a; end b; }\n    port def Signal;\n'
+        + '    part def Pump {\n        part motor { port p : Signal; }\n        part drive { port p : Signal; }\n    }\n}\n';
+    const pump = { ...element('Sys::Pump', 'MemoPart', file, 'Sys'), shortName: 'Pump' };
+    const part = (name: string) => ({ ...element(`Sys::Pump::${name}`, 'MemoPart', file, 'Sys'), shortName: name, owner: 'Sys::Pump' });
+
+    it('is written in that part, naming its parts', async () => {
+        writeProjectFile(file, source);
+        const result = await writeRelationship(
+            request({ type: 'link', sourceId: 'Sys::Pump::motor', targetId: 'Sys::Pump::drive' }),
+            link, model([pump, part('motor'), part('drive')]), options());
+        expect(result.error).toBeUndefined();
+        const written = readProjectFile(file);
+        expect(written).toMatch(/ {8}part drive \{ port p : Signal; \}\n {8}connection \w+ : Link connect motor to drive;\n {4}\}/);
+    });
+
+    it('between ports is written as before, at package level', async () => {
+        const loose = 'package Sys {\n    connection def Link { end a; end b; }\n    port def Signal;\n'
+            + '    part motor { port p : Signal; }\n    part drive { port p : Signal; }\n}\n';
+        writeProjectFile(file, loose);
+        const top = (name: string) => ({ ...element(`Sys::${name}`, 'MemoPart', file, 'Sys'), shortName: name });
+        const portOn = (on: string) => ({ ...element(`Sys::${on}::p`, 'Signal', file, 'Sys'), construct: 'port' as const, shortName: 'p', owner: `Sys::${on}` });
+        const result = await writeRelationship(
+            request({ type: 'link', sourceId: 'Sys::motor::p', targetId: 'Sys::drive::p' }),
+            link, model([top('motor'), top('drive'), portOn('motor'), portOn('drive')]), options());
+        expect(result.error).toBeUndefined();
+        expect(readProjectFile(file)).toMatch(/\n {4}connection \w+ : Link connect Sys::motor\.p to Sys::drive\.p;\n\}/);
+    });
+});
+
 // ─── Ownership policy ───────────────────────────────────────────────────────
 
 describe('resolveRelationshipPlacement', () => {

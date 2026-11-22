@@ -4,6 +4,10 @@ Versioned under [semantic versioning](https://semver.org/). Before 1.0 a breakin
 
 ## Unreleased
 
+- **Changed.** A connection whose two ends are parts of one part is written in that part, naming them as it does (`connection c : T connect a to b;`), as a succession is written in its action. A connection at a port, or between parts no one part holds, is written as before.
+- **Added.** `registries.relationships[].isConnector`, from the ontology's `isConnector`, beside `isTrace`; and `notationFor` in the browser entry, so a client offers only what the writer states as a connection.
+- **Fixed.** A reference three or more steps deep (`allocate f to robot.control.mapper`) stopped at the second step, silently, when the second was declared in the definition that types the first; each step now looks in the usage's own body before its types.
+- **Fixed.** Every unnamed `interface : T connect a to b;` in a package took the same id, so all but one were lost; each now takes an id settled from its type and ends, like an unnamed connection.
 - **Added.** `registries.kinds[].color`: the colour the ontology's `KindRendering` gives a kind, resolved through its supertypes (`KindRegistry.colorOf`). Every application reading the model draws a kind alike.
 - **Removed.** `LAYER_COLORS`, memo-tools' own layer palette. A layer the ontology gives no `LayerRendering` has an empty `color`, and a client draws it in the colour its kinds share.
 - **Added.** `ValidationResult.ruleResults`: for each rule the ontology evaluates, the subjects it judged and how many failed, so a report can say satisfied, partly or not met (`ruleStatus`). `memo validate --format json` includes it.
