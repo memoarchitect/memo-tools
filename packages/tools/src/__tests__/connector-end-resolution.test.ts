@@ -47,6 +47,21 @@ describe.runIf(compilerConfigured)('a connector end with an inner segment', () =
         ]);
     });
 
+    it('that is unnamed is an interface of its own, not one shared by every unnamed interface', async () => {
+        const { model } = await compileSources([{
+            filePath: 'p.sysml',
+            source: source(`interface connect device.pCmd to other.motor.pIn;
+    interface connect other.pCmd to device.motor.pIn;`),
+        }]);
+        const interfaces = model.relationships.filter(r => r.type === 'interface');
+        expect(interfaces.map(r => `${r.sourceId}.${r.sourceEnd} -> ${r.targetId}.${r.targetEnd}`).sort()).toEqual([
+            'P::device.pCmd -> P::other.motor.pIn',
+            'P::other.pCmd -> P::device.motor.pIn',
+        ]);
+        expect(new Set(interfaces.map(r => r.id)).size).toBe(2);
+        for (const r of interfaces) expect(r.id).toMatch(/^rel-[0-9a-f]{12}$/);
+    });
+
     it.each([
         ['bind', 'bind device.pCmd = device.motr.pIn;'],
         ['bind (last segment)', 'bind device.pCmd = device.motor.pInn;'],

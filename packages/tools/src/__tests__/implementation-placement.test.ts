@@ -14,9 +14,15 @@ import { flaggedBy, rulesCompilers, validateWithFixture } from './helpers/rule-f
 
 // One loose software module, one loose hardware component and one unrealized logical component; the rest
 // is placed. The example's own UI element sits at package level and is not software placement's to judge.
+// `mapper` is reached through three steps whose middle one is declared in the definition that types the
+// system: a walk that only follows types stops on `control` and leaves `mapper` unrealized.
 const FIXTURE = `package fixture_implementation {
     private import memo::*;
-    part def FixtureSystem specializes memo_architecture_logical_structure::System;
+    part def FixtureSystem specializes memo_architecture_logical_structure::System {
+        part control : LogicalComponent {
+            part mapper : LogicalComponent;
+        }
+    }
     part fixtureSystem : FixtureSystem {
         part realizedChannel : LogicalComponent;
         part unrealizedChannel : LogicalComponent;
@@ -32,6 +38,8 @@ const FIXTURE = `package fixture_implementation {
     allocation : RealizedBy allocate fixtureSystem to hwRoot;
     allocation : RealizedBy allocate fixtureSystem to swRoot;
     allocation : RealizedBy allocate fixtureSystem.realizedChannel to swRoot.swLeaf;
+    allocation : RealizedBy allocate fixtureSystem.control to swRoot.swLeaf;
+    allocation : RealizedBy allocate fixtureSystem.control.mapper to swRoot.swLeaf;
 }
 `;
 

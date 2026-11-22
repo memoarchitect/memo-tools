@@ -941,6 +941,9 @@ class ElementBuilder {
      * Carry a walked path on into the definitions that type it. A nested part is
      * owned by the definition (`P::Pump::motor`), not by the usage that is typed
      * by it, so `pump.motor` stops on `pump` until the walk follows the typing.
+     * Each step looks in the usage's own body first and its types second, so
+     * `robot.control.mapper` reaches `mapper` declared inside `control`, which is
+     * itself a member of the definition that types `robot`.
      *
      * Only for relations that name an element (`allocate`, `satisfy`, `verify`):
      * a connector end on a slot means the slot, and is walked without this.
@@ -950,10 +953,10 @@ class ElementBuilder {
         let rest = walked.end ? walked.end.split('.') : [];
         while (rest.length > 0) {
             const usage = this.api.resolve(id);
-            const next = usage && this.api.types(usage['@id'])
+            const next = this.elements.get(`${id}::${rest[0]}`) ?? (usage && this.api.types(usage['@id'])
                 .map(type => this.api.qualifiedName(type['@id']))
                 .map(type => type && this.elements.get(`${type}::${rest[0]}`))
-                .find(Boolean);
+                .find(Boolean));
             if (!next) break;
             id = next.id;
             rest = rest.slice(1);
@@ -1075,15 +1078,18 @@ class ElementBuilder {
             this.diagnostics.push(`interface '${this.api.name(node['@id'])}' has an end naming no element`);
             return;
         }
+        // An unnamed interface (`interface : Link connect a to b;`) is an identity of its own, settled
+        // from its ends like an anonymous connection; only a named one is addressed by its name.
         const name = this.api.declaredName(node['@id']) ?? '';
         const relationship: MemoRelationship = {
-            id: qualifiedId(name, packageName || undefined, undefined), shortName: name, type: 'interface',
+            id: name ? qualifiedId(name, packageName || undefined, undefined) : this.nextId(),
+            ...(name ? { shortName: name, named: true } : {}), type: 'interface',
             sourceId: source.id, sourceEnd: source.end || 'source', targetId: target.id, targetEnd: target.end || 'target',
-            file: this.file(node), sourceRange: this.sourceRangeOf(node), named: true,
+            file: this.file(node), sourceRange: this.sourceRangeOf(node),
             kind: this.typeName(node), attributes: this.withTypeValues(node),
         };
         this.tagPorts(relationship);
-        this.push(relationship, true, node);
+        this.push(relationship, Boolean(name), node);
     }
 
     private connection(node: ApiElement, packageName: string): void {
