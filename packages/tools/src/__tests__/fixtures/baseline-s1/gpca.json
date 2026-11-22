@@ -9903,6 +9903,16 @@
         "elementId": "memo_examples_gpca_pump_gpca_architecture::GpcaPumpSystem::lcTherapyControl"
       },
       {
+        "rule": "CR-ONT-114",
+        "severity": "warning",
+        "elementId": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::outputBus"
+      },
+      {
+        "rule": "CR-ONT-114",
+        "severity": "warning",
+        "elementId": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::systemStatus"
+      },
+      {
         "rule": "MC-001",
         "severity": "info",
         "elementId": "memo_examples_gpca_pump_gpca_interfaces::BolusFrequencySetting"
@@ -9945,7 +9955,7 @@
     ],
     "counts": {
       "info": 8,
-      "warning": 35
+      "warning": 37
     }
   },
   "errors": [],
