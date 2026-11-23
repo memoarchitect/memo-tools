@@ -58,11 +58,13 @@ export interface WhereUsed {
     interfaces: UsedLink[];
     ports: (UsedElement & { owner: UsedElement })[];
     behaviours: UsedElement[];
+    /** Usages typed by the definition that are not ports (those are `ports`): the parts and items it types. */
+    usages: UsedElement[];
 }
 
 /** Everything that uses a definition, read from the model; empty for an id that is not one. */
 export function whereUsed(model: MemoModelDTO, id: string): WhereUsed {
-    const none: WhereUsed = { producers: [], consumers: [], flows: [], interfaces: [], ports: [], behaviours: [] };
+    const none: WhereUsed = { producers: [], consumers: [], flows: [], interfaces: [], ports: [], behaviours: [], usages: [] };
     const definition = model.elements[id];
     if (!definition?.isDefinition) return none;
     const element = (key: string) => model.elements[key];
@@ -98,5 +100,7 @@ export function whereUsed(model: MemoModelDTO, id: string): WhereUsed {
         ].filter((r, index, rows) => rows.indexOf(r) === index).map(link),
         ports: byName(uses.ports.map(p => ({ ...used(p.id), owner: used(p.owner!) }))),
         behaviours: byName(distinct(steps.map(key => used(root(key))))),
+        usages: byName(all.filter(e => !e.isDefinition && e.construct !== 'port' && e.attributes?.usageType
+            && leafName(e.attributes.usageType) === (definition.shortName ?? definition.name)).map(e => used(e.id))),
     };
 }

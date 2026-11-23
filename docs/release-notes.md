@@ -4,6 +4,8 @@ Versioned under [semantic versioning](https://semver.org/). Before 1.0 a breakin
 
 ## Unreleased
 
+- **Added.** `whereUsed(...).usages`: the parts and items typed by a definition (ports are listed in `ports`).
+- **Added.** The change impact report's `changedLinks`: the working model's links added or changed, by id, so a drawing can mark them.
 - **Changed.** A connection, interface or binding is written in the lowest part that holds both its ends, naming each end from there (`interface i : T connect a.p to b.q;`, `bind p = a.q;`). This now covers ports at any depth, not only two parts of one part. Where that part's declaration cannot hold it, and when an existing one written elsewhere is updated, the ends keep their full paths.
 - **Fixed.** Editing a port (its label, say) rewrote its declaration without `in`/`out` or `~`; an update now keeps both unless it states them.
 - **Added.** `bind` is a relation the writer can state: a language-native entry in the relationship registry beside `succession`, labelled Binding, written `bind <outer> = <inner>;`, both ends ports.

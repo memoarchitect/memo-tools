@@ -39,6 +39,15 @@ describe('whereUsed', () => {
         m.elements['b::q'] = el('b::q', { construct: 'port', owner: 'b', portSpec: { isConjugated: false } });
         expect(whereUsed(m, 'Sig').ports.map(p => p.owner.id)).toEqual(['a']);
     });
+    it('lists the parts and items typed by the definition, not its ports again', () => {
+        const m = model();
+        m.elements.Pump = el('Pump', { isDefinition: true });
+        m.elements.pump = el('pump', { attributes: { usageType: 'P::Pump' } });
+        m.elements.spare = el('spare', { construct: 'item', attributes: { usageType: 'Pump' } });
+        m.elements.other = el('other', { attributes: { usageType: 'Other' } });
+        expect(whereUsed(m, 'Pump').usages.map(e => e.id)).toEqual(['pump', 'spare']);
+        expect(whereUsed(m, 'Sig').usages).toEqual([]);
+    });
     it('is empty for an element that is not a definition', () => {
         expect(whereUsed(model(), 'a').flows).toEqual([]);
     });

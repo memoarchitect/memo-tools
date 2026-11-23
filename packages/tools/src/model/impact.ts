@@ -58,6 +58,8 @@ export interface ImpactReport {
     base: { commit: string; ref: string };
     head: 'working tree';
     changed: { added: number; removed: number; changed: number; addedLinks: number; removedLinks: number; changedLinks: number; elements: ImpactItem[] };
+    /** The links of the working model that were added or changed, by id, so a drawing can mark them. */
+    changedLinks: { id: string; change: 'added' | 'changed' }[];
     /** Whether the change breaks anyone on either side of an item, port or interface. */
     contract: ContractReport;
     /** What the change reaches, by the layer each element is in. */
@@ -205,6 +207,10 @@ export async function computeChangeImpact(options: {
                 }),
             ],
         },
+        changedLinks: [
+            ...diff.addedRels.map(r => ({ id: r.id, change: 'added' as const })),
+            ...diff.changedRels.map(({ relationship: r }) => ({ id: r.id, change: 'changed' as const })),
+        ],
         reached: byLayer, systems: [...systems.values()].sort((a, b) => a.name.localeCompare(b.name)), releases, devices, reopened,
         limits: [
             'A rename shows as a removal and an addition: an element is known by its qualified name.',

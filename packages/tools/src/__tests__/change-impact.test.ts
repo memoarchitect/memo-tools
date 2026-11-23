@@ -105,6 +105,7 @@ describe.runIf(compilerConfigured && examplesPresent)('what a change reaches (T1
         const clean = await compute();
         expect(clean.changed).toMatchObject({ added: 0, removed: 0, changed: 0, elements: [] });
         expect(clean.reached).toEqual({});
+        expect(clean.changedLinks).toEqual([]);
     }, 240_000);
 
     it('reopens a step the change leaves not done: a done verification step loses its test', async () => {
