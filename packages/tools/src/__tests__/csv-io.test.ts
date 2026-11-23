@@ -294,6 +294,14 @@ describe('wrapPackage (strict SysML v2 emit)', () => {
 });
 
 describe('generateUsage', () => {
+    it('writes a port\'s direction before the keyword and a conjugated type with a tilde', () => {
+        const sysml = generateUsage({
+            id: 'statusIn', name: '', kind: 'LogicalPort', construct: 'port', doc: '', attributes: {},
+            direction: 'in', conjugated: true,
+        });
+        expect(sysml.split('\n')[0]).toBe('in port statusIn : ~LogicalPort {');
+    });
+
     it('generates a SysML usage block', () => {
         const sysml = generateUsage({
             id: 'haz_001',

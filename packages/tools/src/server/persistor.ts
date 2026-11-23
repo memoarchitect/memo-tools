@@ -60,6 +60,10 @@ export interface ElementWriteRequest {
     name?: string;
     kind?: string;
     construct?: string;
+    /** A port's direction (`in port p : Sig;`). Absent writes an undirected port. */
+    direction?: 'in' | 'out' | 'inout';
+    /** A port typed by the conjugate of its kind (`port p : ~Sig;`). */
+    conjugated?: boolean;
     layer?: string;
     doc?: string;
     attributes?: Record<string, string>;
@@ -173,6 +177,9 @@ export async function saveElementToFile(
     // whatever it was derived from.
     // What the declaration is CALLED, as distinct from what addresses it.
     const declaredName = element.shortName ?? shortNameOf(element.id);
+    // A port's direction and conjugation, on the declaration's first line. An update regenerates that line, so an
+    // edit that does not state them keeps what the source says (set below, once the declaration is located).
+    let head: { direction?: ElementWriteRequest['direction']; conjugated?: boolean } = { direction: element.direction, conjugated: element.conjugated };
     // `declaring` is the name the generated text declares: the new one, except
     // while a compiler's rename still has to find the old one to rewrite.
     const buildUsage = (omit: readonly string[] = DERIVED_ATTRIBUTES, declaring = declaredName) => generateUsage({
@@ -183,6 +190,8 @@ export async function saveElementToFile(
         // Normalized at the boundary: a caller holding a kind definition has
         // `part def`, and this text is a USAGE. See `usageKeyword`.
         construct: usageKeyword(element.construct),
+        ...(head.direction ? { direction: head.direction } : {}),
+        ...(head.conjugated ? { conjugated: true } : {}),
         layer: element.layer || '',
         doc: element.doc || '',
         attributes: withoutKeys(element.attributes || {}, omit),
@@ -227,6 +236,11 @@ export async function saveElementToFile(
         // by the edit. Editing one screen's description used to remove the four
         // UI elements declared inside it. Those members are lifted out of the
         // original text and put back verbatim.
+        const firstLine = content.slice(located.start, located.end).split(/[{;]/)[0];
+        head = {
+            direction: element.direction ?? firstLine.match(/^\s*(in|out|inout)\s/)?.[1] as ElementWriteRequest['direction'],
+            conjugated: element.conjugated ?? /:\s*~/.test(firstLine),
+        };
         const carried = carriedMembers(content, located.node, element.attributes || {});
         const renamed = Boolean(located.declaredName) && declaredName !== located.declaredName;
         const rename = renamed ? outlines.rename : undefined;

@@ -299,9 +299,13 @@ export function apiRelationshipEntries(
             let isTrace: boolean | undefined;
             for (const owned of api.ownedMembers(member['@id'])) {
                 if (owned.isEnd === true) {
+                    // `end consumerPort : ~LogicalPort` is typed by the conjugate of LogicalPort, which `types` does not return.
+                    const typed = api.types(owned['@id']).map(t => api.name(t['@id'])).find(Boolean);
+                    const conjugated = typed ? undefined : api.conjugatedOriginal(owned['@id']);
                     ends.push({
                         name: api.name(owned['@id']) ?? '',
-                        type: api.types(owned['@id']).map(t => api.name(t['@id'])).find(Boolean),
+                        type: typed ?? (conjugated ? api.name(conjugated['@id']) : undefined),
+                        ...(conjugated ? { conjugated: true } : {}),
                         multiplicity: multiplicityOf(api, owned),
                     });
                 } else if (owned['@type'] === 'AttributeUsage') {

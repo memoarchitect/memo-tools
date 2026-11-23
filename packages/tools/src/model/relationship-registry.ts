@@ -41,6 +41,8 @@ export interface RelationshipEnd {
     type?: string;
     /** The SysML construct an element at this end must have, e.g. `port` for an interface's ends. */
     construct?: string;
+    /** True when the end is typed by the conjugate of `type` (`end consumerPort : ~LogicalPort`). */
+    conjugated?: boolean;
     /** Declared multiplicity, e.g. `end owner : Requirement [0..1];` */
     multiplicity?: MultiplicityDTO;
 }
@@ -131,6 +133,8 @@ export interface RelationshipRegistryEntry {
 export const LANGUAGE_NATIVE_RELATIONS: Record<string, {
     keyword: string;
     sysmlName: string;
+    /** What a reader calls it, when the metaclass name is not that (`BindingConnector` is a binding). */
+    label?: string;
     layer: string;
     description: string;
     /** Whether the relation is a trace. A native relation has no connection def to state `isTrace` on. */
@@ -380,6 +384,20 @@ export const LANGUAGE_NATIVE_RELATIONS: Record<string, {
             { name: 'laterOccurrence', construct: 'action' },
         ],
     },
+    // Delegation: a part's boundary port is a port of a part inside it, exposed. Nothing passes between them, so it
+    // is not a connection (`memo_architecture_logical_interfaces`, "Transport, delegation, and the choice").
+    bind: {
+        keyword: 'bind',
+        sysmlName: 'BindingConnector',
+        label: 'Binding',
+        layer: 'core',
+        description: 'A boundary port is the port of a part inside it, seen from outside. '
+            + 'Written natively as `bind <outer> = <inner>;` inside the part that holds both.',
+        ends: [
+            { name: 'outer', construct: 'port' },
+            { name: 'inner', construct: 'port' },
+        ],
+    },
 };
 
 /**
@@ -414,7 +432,7 @@ export function cleanDocComment(content: string): string | undefined {
 /** Project one registry end (possibly absent) into its DTO. */
 function toEndDTO(end: RelationshipEnd | undefined, fallbackName: string): RelationshipEndDTO {
     if (!end) return { name: fallbackName };
-    return { name: end.name || fallbackName, type: end.type, ...(end.construct ? { construct: end.construct } : {}), multiplicity: end.multiplicity };
+    return { name: end.name || fallbackName, type: end.type, ...(end.construct ? { construct: end.construct } : {}), ...(end.conjugated ? { conjugated: true } : {}), multiplicity: end.multiplicity };
 }
 
 /** The relationship types a compiled project declares. */
@@ -594,7 +612,7 @@ export class RelationshipRegistry {
             this.relTypes.set(name, {
                 sysmlName: native.sysmlName,
                 name,
-                label: native.sysmlName,
+                label: native.label ?? native.sysmlName,
                 layer: native.layer,
                 description: native.description,
                 nativeKeyword: native.keyword,

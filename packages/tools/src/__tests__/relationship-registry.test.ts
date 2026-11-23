@@ -326,6 +326,9 @@ describe.runIf(compilerConfigured && examplesPresent)('MEMO ontology relationshi
         // `Succession`: its ends are the steps of one action, often usages typed by a library action that no
         // MEMO kind names. Both ends require the `action` construct instead of a type.
         'Succession',
+        // `BindingConnector` (`bind`): it equates two ports of whatever kind, so both ends require the `port`
+        // construct instead of a type.
+        'BindingConnector',
     ];
     // Relations with BOTH ends untyped: the ones whose two ends each cross a
     // metaclass boundary. Six of the seven joined this set in A0.
@@ -352,6 +355,8 @@ describe.runIf(compilerConfigured && examplesPresent)('MEMO ontology relationshi
         'Subsets',
             // `Succession`: see UNTYPED_END_EXEMPTIONS; a construct, not a type, holds each end.
         'Succession',
+        // `BindingConnector`: as `Succession`, with the `port` construct.
+        'BindingConnector',
     ];
 
     it('keeps the universal relation identifiable among fully untyped relations', async () => {

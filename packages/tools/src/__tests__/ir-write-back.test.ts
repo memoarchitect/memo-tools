@@ -222,6 +222,30 @@ describe.runIf(compilerConfigured)('element write-back', () => {
         expect(source.match(/@MemoIdentity/g)).toHaveLength(1);
     });
 
+    it('keeps a port\'s direction and conjugation when an edit does not state them', async () => {
+        writeProjectFile('model/plant.sysml', `package Plant {
+    port def Sig;
+    part pump : Component {
+        in port supplyIn : ~Sig {
+            @MemoIdentity { :>> label = "Feed"; }
+        }
+        out port outletOut : Sig;
+    }
+}
+`);
+        const index = await compile();
+        for (const [name, label] of [['supplyIn', 'Supply'], ['outletOut', 'Outlet']]) {
+            const result = await saveElementToFile(projectRoot, {
+                id: `Plant::pump::${name}`, shortName: name, name: label, kind: 'Sig', construct: 'port',
+                attributes: { label }, file: 'model/plant.sysml', irIdentity: index.byMemoElement[`Plant::pump::${name}`],
+            }, index);
+            expect(result.error).toBeUndefined();
+        }
+        const source = readProjectFile('model/plant.sysml');
+        expect(source).toMatch(/\n {8}in port supplyIn : ~Sig \{/);
+        expect(source).toMatch(/\n {8}out port outletOut : Sig \{/);
+    });
+
     it('leaves comments and neighbouring declarations untouched', async () => {
         writeProjectFile('model/plant.sysml', `package Plant {
     // a comment that mentions pump and must survive

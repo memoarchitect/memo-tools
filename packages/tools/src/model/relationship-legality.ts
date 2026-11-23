@@ -35,6 +35,8 @@ export interface RelationshipEndDTO {
     type?: string;
     /** The SysML construct an element here must have (`port` for an interface's ends), when the language says. */
     construct?: string;
+    /** True when the end is typed by the conjugate of `type` (`end consumerPort : ~LogicalPort`), so a port there is too. */
+    conjugated?: boolean;
     /** Declared multiplicity, when the ontology states one. */
     multiplicity?: MultiplicityDTO;
 }
@@ -189,6 +191,8 @@ export interface RelationshipCreateRequest {
     sourceFeature?: string;
     /** As `sourceFeature`, for the target end. */
     targetFeature?: string;
+    /** The name to declare, for a form that takes one (`interface deliveryStatus : …`); generated when absent. */
+    name?: string;
     /**
      * IR identity of the source element, from the revision the caller drew
      * against. Checked before anything is written; a stale one is refused
@@ -299,14 +303,14 @@ export function isUniversalRelationship(definition: RelationshipDefinitionDTO): 
 }
 
 /**
- * True when the writer can state this relation in source. A native keyword other than `satisfy`, `allocate` and
- * `succession` needs an owner the writer does not choose (`verify` belongs to a verification case), so it
+ * True when the writer can state this relation in source. A native keyword other than `satisfy`, `allocate`,
+ * `succession` and `bind` needs an owner the writer does not choose (`verify` belongs to a verification case), so it
  * is authored in its owner's text and not offered as a link between two elements.
  */
 export function isAuthorableRelationship(definition: RelationshipDefinitionDTO): boolean {
     if (definition.isAbstract) return false;
     if (definition.typedDependency) return true;
-    return !definition.nativeKeyword || ['satisfy', 'allocate', 'succession'].includes(definition.nativeKeyword);
+    return !definition.nativeKeyword || ['satisfy', 'allocate', 'succession', 'bind'].includes(definition.nativeKeyword);
 }
 
 /**

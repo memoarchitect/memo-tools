@@ -13,7 +13,8 @@ export function generateUsage(element: CsvElement, options: GenerateOptions = {}
     const indent = '    ';
 
     // Usage header: <construct> <id> : <kind> {
-    lines.push(`${element.construct} ${element.id} : ${element.kind} {`);
+    const direction = element.direction ? `${element.direction} ` : '';
+    lines.push(`${direction}${element.construct} ${element.id} : ${element.conjugated ? '~' : ''}${element.kind} {`);
 
     // Doc comment
     if (element.doc) {

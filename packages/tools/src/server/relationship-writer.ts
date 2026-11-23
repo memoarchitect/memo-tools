@@ -375,8 +375,10 @@ export async function writeRelationship(
     if (featureError) return { success: false, error: featureError };
 
     // A succession orders the steps of one action, so it is written in that action, naming its steps; a
-    // connection between two parts of one part is written in that part, naming its parts.
-    const stepOwner = commonOwner(request, definition, model);
+    // connection, interface or binding whose ends one part holds is written in that part, naming them from there,
+    // and at package level by full paths, as before, when that part's declaration cannot hold it.
+    const owner = commonOwner(request, definition, model);
+    const stepOwner = owner && (notationFor(definition) === 'succession' || await ownerCanHold(owner, options)) ? owner : undefined;
     const placement: RelationshipPlacement = stepOwner?.file && isWritableRelationshipFile(stepOwner.file, options)
         ? { file: stepOwner.file, reason: 'source-element-file', willCreate: false }
         : resolveRelationshipPlacement(request, model, options);
@@ -386,7 +388,9 @@ export async function writeRelationship(
 
     const absolutePath = resolve(options.projectRoot, placement.file);
     const notation = notationFor(definition);
-    const relationshipId = generateRelationshipId(
+    const nameError = requestedNameError(request, notation, model);
+    if (nameError) return { success: false, error: nameError };
+    const relationshipId = request.name ?? generateRelationshipId(
         definition.name,
         request.sourceId,
         request.targetId,
@@ -402,9 +406,9 @@ export async function writeRelationship(
         // A dependency takes qualified names (kebnf:58), which resolve from any file; a connection's
         // ends are feature chains relative to the package that holds it.
         notation === 'typedDependency' ? request.sourceId
-            : stepOwner ? stepName(request.sourceId, model) : endpointPath(request.sourceId, model, request.sourceFeature),
+            : stepOwner ? pathFrom(stepOwner.id, request.sourceId, model) : endpointPath(request.sourceId, model, request.sourceFeature),
         notation === 'typedDependency' ? request.targetId
-            : stepOwner ? stepName(request.targetId, model) : endpointPath(request.targetId, model, request.targetFeature),
+            : stepOwner ? pathFrom(stepOwner.id, request.targetId, model) : endpointPath(request.targetId, model, request.targetFeature),
         request.flowItem, request.guard);
 
     const outlines = options.outlines;
@@ -526,6 +530,19 @@ function endpointPath(elementId: string, model: Pick<MemoModelDTO, 'elements'>, 
     return feature ? `${path}.${feature}` : path;
 }
 
+/** Why a requested name cannot be declared: the form takes none, it is not a name, or the model already has it. */
+function requestedNameError(
+    request: Pick<RelationshipCreateRequest, 'name'>,
+    notation: RelationshipNotation,
+    model: Pick<MemoModelDTO, 'relationships'>,
+): string | undefined {
+    if (request.name === undefined) return undefined;
+    if (!notationIsNameable(notation)) return `A ${notation} takes no name`;
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(request.name)) return `"${request.name}" is not a name`;
+    return model.relationships.some(rel => (rel.shortName ?? rel.id) === request.name)
+        ? `A relationship named ${request.name} already exists` : undefined;
+}
+
 /**
  * A parameter end is written into source as a name, so it must be one, and only a flow's ends are features of
  * other elements (a connection's are ports, which are elements). Anything else is refused before it is written.
@@ -545,9 +562,9 @@ function endFeatureError(
 }
 
 /**
- * Where a relationship is written when its ends are members of one owner, which then names them by their own
- * names: the action both steps of a succession are steps of, or the part both parts of a connection are parts of.
- * A connection that ends at a port, or between parts that no one part holds, is written as before.
+ * Where a relationship is written when one owner holds both its ends, which it then names from there: the action
+ * both steps of a succession are steps of, or the lowest part that holds both ends of a connection, an interface or
+ * a binding (`connect a to b`, `connect a.p to b.q`, `bind p = a.q`). Ends no one part holds are written as before.
  */
 function commonOwner(
     request: Pick<RelationshipCreateRequest, 'sourceId' | 'targetId'>,
@@ -556,10 +573,48 @@ function commonOwner(
 ): { id: string; file?: string } | undefined {
     const notation = notationFor(definition);
     if (notation === 'succession') return commonStepOwner(request, model);
-    const isPart = (id: string) => model.elements[id]?.construct === 'part';
-    if (notation !== 'connection' || !isPart(request.sourceId) || !isPart(request.targetId)) return undefined;
-    const owner = commonStepOwner(request, model);
-    return owner && model.elements[owner.id]?.construct === 'part' ? owner : undefined;
+    if (notation !== 'connection' && notation !== 'interface' && notation !== 'bind') return undefined;
+    const isEnd = (id: string) => ['part', 'port'].includes(model.elements[id]?.construct ?? '');
+    if (!isEnd(request.sourceId) || !isEnd(request.targetId)) return undefined;
+    const above = new Set(holders(request.targetId, model));
+    const owner = holders(request.sourceId, model).find(id => above.has(id));
+    const element = owner ? model.elements[owner] : undefined;
+    return element?.construct === 'part' ? { id: element.id, file: element.file } : undefined;
+}
+
+/** Whether the owner's declaration is in a writable project file that can take a member. */
+async function ownerCanHold(owner: { id: string; file?: string }, options: RelationshipWriterOptions): Promise<boolean> {
+    if (!owner.file || !isWritableRelationshipFile(owner.file, options)) return false;
+    const absolutePath = resolve(options.projectRoot, owner.file);
+    if (!existsSync(absolutePath)) return false;
+    const source = readFileSync(absolutePath, 'utf8');
+    try {
+        const outline = await options.outlines.outline(owner.file.replaceAll('\\', '/'), source);
+        return insertIntoContainer(source, outline, owner.id, '\n') !== undefined;
+    } catch {
+        return false;
+    }
+}
+
+/** Whether a declaration in the outline lies inside the owner's own declaration, so the owner's names reach it. */
+function declaredInside(outline: SourceOutline, located: { start: number; end: number }, ownerId: string): boolean {
+    const owner = [...outlineNodes(outline)].find(node => node.key === ownerId);
+    return owner !== undefined && owner.start <= located.start && located.end <= owner.end;
+}
+
+/** The elements that hold one, innermost first. */
+function holders(id: string, model: Pick<MemoModelDTO, 'elements'>): string[] {
+    const out: string[] = [];
+    for (let at = model.elements[id]?.owner; at && !out.includes(at); at = model.elements[at]?.owner) out.push(at);
+    return out;
+}
+
+/** An element as `owner` names it: its own name, or the feature chain down to it (`a.q`). */
+function pathFrom(owner: string, id: string, model: Pick<MemoModelDTO, 'elements'>): string {
+    if (model.elements[id]?.parentAction === owner) return stepName(id, model);
+    const names = [stepName(id, model)];
+    for (let at = model.elements[id]?.owner; at && at !== owner; at = model.elements[at]?.owner) names.unshift(stepName(at, model));
+    return names.join('.');
 }
 
 /** The action that owns both steps a succession joins, when one does. */
@@ -616,12 +671,15 @@ export async function updateRelationship(
     const located = locateRelationship(outline, relationship);
     if (typeof located === 'string') return { success: false, error: located };
 
-    const byStep = commonOwner(request, definition, model) !== undefined;
+    // An existing declaration keeps where it is, so it names its ends from there: from the owner when it is inside the
+    // owner's body, by full paths when it is not (a connection written at package level before owners held them).
+    const owner = commonOwner(request, definition, model);
+    const byOwner = owner && declaredInside(outline, located, owner.id) ? owner : undefined;
     const declaration = generateRelationshipDeclaration(
         declaredNameOf(relationship),
         definition,
-        byStep ? stepName(request.sourceId, model) : endpointPath(request.sourceId, model),
-        byStep ? stepName(request.targetId, model) : endpointPath(request.targetId, model),
+        byOwner ? pathFrom(byOwner.id, request.sourceId, model) : endpointPath(request.sourceId, model),
+        byOwner ? pathFrom(byOwner.id, request.targetId, model) : endpointPath(request.targetId, model),
         relationship.flowItem,
         relationship.attributes?.guard,
     );

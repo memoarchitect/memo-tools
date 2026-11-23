@@ -274,6 +274,83 @@ describe('a connection between two parts of one part', () => {
     });
 });
 
+describe('an interface and a binding inside a part', () => {
+    const iface: RelationshipDefinitionDTO = {
+        name: 'link', sysmlName: 'Link', label: 'Link', layer: 'logical', sysmlConstruct: 'interface def',
+        sourceEnd: { name: 'a' }, targetEnd: { name: 'b' },
+    };
+    const bind: RelationshipDefinitionDTO = {
+        name: 'bind', sysmlName: 'BindingConnector', label: 'Bind', layer: 'core', nativeKeyword: 'bind',
+        sourceEnd: { name: 'outer', construct: 'port' }, targetEnd: { name: 'inner', construct: 'port' },
+    };
+    const file = 'model/catalog/pump.sysml';
+    const source = 'package Sys {\n    interface def Link { end a; end b; }\n    port def Signal;\n'
+        + '    part def Pump {\n        part motor { out port p : Signal; part coil { out port p : Signal; } }\n'
+        + '        part drive { in port q : ~Signal; }\n    }\n}\n';
+    const at = (id: string, construct: 'part' | 'port', owner: string) =>
+        ({ ...element(id, construct === 'port' ? 'Signal' : 'MemoPart', file, 'Sys'), construct, shortName: id.split('::').pop(), owner });
+    const elements = [
+        { ...element('Sys::Pump', 'MemoPart', file, 'Sys'), shortName: 'Pump' },
+        at('Sys::Pump::motor', 'part', 'Sys::Pump'), at('Sys::Pump::drive', 'part', 'Sys::Pump'),
+        at('Sys::Pump::motor::coil', 'part', 'Sys::Pump::motor'),
+        at('Sys::Pump::motor::p', 'port', 'Sys::Pump::motor'), at('Sys::Pump::drive::q', 'port', 'Sys::Pump::drive'),
+        at('Sys::Pump::motor::coil::p', 'port', 'Sys::Pump::motor::coil'),
+    ];
+
+    it('writes an interface between ports of two parts in the part that holds them, by the name given', async () => {
+        writeProjectFile(file, source);
+        const result = await writeRelationship(
+            request({ type: 'link', sourceId: 'Sys::Pump::motor::p', targetId: 'Sys::Pump::drive::q', name: 'drivePower' }),
+            iface, model(elements), options());
+        expect(result.error).toBeUndefined();
+        expect(result.relationshipId).toBe('drivePower');
+        expect(readProjectFile(file)).toMatch(/ {8}part drive \{ in port q : ~Signal; \}\n {8}interface drivePower : Link connect motor\.p to drive\.q;\n {4}\}/);
+    });
+
+    it('writes a binding in the part whose port it exposes, naming the inner port from there', async () => {
+        writeProjectFile(file, source);
+        const result = await writeRelationship(
+            request({ type: 'bind', sourceId: 'Sys::Pump::motor::p', targetId: 'Sys::Pump::motor::coil::p' }),
+            bind, model(elements), options());
+        expect(result.error).toBeUndefined();
+        expect(result.relationshipId).toBeUndefined();
+        expect(readProjectFile(file)).toMatch(/part coil \{ out port p : Signal; \}\s*bind p = coil\.p;\s*\}\n {8}part drive/);
+    });
+
+    it('keeps the full paths of an interface written at package level when an end moves', async () => {
+        const declaration = 'interface drivePower : Link connect pump.motor.p to pump.drive.q;';
+        const loose = 'package Sys {\n    interface def Link { end a; end b; }\n    port def Signal;\n'
+            + '    part pump {\n        part motor { out port p : Signal; part coil { out port p : Signal; } }\n'
+            + '        part drive { in port q : ~Signal; in port r : ~Signal; }\n    }\n    ' + declaration + '\n}\n';
+        writeProjectFile(file, loose);
+        const on = (id: string, construct: 'part' | 'port', owner?: string) =>
+            ({ ...element(id, construct === 'port' ? 'Signal' : 'MemoPart', file, 'Sys'), construct, shortName: id.split('::').pop(), ...(owner ? { owner } : {}) });
+        const relationship: MemoRelationship = {
+            id: 'Sys::drivePower', shortName: 'drivePower', named: true, type: 'link', sourceId: 'Sys::pump::motor::p', sourceEnd: '',
+            targetId: 'Sys::pump::drive::q', targetEnd: '', file, sourceRange: { offset: loose.indexOf(declaration), length: declaration.length },
+        };
+        const result = await updateRelationship(
+            { requestId: 'update-1', relationshipId: relationship.id, sourceId: 'Sys::pump::motor::p', targetId: 'Sys::pump::drive::r' },
+            relationship, iface, model([on('Sys::pump', 'part'), on('Sys::pump::motor', 'part', 'Sys::pump'), on('Sys::pump::drive', 'part', 'Sys::pump'),
+                on('Sys::pump::motor::p', 'port', 'Sys::pump::motor'), on('Sys::pump::drive::q', 'port', 'Sys::pump::drive'),
+                on('Sys::pump::drive::r', 'port', 'Sys::pump::drive')]), options());
+        expect(result.error).toBeUndefined();
+        expect(readProjectFile(file)).toContain('    interface drivePower : Link connect Sys::pump.motor.p to Sys::pump.drive.r;\n}');
+    });
+
+    it('refuses a name that is taken or is not a name, and writes nothing', async () => {
+        writeProjectFile(file, source);
+        const taken = model(elements, [{ id: 'Sys::Pump::drivePower', shortName: 'drivePower', type: 'link', sourceId: 'x', targetId: 'y' } as MemoRelationship]);
+        for (const name of ['drivePower', 'drive power']) {
+            const result = await writeRelationship(
+                request({ type: 'link', sourceId: 'Sys::Pump::motor::p', targetId: 'Sys::Pump::drive::q', name }),
+                iface, taken, options());
+            expect(result.success).toBe(false);
+        }
+        expect(readProjectFile(file)).toBe(source);
+    });
+});
+
 // ─── Ownership policy ───────────────────────────────────────────────────────
 
 describe('resolveRelationshipPlacement', () => {

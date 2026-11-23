@@ -4,6 +4,12 @@ Versioned under [semantic versioning](https://semver.org/). Before 1.0 a breakin
 
 ## Unreleased
 
+- **Changed.** A connection, interface or binding is written in the lowest part that holds both its ends, naming each end from there (`interface i : T connect a.p to b.q;`, `bind p = a.q;`). This now covers ports at any depth, not only two parts of one part. Where that part's declaration cannot hold it, and when an existing one written elsewhere is updated, the ends keep their full paths.
+- **Fixed.** Editing a port (its label, say) rewrote its declaration without `in`/`out` or `~`; an update now keeps both unless it states them.
+- **Added.** `bind` is a relation the writer can state: a language-native entry in the relationship registry beside `succession`, labelled Binding, written `bind <outer> = <inner>;`, both ends ports.
+- **Added.** A relationship create request may give the `name` to declare (`interface deliveryCommand : …`); a name that is taken, or not a name, is refused.
+- **Added.** An element write may give a port a `direction` and type it `conjugated` (`in port p : ~Sig;`).
+- **Added.** A relationship end typed by a conjugate (`end consumerPort : ~LogicalPort`) is carried as its port type with `conjugated: true`; before, it read as untyped.
 - **Changed.** A connection whose two ends are parts of one part is written in that part, naming them as it does (`connection c : T connect a to b;`), as a succession is written in its action. A connection at a port, or between parts no one part holds, is written as before.
 - **Added.** `registries.relationships[].isConnector`, from the ontology's `isConnector`, beside `isTrace`; and `notationFor` in the browser entry, so a client offers only what the writer states as a connection.
 - **Fixed.** A reference three or more steps deep (`allocate f to robot.control.mapper`) stopped at the second step, silently, when the second was declared in the definition that types the first; each step now looks in the usage's own body before its types.

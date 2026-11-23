@@ -109,6 +109,15 @@ describe.runIf(compilerConfigured && examplesPresent)('the connector flag as the
             expect([...connectors]).toEqual(['logicalConnector']);
         }, 'gpca-pump');
     }, 300_000);
+
+    it('carries a conjugated end as its port type, marked conjugated', async () => {
+        await withExample({}, project => {
+            const logicalInterface = project.registries!.relationshipRegistry!.toDefinitionDTOs().find(d => d.name === 'logicalInterface');
+            expect(logicalInterface?.sourceEnd).toMatchObject({ name: 'providerPort', type: 'LogicalPort' });
+            expect(logicalInterface?.sourceEnd.conjugated).toBeUndefined();
+            expect(logicalInterface?.targetEnd).toMatchObject({ name: 'consumerPort', type: 'LogicalPort', conjugated: true });
+        }, 'gpca-pump');
+    }, 300_000);
 });
 
 // ─── AR-EXCH-001 and AR-EXCH-002 ─────────────────────────────────────────────

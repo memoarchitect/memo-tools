@@ -41,6 +41,10 @@ export interface CsvElement {
     attributes: Record<string, string>;
     /** Present on an element imported from another system; written as `@ExternalSource`. */
     source?: ElementSource;
+    /** A feature's direction, written before the keyword (`in port p : Sig`, SysML-textual-bnf.kebnf:276). */
+    direction?: 'in' | 'out' | 'inout';
+    /** A port typed by the conjugate of its kind (`port p : ~Sig`, ConjugatedPortTyping, kebnf:652). */
+    conjugated?: boolean;
 }
 
 /** Parsed relationship from CSV */
