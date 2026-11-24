@@ -85,6 +85,10 @@ describe.runIf(compilerConfigured && examplesPresent)('native functional structu
             expect(next.model.elements.has('function_creation::sharedResponsibility::measure')).toBe(true);
             expect(next.model.relationships.some(edge => edge.type === 'functionalRoot' && edge.targetId === result.elementId)).toBe(true);
             expect(readFileSync(join(root, file), 'utf8')).not.toContain('perform action responsibility');
+            // Written as a person would: short ontology names where the file imports memo::*, no blank line in the body.
+            const started = readFileSync(join(root, file), 'utf8');
+            expect(started).toMatch(/action rootFunction : SystemFunction \{\n {8}@MemoIdentity \{ :>> label = "[^"]+"; \}\n {4}\}/);
+            expect(started).toContain('#FunctionalRoot dependency from PumpSystem to rootFunction;');
             const child = await createFunction(root, dto(next), { workspace: 'function_creation::PumpSystem', componentId: 'component_template::ControllerTemplate::worker', componentKinds, componentSourceHash: layoutBlindRevision(readFileSync(join(root, otherFile), 'utf8')) }, 'Compute rate', outlines, file);
             expect(child.success, child.error).toBe(true);
             expect(child.sourceFiles).toEqual(expect.arrayContaining([file, otherFile]));

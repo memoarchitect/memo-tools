@@ -35,7 +35,7 @@ import {
 import type { OutlineSource } from '../authoring/outline-source.js';
 import { resolveOutlineIdentity } from '../authoring/outline-identity.js';
 import { bodyMembers, type OutlineNode } from '../authoring/source-outline.js';
-import { insertIntoContainer } from './package-source.js';
+import { importsOntology, insertIntoContainer } from './package-source.js';
 import { shortNameOf } from '../model/element-index.js';
 
 /** Default home for an element the request does not place. */
@@ -534,7 +534,7 @@ export function kindImportFor(source: string, kindDefinition: string | undefined
     const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const imported = new RegExp(`\\bimport\\s+${escape(pkg)}::(\\*|${escape(kind)})\\s*;`).test(source);
     const typedBy = new RegExp(`(?<![:>]):\\s*${escape(kind)}\\b`).test(source);
-    return imported || typedBy ? '' : `private import ${kindDefinition};\n`;
+    return imported || typedBy || importsOntology(source) ? '' : `private import ${kindDefinition};\n`;
 }
 
 export function appendToLastPackage(source: string, usage: string): string {

@@ -196,7 +196,7 @@ describe.runIf(compilerConfigured)('creating a flow between action parameters', 
 });
 
 describe.runIf(compilerConfigured)('writing native typed allocations', () => {
-    it('writes and removes a named allocation with the declared type and endpoint order', async () => {
+    it('writes an allocation with the declared type and endpoint order, unnamed, and removes it by where it is', async () => {
         writeFileSync(join(root, 'model/p.sysml'), BARE.replace('part def Comp;', 'part def Comp;\n    allocation def Assignment;'));
         const definition: RelationshipDefinitionDTO = {
             name: 'assignment', sysmlName: 'Assignment', qualifiedName: 'P::Assignment',
@@ -209,10 +209,12 @@ describe.runIf(compilerConfigured)('writing native typed allocations', () => {
         }, definition, model(), options);
         expect(result.success, result.error).toBe(true);
         expect(result.notation).toBe('typedAllocation');
-        expect(readFileSync(join(root, 'model/p.sysml'), 'utf8'))
-            .toContain(`allocation ${result.relationshipId} : P::Assignment allocate P::a to P::b;`);
+        expect(result.relationshipId).toBeUndefined();
+        const declaration = 'allocation : P::Assignment allocate P::a to P::b;';
+        const written = readFileSync(join(root, 'model/p.sysml'), 'utf8');
+        expect(written).toContain(declaration);
         const removed = await removeRelationship({
-            id: `P::${result.relationshipId}`, shortName: result.relationshipId, file: 'model/p.sysml', named: true,
+            id: 'rel-1', file: 'model/p.sysml', sourceRange: { offset: written.indexOf(declaration), length: declaration.length },
         } as never, options);
         expect(removed.success, removed.error).toBe(true);
         expect(readFileSync(join(root, 'model/p.sysml'), 'utf8')).not.toContain(' allocate P::a to P::b');

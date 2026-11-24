@@ -34,6 +34,8 @@ export interface RelationshipNotationRequest {
     flowItem?: string;
     /** Indentation of the line the declaration will occupy. */
     indent?: string;
+    /** Spell the type by its short name: the file the declaration goes into imports the ontology (`memo::*`). */
+    shortType?: boolean;
 }
 
 /**
@@ -105,11 +107,11 @@ export function renderRelationship(request: RelationshipNotationRequest): string
         case 'bind':
             return `bind ${request.sourceId} = ${request.targetId};`;
         case 'typedAllocation':
-            return `allocation ${request.id} : ${typeName(request.definition)} allocate ${request.sourceId} to ${request.targetId};`;
+            return `allocation${named(request)} : ${typeName(request)} allocate ${request.sourceId} to ${request.targetId};`;
         case 'typedDependency':
             return `#${request.definition.typedDependency} dependency from ${request.sourceId} to ${request.targetId};`;
         case 'interface':
-            return `interface ${request.id} : ${typeName(request.definition)} connect ${request.sourceId} to ${request.targetId};`;
+            return `interface${named(request)} : ${typeName(request)} connect ${request.sourceId} to ${request.targetId};`;
         case 'typedFlow':
             return renderTypedFlow(request);
         default:
@@ -141,17 +143,24 @@ function renderFlow(request: RelationshipNotationRequest): string {
 /** `flow id : Def [of Item] from source to target;` */
 function renderTypedFlow(request: RelationshipNotationRequest): string {
     const item = request.flowItem?.trim();
-    return `flow ${request.id} : ${typeName(request.definition)}${item ? ` of ${item}` : ''} `
+    return `flow${named(request)} : ${typeName(request)}${item ? ` of ${item}` : ''} `
         + `from ${request.sourceId} to ${request.targetId};`;
 }
 
-/** The definition as a usage names its type: qualified when the registry knows the package, so the usage resolves from any file. */
-const typeName = (definition: RelationshipDefinitionDTO) => definition.qualifiedName ?? definition.sysmlName;
+/**
+ * The definition as a usage names its type: by its short name in a file that imports the ontology, else qualified
+ * when the registry knows the package, so the usage resolves from any file.
+ */
+const typeName = (request: Pick<RelationshipNotationRequest, 'definition' | 'shortType'>) =>
+    request.shortType ? request.definition.sysmlName : request.definition.qualifiedName ?? request.definition.sysmlName;
+
+/** ` name` for a named usage, nothing for an anonymous one (`allocation : RealizedBy allocate a to b;`). */
+const named = (request: Pick<RelationshipNotationRequest, 'id'>) => request.id ? ` ${request.id}` : '';
 
 /** `connection id : Def connect source to target;`: a connection binds its ends by position. */
 function renderConnection(request: RelationshipNotationRequest): string {
-    const { definition, sourceId, targetId } = request;
-    const head = `connection ${request.id} : ${typeName(definition)} connect `
+    const { sourceId, targetId } = request;
+    const head = `connection${named(request)} : ${typeName(request)} connect `
         + `${sourceId} to ${targetId}`;
     const item = request.flowItem?.trim();
     if (!item) return `${head};`;

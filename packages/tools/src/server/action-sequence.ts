@@ -14,7 +14,13 @@ export function rewriteActionSequence(source: string, outline: SourceOutline, mo
     if (members.some(member => /Transition|Fork|Join|Decision|Merge/.test(member.metaclass)) || successions.some(member => !/^\s*(?:succession\s+)?first\s+[\w:.']+\s+then\s+[\w:.']+\s*;\s*$/.test(source.slice(member.start, member.end)))) throw new Error('Use the diagram editor to preserve this scenario’s guarded or named transitions.');
     const stepNodes = current.steps.map(({ step }) => { const member = members.find(member => member.key === step.id); if (!member?.name) throw new Error('A step source could not be located.'); return member; });
     if (new Set(requested).size !== requested.length || requested.some(id => id !== added?.id && !stepNodes.some(member => member.key === id))) throw new Error('The scenario steps changed; reload before editing.');
-    const declarations = requested.map(id => id === added?.id ? added.declaration : source.slice(stepNodes.find(member => member.key === id)!.start, stepNodes.find(member => member.key === id)!.end));
+    // Each declaration relative to its own first line, so the block can be indented as a whole.
+    const lineLead = (offset: number) => source.slice(source.lastIndexOf('\n', offset - 1) + 1, offset).replace(/\S.*$/, '');
+    const relative = (member: { start: number; end: number }) => {
+        const lead = lineLead(member.start);
+        return source.slice(member.start, member.end).split('\n').map((line, index) => index > 0 && line.startsWith(lead) ? line.slice(lead.length) : line).join('\n');
+    };
+    const declarations = requested.map(id => id === added?.id ? added.declaration : relative(stepNodes.find(member => member.key === id)!));
     const names = requested.map(id => id === added?.id ? added.name : stepNodes.find(member => member.key === id)!.name!);
     const ordering = names.length ? ['start', ...names].map((from, index) => `first ${from} then ${[...names, 'done'][index]};`).join('\n') : '';
     const block = [...declarations, ordering].filter(Boolean).join('\n');
@@ -24,5 +30,9 @@ export function rewriteActionSequence(source: string, outline: SourceOutline, mo
     }
     let body = source.slice(node.body.open, node.body.close);
     for (const cut of [...stepNodes, ...successions].sort((a, b) => b.start - a.start)) body = body.slice(0, cut.start - node.body.open) + body.slice(cut.end - node.body.open);
-    return source.slice(0, node.body.open) + body.trimEnd() + '\n' + block.split('\n').map(line => `    ${line}`).join('\n') + '\n' + source.slice(node.body.close);
+    // A cut leaves the line it stood on; drop the lines left holding only whitespace.
+    body = body.replace(/\n[ \t]+(?=\n)/g, '');
+    const indent = lineLead(node.start);
+    const indented = block.split('\n').map(line => line ? `${indent}    ${line}` : line).join('\n');
+    return source.slice(0, node.body.open) + body.trimEnd() + '\n' + indented + '\n' + indent + source.slice(node.body.close).replace(/^[ \t]*/, '');
 }

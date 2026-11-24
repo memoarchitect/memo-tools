@@ -893,6 +893,11 @@ class ElementBuilder {
         return undefined;
     }
 
+    /** A reference to the library's `self`, which no project element declares. */
+    private isSelf(steps: ApiElement[]): boolean {
+        return steps.length === 1 && this.api.name(steps[0]['@id']) === 'self' && !this.idOf.has(steps[0]['@id']);
+    }
+
     /** The steps a feature reference names: a chain's, or the feature itself. */
     private steps(feature: ApiElement | undefined): ApiElement[] {
         if (!feature) return [];
@@ -1273,8 +1278,13 @@ class ElementBuilder {
         const ends = this.connectorEnds(node);
         if (ends.length < 2) return;
         const context = { packageName };
-        const source = this.endpoint(this.endSteps(ends[0]), context, { throughTypes: true });
-        const target = this.endpoint(this.endSteps(ends[1]), context, { throughTypes: true });
+        // `allocate self to x;` inside a definition allocates the definition itself: `self` is the library's
+        // feature for the occurrence being defined (KerML `Anything::self`), so every usage inherits the link.
+        const end = (steps: ApiElement[]) => this.isSelf(steps)
+            ? { id: this.nearestElement(node), end: '' }
+            : this.endpoint(steps, context, { throughTypes: true });
+        const source = end(this.endSteps(ends[0]));
+        const target = end(this.endSteps(ends[1]));
         if (!source.id || !target.id) return;
         const sourceElement = this.elements.get(source.id);
         if (sourceElement) sourceElement.allocatedTo = target.id;

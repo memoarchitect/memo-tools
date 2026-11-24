@@ -1,4 +1,6 @@
 import { canonicalFunctionId, type FunctionalWriteContext } from '../model/functional-work.js';
+import { ontologyNamesShortened, projectDefinitionNames } from './package-source.js';
+import { usageNameFor } from '../model/naming.js';
 import { layoutBlindRevision } from '../model/view-layout-block.js';
 import type { SourceOutline } from '../authoring/source-outline.js';
 import { elementPath } from '../serializer/element-reference.js';
@@ -58,12 +60,8 @@ async function createFunctionSource(
     if (!home.package) return fail('The function needs a named source package.');
     const source = readFileSync(absolute, 'utf8');
     const outline = await outlines.outline(home.file, source);
-    const unique = (parent: string, requested: string) => {
-        const stem = requested.replace(/[^a-zA-Z0-9_]/g, '_').replace(/^([^a-zA-Z_])/, '_$1') || 'function';
-        let candidate = stem;
-        for (let suffix = 2; model.elements[`${parent}::${candidate}`]; suffix++) candidate = `${stem}${suffix}`;
-        return candidate;
-    };
+    const unique = (parent: string, requested: string) =>
+        usageNameFor(requested, candidate => Boolean(model.elements[`${parent}::${candidate}`])) ?? 'function';
     let newRootBody: string | undefined;
     let rootId = root?.id;
     let childId: string | undefined;
@@ -74,13 +72,17 @@ async function createFunctionSource(
         const rootName = unique(home.package, 'rootFunction'); rootId = `${home.package}::${rootName}`;
         // Perform references keep existing declarations and qualified identities intact.
         const performances = candidates.map((element, index) => `perform action responsibility${index + 1} : memo_architecture_functional_functions::SystemFunction :> ${elementPath(element.id, model)} { @memo_core_common::MemoIdentity { :>> label = ${JSON.stringify(element.name)}; } }`).join('\n');
-        const body = `action ${rootName} : memo_architecture_functional_functions::SystemFunction {\n    @memo_core_common::MemoIdentity { :>> label = ${JSON.stringify(`${system.name} function`)}; }\n${[performances, child].filter(Boolean).map(text => text.split('\n').map(line => `    ${line}`).join('\n')).join('\n')}\n}`;
+        const members = [`@memo_core_common::MemoIdentity { :>> label = ${JSON.stringify(`${system.name} function`)}; }`, performances, child]
+            .filter(Boolean).flatMap(text => text.split('\n')).map(line => `    ${line}`).join('\n');
+        const body = `action ${rootName} : memo_architecture_functional_functions::SystemFunction {\n${members}\n}`;
         newRootBody = body;
     }
     if (existingImplementation) childId = existingImplementation.id;
     else if (component || operation === 'system-function') childId = `${operation === 'system-function' ? parent!.id : rootId}::${childName}`;
-    const additions = [!roots.length ? `#memo_architecture_functional_functions::FunctionalRoot dependency from ${system.id} to ${rootId};` : '',
-        systemFunction && childId && !model.relationships.some(edge => edge.type === 'realizes' && edge.sourceId === childId && edge.targetId === systemFunction.id) ? `#ModelingMetadata::Refinement dependency from ${childId} to ${systemFunction.id};` : '',
+    // A dependency names its ends by qualified name; one in this package resolves by its name alone.
+    const named = (id: string) => id.startsWith(`${home.package}::`) ? id.slice(home.package!.length + 2) : id;
+    const additions = [!roots.length ? `#memo_architecture_functional_functions::FunctionalRoot dependency from ${named(system.id)} to ${named(rootId!)};` : '',
+        systemFunction && childId && !model.relationships.some(edge => edge.type === 'realizes' && edge.sourceId === childId && edge.targetId === systemFunction.id) ? `#ModelingMetadata::Refinement dependency from ${named(childId)} to ${named(systemFunction.id)};` : '',
     ].filter(Boolean).join('\n');
     const edits = new Map<string, { source: string; outline: SourceOutline; members: Map<string, string> }>();
     edits.set(home.file, { source, outline, members: new Map([[home.package, [newRootBody, additions].filter(Boolean).join('\n')]]) });
@@ -117,7 +119,8 @@ async function createFunctionSource(
     }
     const proposed = new Map<string, string>();
     for (const [file, edit] of edits) {
-        const updated = appendMembers(edit.source, edit.outline, edit.members);
+        const members = new Map([...edit.members].map(([container, text]) => [container, ontologyNamesShortened(edit.source, text, projectDefinitionNames(model))]));
+        const updated = appendMembers(edit.source, edit.outline, members);
         if (updated === undefined) return fail(`A source container could not be located in ${file}.`);
         proposed.set(file, updated);
     }

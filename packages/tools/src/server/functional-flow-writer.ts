@@ -1,4 +1,5 @@
 import { readFileSync, realpathSync } from 'node:fs';
+import { usageNameFor } from '../model/naming.js';
 import { resolve, relative, sep } from 'node:path';
 import type { MemoModelDTO } from '../model/semantic.js';
 import { functionalFlowFunctions, functionalFlowsInScope, functionalFlowSteps, type FunctionalWriteContext } from '../model/functional-work.js';
@@ -33,9 +34,7 @@ export async function writeFunctionalFlow(projectRoot: string, model: MemoModelD
         if (rel === '..' || rel.startsWith(`..${sep}`)) return fail('Flow source is outside the project.');
         const source = readFileSync(absolute, 'utf8');
         const outline = await outlines.outline(home.file, source);
-        const stem = name.trim().replace(/[^a-zA-Z0-9_]/g, '_').replace(/^([^a-zA-Z_])/, '_$1') || 'functionalFlow';
-        let flowName = stem;
-        for (let suffix = 2; !flow && model.elements[`${root!.id}::${flowName}`]; suffix++) flowName = `${stem}${suffix}`;
+        const flowName = usageNameFor(name, candidate => !flow && Boolean(model.elements[`${root!.id}::${candidate}`])) ?? 'functionalFlow';
         const flowId = flow?.id ?? `${root!.id}::${flowName}`;
         const current = flow ? functionalFlowSteps(model, flow.id) : undefined;
         if (current?.branching) return fail('This flow has branching or cyclic behavior. Use its full diagram editor to preserve that behavior.');

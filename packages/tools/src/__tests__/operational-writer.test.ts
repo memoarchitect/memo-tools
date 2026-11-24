@@ -49,6 +49,14 @@ describe.runIf(compilerConfigured && examplesPresent)('guided operational author
             const step = await write({ operation: 'step', level: 'operational', scenarioId: scenario }, 'Read signal');
             const second = await write({ operation: 'step', level: 'operational', scenarioId: scenario }, 'Report signal');
             expect(functionalFlowSteps(current, scenario).steps.map(item => item.step.id)).toEqual([step, second]);
+            // What the writer wrote reads like a hand-written model: names from the labels in lowerCamelCase, the
+            // ontology's types by their short names (the file imports memo::*), each body one indent deeper.
+            const written = readFileSync(join(root, file), 'utf8');
+            expect(written).toMatch(/\n {4}use case monitorCondition : OperationalUseCase \{\n {8}@MemoIdentity \{ :>> label = "Monitor condition"; \}\n/);
+            expect(written).toMatch(/\n( +)action readSignal : OperativeAction \{\n\1 {4}@MemoIdentity \{ :>> label = "Read signal"; \}\n\1\}/);
+            expect(written).not.toMatch(/: memo_architecture_|@memo_core_common::/);
+            expect(written).not.toMatch(/\n[ \t]+\n/);
+            expect(written).not.toMatch(/\b(use case|action|part) [A-Za-z0-9]*_/);
             await write({ operation: 'sequence', level: 'operational', scenarioId: scenario, stepIds: [second, step] });
             expect(functionalFlowSteps(current, scenario).steps.map(item => item.step.id)).toEqual([second, step]);
             expect(current.elements[scenario].attributes.preCondition).toBe('Ready to monitor');

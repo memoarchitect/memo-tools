@@ -351,6 +351,71 @@ describe('an interface and a binding inside a part', () => {
     });
 });
 
+describe('a link with an end inside a definition', () => {
+    const allocate: RelationshipDefinitionDTO = {
+        name: 'allocatedTo', sysmlName: 'Allocation', label: 'Allocated to', layer: 'core', nativeKeyword: 'allocate',
+        sourceEnd: { name: 'source' }, targetEnd: { name: 'target' },
+    };
+    const realizedBy: RelationshipDefinitionDTO = {
+        name: 'realizedBy', sysmlName: 'RealizedBy', label: 'Realized by', layer: 'implementation', sysmlConstruct: 'allocation def',
+        sourceEnd: { name: 'a' }, targetEnd: { name: 'b' },
+    };
+    const file = 'model/catalog/arm.sysml';
+    const source = 'package Sys {\n    allocation def RealizedBy { end a; end b; }\n'
+        + '    action root { action plan; }\n'
+        + '    part def Arm {\n        part ctrl;\n        part drives { part shoulder; }\n    }\n'
+        + '    part def Cell { part arm : Arm; }\n'
+        + '    part armHw { part board; }\n}\n';
+    const at = (id: string, construct: MemoElement['construct'], owner?: string, extra: Partial<MemoElement> = {}): MemoElement =>
+        ({ ...element(id, 'MemoPart', file, 'Sys'), construct, shortName: id.split('::').pop(), ...(owner ? { owner } : {}), ...extra });
+    const elements = [
+        at('Sys', 'package'),
+        at('Sys::root', 'action', 'Sys'), at('Sys::root::plan', 'action', undefined, { parentAction: 'Sys::root' }),
+        at('Sys::Arm', 'part', 'Sys', { isDefinition: true }),
+        at('Sys::Arm::ctrl', 'part', 'Sys::Arm'), at('Sys::Arm::drives', 'part', 'Sys::Arm'),
+        at('Sys::Arm::drives::shoulder', 'part', 'Sys::Arm::drives'),
+        at('Sys::Cell', 'part', 'Sys', { isDefinition: true }), at('Sys::Cell::arm', 'part', 'Sys::Cell'),
+        at('Sys::armHw', 'part', 'Sys'), at('Sys::armHw::board', 'part', 'Sys::armHw'),
+    ];
+    const arm = (written: string) => written.slice(written.indexOf('part def Arm'), written.indexOf('part def Cell'));
+
+    it('writes an allocation from a function to a part in the definition that holds the part, by short paths', async () => {
+        writeProjectFile(file, source);
+        const result = await writeRelationship(
+            request({ type: 'allocatedTo', sourceId: 'Sys::root::plan', targetId: 'Sys::Arm::drives::shoulder' }),
+            allocate, model(elements), options());
+        expect(result.error).toBeUndefined();
+        expect(arm(readProjectFile(file))).toContain('        allocate root.plan to drives.shoulder;\n    }');
+    });
+
+    it('writes a realization of the definition itself as `self`', async () => {
+        writeProjectFile(file, source);
+        const result = await writeRelationship(
+            request({ type: 'realizedBy', sourceId: 'Sys::Arm', targetId: 'Sys::armHw' }),
+            realizedBy, model(elements), options());
+        expect(result.error).toBeUndefined();
+        expect(arm(readProjectFile(file))).toMatch(/ {8}allocation : RealizedBy allocate self to armHw;\n {4}\}/);
+    });
+
+    it('writes a realization of a part in the definition to a part outside it', async () => {
+        writeProjectFile(file, source);
+        const result = await writeRelationship(
+            request({ type: 'realizedBy', sourceId: 'Sys::Arm::ctrl', targetId: 'Sys::armHw::board' }),
+            realizedBy, model(elements), options());
+        expect(result.error).toBeUndefined();
+        expect(arm(readProjectFile(file))).toMatch(/allocation : RealizedBy allocate ctrl to armHw\.board;\n {4}\}/);
+    });
+
+    it('leaves a link between two definitions\' parts at package level, as before', async () => {
+        writeProjectFile(file, source);
+        const result = await writeRelationship(
+            request({ type: 'allocatedTo', sourceId: 'Sys::Arm::ctrl', targetId: 'Sys::Cell::arm' }),
+            allocate, model(elements), options());
+        expect(result.error).toBeUndefined();
+        expect(arm(readProjectFile(file))).not.toContain('allocate');
+    });
+});
+
 // ─── Ownership policy ───────────────────────────────────────────────────────
 
 describe('resolveRelationshipPlacement', () => {
@@ -454,7 +519,7 @@ describe('resolveRelationshipPlacement', () => {
 describe('generateRelationshipId', () => {
     it('produces an explicit, stable, readable ID', () => {
         expect(generateRelationshipId('satisfiedBy', 'controller', 'sr104', []))
-            .toBe('rel_satisfiedBy_controller_sr104');
+            .toBe('controllerToSr104');
     });
 
     it('is stable for the same inputs', () => {
@@ -464,15 +529,15 @@ describe('generateRelationshipId', () => {
     });
 
     it('uniquifies against IDs already in the model', () => {
-        expect(generateRelationshipId('satisfiedBy', 'controller', 'sr104', ['rel_satisfiedBy_controller_sr104']))
-            .toBe('rel_satisfiedBy_controller_sr104_2');
+        expect(generateRelationshipId('satisfiedBy', 'controller', 'sr104', ['controllerToSr104']))
+            .toBe('controllerToSr1042');
     });
 
-    it('sanitizes characters that are illegal in a SysML name', () => {
+    it('is a lowerCamelCase name of the ends, by their last segment', () => {
         // An endpoint is a qualified id, so it contributes its last segment:
         // the generated name says which elements it joins, not where they live.
         expect(generateRelationshipId('traces.to', 'a-b', 'c::d', []))
-            .toBe('rel_traces_to_a_b_d');
+            .toBe('aBToD');
     });
 });
 
@@ -508,11 +573,11 @@ describe('writeRelationship', () => {
 
         expect(result.success).toBe(true);
         expect(result.sourceFile).toBe('model/catalog/architecture.sysml');
-        expect(result.relationshipId).toBe('rel_satisfiedBy_controller_sr104');
+        expect(result.relationshipId).toBe('controllerToSr104');
 
         const written = readProjectFile('model/catalog/architecture.sysml');
         expect(written).toContain(
-            'connection rel_satisfiedBy_controller_sr104 : SatisfiedBy connect controller to sr104;');
+            'connection controllerToSr104 : SatisfiedBy connect controller to sr104;');
     });
 
     it('reports the file it chose', async () => {
@@ -544,7 +609,7 @@ describe('writeRelationship', () => {
 
         const written = readProjectFile('model/catalog/architecture.sysml');
         expect(written).toContain('satisfy sr104 by controller;');
-        expect(written).not.toContain('connection rel_satisfiedBy');
+        expect(written).not.toContain('connection controllerToSr');
 
         const rebuiltModel = await rebuilt('model/catalog/architecture.sysml');
         expect(rebuiltModel.relationships).toContainEqual(expect.objectContaining({
@@ -590,7 +655,7 @@ describe('writeRelationship', () => {
             'package Pump {\n        part controller : SoftwareComponent;\n        requirement sr104 : SoftwareRequirement;\n}\n');
         await writeRelationship(request(), satisfiedBy, model([controller, requirement]), options());
         const written = readProjectFile('model/catalog/architecture.sysml');
-        expect(written).toContain('        connection rel_satisfiedBy_controller_sr104');
+        expect(written).toContain('        connection controllerToSr104');
     });
 
     it('places a relationship in the canonical file when no element file suits', () => {
@@ -669,8 +734,8 @@ describe('writeRelationship', () => {
 
         expect(first.success && second.success).toBe(true);
         const written = readProjectFile('model/catalog/architecture.sysml');
-        expect(written).toContain('rel_satisfiedBy_controller_sr104');
-        expect(written).toContain('rel_satisfiedBy_controller_sr105');
+        expect(written).toContain('controllerToSr104');
+        expect(written).toContain('controllerToSr105');
     });
 });
 
@@ -702,8 +767,8 @@ describe('relationship persistence round trip', () => {
         const first = await rebuild();
         expect(first.relationships).toHaveLength(1);
         expect(first.relationships[0]).toMatchObject({
-            id: 'Pump::rel_satisfiedBy_controller_sr104',
-            shortName: 'rel_satisfiedBy_controller_sr104',
+            id: 'Pump::controllerToSr104',
+            shortName: 'controllerToSr104',
             type: 'satisfiedBy',
             sourceId: 'Pump::controller',
             targetId: 'Pump::sr104',
@@ -733,7 +798,7 @@ describe('relationship persistence round trip', () => {
         await writeRelationship(request(), satisfiedBy, model([controller, requirement]), options());
 
         // The link lives in project SysML and nowhere else.
-        expect(readProjectFile('model/catalog/architecture.sysml')).toContain('connection rel_satisfiedBy');
+        expect(readProjectFile('model/catalog/architecture.sysml')).toContain('connection controllerToSr');
         expect(readProjectFile('model/views/logical_view.sysml')).not.toContain('connection');
         expect(readProjectFile('.memo/user-diagrams.json')).toBe('[]');
     });
@@ -805,8 +870,9 @@ describe('removeRelationship', () => {
         const removed = await removeRelationship(named, options());
         expect(removed.success).toBe(true);
 
+        // An undo restores the name the declaration had.
         const restored = await writeRelationship(
-            request(), satisfiedBy,
+            request({ name: 'rel_satisfiedBy_controller_sr104' }), satisfiedBy,
             model([
                 element('controller', 'SoftwareComponent', 'model/catalog/architecture.sysml'),
                 element('sr104', 'SoftwareRequirement', 'model/catalog/architecture.sysml'),

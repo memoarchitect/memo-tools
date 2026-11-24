@@ -133,3 +133,28 @@ export function dedent(text: string): string {
     const common = indents.length > 0 ? Math.min(...indents) : 0;
     return lines.map((line, i) => (i === 0 ? line : line.slice(common))).join('\n');
 }
+
+/** Whether a file imports the ontology whole (`import memo::*;`), so an ontology definition resolves there by its short name. */
+export function importsOntology(source: string): boolean {
+    return /\bimport\s+memo::\*\s*;/.test(source);
+}
+
+/**
+ * Text to write into a file, with the ontology's package qualifiers dropped where the file imports the ontology:
+ * `memo_architecture_operational_use_cases::OperationalUseCase` → `OperationalUseCase`, `…::UseCaseKind::care` →
+ * `UseCaseKind::care`. The ontology's definition names are unique (`ontology-name-uniqueness.test.ts`), so the
+ * short name resolves to the same definition.
+ */
+export function ontologyNamesShortened(source: string, text: string, projectDeclares: (name: string) => boolean = () => false): string {
+    if (!importsOntology(source)) return text;
+    // A project definition of the same name would take the short name instead, so that one stays qualified.
+    return text.replace(/\bmemo_[a-z0-9_]+::([A-Z]\w*)/g, (qualified, name: string) => projectDeclares(name) ? qualified : name);
+}
+
+/** The short names of the project's own definitions, which a short ontology name must not collide with. */
+export function projectDefinitionNames(model: { elements: Record<string, { isDefinition?: boolean; shortName?: string; name: string; id: string }> }): (name: string) => boolean {
+    const names = new Set(Object.values(model.elements)
+        .filter(element => element.isDefinition && !element.id.startsWith('memo_'))
+        .map(element => element.shortName ?? element.id.split('::').pop()!));
+    return name => names.has(name);
+}

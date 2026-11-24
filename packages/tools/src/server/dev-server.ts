@@ -1342,6 +1342,16 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
      * The move gives the element a new address, so every relationship that names it, or anything inside
      * it, is re-pointed in the same write. One that cannot be (no range in this revision) refuses the move.
      */
+    /** Whether a part is a definition or is declared inside one. */
+    function isOrInsideDefinition(model: MemoModelDTO, id: string): boolean {
+        const seen = new Set<string>();
+        for (let at: string | undefined = id; at && !seen.has(at); at = model.elements[at]?.owner) {
+            if (model.elements[at]?.isDefinition) return true;
+            seen.add(at);
+        }
+        return false;
+    }
+
     async function moveIntoPart(model: MemoModelDTO, element: MemoModelDTO['elements'][string], targetPartId: string): Promise<PackageWriteResult> {
         const target = model.elements[targetPartId];
         if (!target) return { success: false, filePaths: [], error: `Part "${targetPartId}" was not found.` };
@@ -1374,6 +1384,7 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
             references: naming.map(relationship => ({ file: relationship.file, offset: relationship.sourceRange!.offset, length: relationship.sourceRange!.length })),
             idFiles: [...new Set(Object.values(model.elements).filter(item => item.provenance?.declaration.writable !== false)
                 .map(item => item.file).filter((file): file is string => !!file))],
+            intoDefinition: isOrInsideDefinition(model, target.id),
         }, irIndex(), (await authoringContext()).outlines);
     }
 

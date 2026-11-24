@@ -33,7 +33,7 @@ import { commitSource } from './persistor.js';
 import {
     dedent, insertIntoBody, insertIntoContainer, locateContainers, locatePackages, removedLine, removeLine, spliceIndented,
 } from './package-source.js';
-import { spliceOutline, type SourceOutline } from '../authoring/source-outline.js';
+import { outlineNodes, spliceOutline, type SourceOutline } from '../authoring/source-outline.js';
 import type { OutlineSource } from '../authoring/outline-source.js';
 import { resolveOutlineIdentity } from '../authoring/outline-identity.js';
 import { rewriteReferences } from '../serializer/element-reference.js';
@@ -530,6 +530,12 @@ export async function moveElementIntoPart(
         references?: readonly MovedReference[];
         /** Project files that may quote the element's id, such as views. */
         idFiles?: readonly string[];
+        /**
+         * The new parent is, or is inside, a part definition. A package-level connector cannot reach a feature of
+         * a definition (KerML validateConnectorTypeFeaturing, SysML 2.0 §7.15.2), so a package-level statement
+         * that names the element moves into the parent with it and names the element from there.
+         */
+        intoDefinition?: boolean;
     },
     index: IrIdentityIndex,
     outlines: OutlineSource,
@@ -565,13 +571,23 @@ export async function moveElementIntoPart(
         && other.offset <= reference.offset && other.offset + other.length >= reference.offset + reference.length
         && (other.offset !== reference.offset || other.length !== reference.length)));
     const rewrites: { file: string; from: string; to: string }[] = [];
+    const relocated: string[] = [];
+    // Whether a reference is written inside a definition, by the outline of its file as it is now.
+    const insideDefinition = async (reference: MovedReference): Promise<boolean> => {
+        const text = read(reference.file);
+        const outline = await outlineOf(outlines, reference.file.replaceAll('\\', '/'), text);
+        if (typeof outline === 'string') return true;
+        return [...outlineNodes(outline)].some(node => /Definition$/.test(node.metaclass)
+            && byteAt(text, node.start) <= reference.offset && reference.offset + reference.length <= byteAt(text, node.end));
+    };
     for (const reference of outermost) {
         if (!request.newPath) return { success: false, filePaths: [], error: `"${name}" is named elsewhere and has no new path to name it by.` };
         if (!existsSync(resolve(cwd, reference.file))) return { success: false, filePaths: [], error: `${reference.file} does not exist.` };
         const from = Buffer.from(read(reference.file), 'utf8').subarray(reference.offset, reference.offset + reference.length).toString('utf8');
         if (rewrites.some(rewrite => rewrite.file === reference.file && rewrite.from === from)) continue;
         // A dependency's ends are qualified names, where a feature path is not written (`dependency from a::b to c`).
-        const path = DEPENDENCY.test(from) ? request.newId ?? request.newPath : request.newPath;
+        const relocate = Boolean(request.intoDefinition) && !DEPENDENCY.test(from) && !await insideDefinition(reference);
+        const path = DEPENDENCY.test(from) ? request.newId ?? request.newPath : relocate ? name : request.newPath;
         const rewritten = rewriteReferences(from, elementId, path);
         if (rewritten.count === 0 || rewritten.unwritable > 0) {
             return {
@@ -579,7 +595,8 @@ export async function moveElementIntoPart(
                 error: `${reference.file} names "${name}" in a way MEMO cannot re-point (${from.trim().split('\n')[0]}). Move its declaration by hand and update it.`,
             };
         }
-        rewrites.push({ file: reference.file, from, to: rewritten.text });
+        if (relocate) relocated.push(dedent(rewritten.text.trim()));
+        rewrites.push({ file: reference.file, from, to: relocate ? '' : rewritten.text });
     }
 
     const declaration = dedent(source.slice(located.start, located.end).replace(/\s+$/, ''));
@@ -591,7 +608,11 @@ export async function moveElementIntoPart(
         ? spliceOutline(located.outline, removed.from, removed.to, '')
         : await outlineOf(outlines, targetFile, targetSource);
     if (typeof targetOutline === 'string') return { success: false, filePaths: [], error: targetOutline };
-    const updatedTarget = insertIntoContainer(targetSource, targetOutline, targetPart, `${declaration}\n`);
+    // Relocated statements go in as placeholders, filled once the originals are removed: a statement that reads
+    // the same in both places would otherwise be found twice.
+    const placeholder = (index: number) => `/* memo-relocated-${index} */`;
+    const updatedTarget = insertIntoContainer(targetSource, targetOutline, targetPart,
+        [declaration, ...relocated.map((_, index) => placeholder(index)), ''].join('\n'));
     if (updatedTarget === undefined) {
         return { success: false, filePaths: [], error: `${targetFile} does not declare "${targetPart}".` };
     }
@@ -606,7 +627,15 @@ export async function moveElementIntoPart(
         if (at < 0 || text.indexOf(rewrite.from, at + 1) >= 0) {
             return { success: false, filePaths: [], error: `${rewrite.file} could not be updated for the move: a declaration naming "${name}" is not where it was.` };
         }
-        updated.set(rewrite.file, text.slice(0, at) + rewrite.to + text.slice(at + rewrite.from.length));
+        updated.set(rewrite.file, rewrite.to
+            ? text.slice(0, at) + rewrite.to + text.slice(at + rewrite.from.length)
+            : removeLine(text, at, at + rewrite.from.length));
+    }
+    for (const [index, statement] of relocated.entries()) {
+        const text = current(targetFile);
+        const at = text.indexOf(placeholder(index));
+        const lead = text.slice(text.lastIndexOf('\n', at - 1) + 1, at);
+        updated.set(targetFile, text.slice(0, at) + statement.split('\n').join(`\n${lead}`) + text.slice(at + placeholder(index).length));
     }
     // A view quotes ids, not paths: `"pkg::sensor"` and anything under it.
     if (request.newId && request.newId !== elementId) {

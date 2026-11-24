@@ -68,3 +68,42 @@ export function matchesRelationshipType(declared: string, modelType: string): bo
 export function toModelTypeSet(names: readonly string[]): Set<string> {
     return new Set(names.map(toModelType));
 }
+
+/**
+ * The name a new usage declares, in lowerCamelCase, from what a person typed: "Pick and place a workpiece" →
+ * `pickAndPlaceAWorkpiece`, "RTOS" → `rtos`, "Link to RTOS" → `linkToRtos`. The label keeps what they typed; this
+ * is only the identifier, and every writer that names a usage from a label uses it. Undefined when the text holds
+ * nothing a name can be made from; `isTaken` uniquifies with a number (`brake2`).
+ */
+export function usageNameFor(label: string, isTaken: (name: string) => boolean = () => false): string | undefined {
+    const words = nameWords(label);
+    if (!words) return undefined;
+    const joined = words.map((word, index) => index === 0 ? word.charAt(0).toLowerCase() + word.slice(1) : capitalized(word)).join('');
+    return uniqueName(/^[0-9]/.test(joined) ? `n${joined}` : joined, isTaken);
+}
+
+/** The name a new definition declares, in PascalCase, by the same rule: "servo drive port" → `ServoDrivePort`. */
+export function definitionNameFor(label: string, isTaken: (name: string) => boolean = () => false): string | undefined {
+    const words = nameWords(label);
+    if (!words) return undefined;
+    const joined = words.map(capitalized).join('');
+    return uniqueName(/^[0-9]/.test(joined) ? `N${joined}` : joined, isTaken);
+}
+
+/** The words of a label; a word in capitals is an initialism and reads as one word (`RTOS` → `Rtos`). */
+function nameWords(label: string): string[] | undefined {
+    const words = label.match(/[A-Za-z0-9]+/g);
+    return words?.map(word => word.length > 1 && word === word.toUpperCase() && /[A-Z]/.test(word)
+        ? word.charAt(0) + word.slice(1).toLowerCase() : word);
+}
+
+function capitalized(word: string): string {
+    return word.charAt(0).toUpperCase() + word.slice(1);
+}
+
+function uniqueName(base: string, isTaken: (name: string) => boolean): string {
+    if (!isTaken(base)) return base;
+    let suffix = 2;
+    while (isTaken(`${base}${suffix}`)) suffix += 1;
+    return `${base}${suffix}`;
+}

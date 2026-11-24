@@ -454,6 +454,40 @@ describe.runIf(compilerConfigured)('moveElementIntoPart', () => {
         expect(ends.some(id => id.startsWith('Loose::'))).toBe(false);
     });
 
+    it('moves a package-level statement that names the part into its new parent, when that is inside a definition', async () => {
+        writeProjectFile('model/arm.sysml', [
+            'package Arm {',
+            '    action plan;',
+            '    part def ArmSystem {',
+            '        part gripper : Component {',
+            '        }',
+            '    }',
+            '    part changer : Component;',
+            '    allocate plan to changer;',
+            '}',
+            '',
+        ].join('\n'));
+        const { dto } = await build();
+        const index = await compile();
+        const naming = dto.relationships.filter(relationship => relationship.targetId === 'Arm::changer');
+        expect(naming.length).toBe(1);
+        const result = await moveElementIntoPart(projectRoot, {
+            elementId: 'Arm::changer', irIdentity: index.byMemoElement['Arm::changer'],
+            sourceFile: 'model/arm.sysml', targetFile: 'model/arm.sysml', targetPart: 'Arm::ArmSystem::gripper',
+            newPath: 'Arm::ArmSystem::gripper.changer', newId: 'Arm::ArmSystem::gripper::changer',
+            references: naming.map(relationship => ({ file: relationship.file, offset: relationship.sourceRange!.offset, length: relationship.sourceRange!.length })),
+            intoDefinition: true,
+        }, index);
+        expect(result.success, result.error).toBe(true);
+        const written = readProjectFile('model/arm.sysml');
+        // A package-level `allocate plan to Arm::ArmSystem::gripper.changer;` is not an accessible feature; inside the
+        // gripper the part is reached by its name.
+        expect(written).toMatch(/part gripper : Component \{\n {12}part changer : Component;\n {12}allocate plan to changer;\n {8}\}/);
+        expect(written.match(/allocate/g)?.length).toBe(1);
+        const moved = (await build()).dto;
+        expect(moved.relationships.some(relationship => relationship.targetId === 'Arm::ArmSystem::gripper::changer')).toBe(true);
+    });
+
     it('refuses a move whose references cannot be re-pointed, and writes nothing', async () => {
         writeProjectFile('model/plant.sysml', 'package Plant {\n    part pump : Component {\n    }\n    part valve : Component;\n    allocate pump to valve;\n}\n');
         const { dto } = await build();

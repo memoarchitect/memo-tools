@@ -43,9 +43,10 @@ import {
     type RelationshipNotation,
 } from './sysml-notation.js';
 import { shortNameOf } from '../model/element-index.js';
+import { usageNameFor } from '../model/naming.js';
 import type { OutlineSource } from '../authoring/outline-source.js';
 import { bodyMembers, outlineNodes, type OutlineNode, type SourceOutline } from '../authoring/source-outline.js';
-import { insertIntoContainer } from './package-source.js';
+import { importsOntology, insertIntoContainer, projectDefinitionNames } from './package-source.js';
 
 // Project-layout conventions, not ontology semantics — these describe where a
 // MEMO project keeps its files, so they are overridable per project rather than
@@ -320,13 +321,9 @@ export function generateRelationshipId(
     targetId: string,
     taken: Iterable<string>,
 ): string {
-    const sanitize = (value: string) => value.replace(/[^A-Za-z0-9_]/g, '_');
-    const base = `rel_${sanitize(type)}_${sanitize(shortNameOf(sourceId))}_${sanitize(shortNameOf(targetId))}`;
     const used = new Set(taken);
-    if (!used.has(base)) return base;
-    let n = 2;
-    while (used.has(`${base}_${n}`)) n++;
-    return `${base}_${n}`;
+    return usageNameFor(`${shortNameOf(sourceId)} to ${shortNameOf(targetId)}`, name => used.has(name))
+        ?? usageNameFor(type, name => used.has(name)) ?? 'link';
 }
 
 /**
@@ -343,8 +340,9 @@ export function generateRelationshipDeclaration(
     targetId: string,
     flowItem?: string,
     guard?: string,
+    shortType?: boolean,
 ): string {
-    return renderRelationship({ id, definition, sourceId, targetId, flowItem, guard });
+    return renderRelationship({ id, definition, sourceId, targetId, flowItem, guard, shortType });
 }
 
 // ─── Create ─────────────────────────────────────────────────────────────────
@@ -377,8 +375,16 @@ export async function writeRelationship(
     // A succession orders the steps of one action, so it is written in that action, naming its steps; a
     // connection, interface or binding whose ends one part holds is written in that part, naming them from there,
     // and at package level by full paths, as before, when that part's declaration cannot hold it.
-    const owner = commonOwner(request, definition, model);
+    // Otherwise a link with an end inside a definition is written in that definition (KerML
+    // validateConnectorTypeFeaturing, SysML 2.0 §7.15.2): a package-level connector cannot reach `Def::feature`.
+    const common = commonOwner(request, definition, model);
+    const featuring = common ? undefined : featuringDefinition(request, definition, model);
+    const owner = common ?? featuring?.owner;
     const stepOwner = owner && (notationFor(definition) === 'succession' || await ownerCanHold(owner, options)) ? owner : undefined;
+    const endName = (id: string, end: 'source' | 'target') => {
+        if (featuring && stepOwner) return end === 'source' ? featuring.source : featuring.target;
+        return stepOwner ? pathFrom(stepOwner.id, id, model) : endpointPath(id, model, end === 'source' ? request.sourceFeature : request.targetFeature);
+    };
     const placement: RelationshipPlacement = stepOwner?.file && isWritableRelationshipFile(stepOwner.file, options)
         ? { file: stepOwner.file, reason: 'source-element-file', willCreate: false }
         : resolveRelationshipPlacement(request, model, options);
@@ -390,7 +396,10 @@ export async function writeRelationship(
     const notation = notationFor(definition);
     const nameError = requestedNameError(request, notation, model);
     if (nameError) return { success: false, error: nameError };
-    const relationshipId = request.name ?? generateRelationshipId(
+    // An allocation is addressed by where it is, as the examples write it (`allocation : RealizedBy allocate a to b;`);
+    // a connection, interface or flow keeps a name, because a diagram keeps its route by that name.
+    const anonymous = request.name === undefined && notation === 'typedAllocation';
+    const relationshipId = anonymous ? '' : request.name ?? generateRelationshipId(
         definition.name,
         request.sourceId,
         request.targetId,
@@ -405,11 +414,10 @@ export async function writeRelationship(
         // path, never by the qualified id that addresses them in the model.
         // A dependency takes qualified names (kebnf:58), which resolve from any file; a connection's
         // ends are feature chains relative to the package that holds it.
-        notation === 'typedDependency' ? request.sourceId
-            : stepOwner ? pathFrom(stepOwner.id, request.sourceId, model) : endpointPath(request.sourceId, model, request.sourceFeature),
-        notation === 'typedDependency' ? request.targetId
-            : stepOwner ? pathFrom(stepOwner.id, request.targetId, model) : endpointPath(request.targetId, model, request.targetFeature),
-        request.flowItem, request.guard);
+        notation === 'typedDependency' ? request.sourceId : endName(request.sourceId, 'source'),
+        notation === 'typedDependency' ? request.targetId : endName(request.targetId, 'target'),
+        request.flowItem, request.guard, existsSync(absolutePath) && importsOntology(readFileSync(absolutePath, 'utf8'))
+            && !projectDefinitionNames(model)(definition.sysmlName));
 
     const outlines = options.outlines;
     const file = placement.file.replaceAll('\\', '/');
@@ -442,7 +450,7 @@ export async function writeRelationship(
     // Where the compile states the edited outline, the declaration must be in
     // it. OpenSysML's content verdict states none: its acceptance of the file
     // with the generated declaration at a member position is the check.
-    const written = !checked || (notationIsNameable(notation)
+    const written = !checked || (notationIsNameable(notation) && relationshipId
         ? findConnectionUsage(checked, relationshipId) !== undefined
         : containsDeclaration(checked, declaration));
     if (!written) {
@@ -464,7 +472,7 @@ export async function writeRelationship(
         // SysML's succession and flow productions take no declared name, so a
         // relationship written in one is addressed by position. Reporting an ID
         // it does not have would only make deletion fail later, further away.
-        ...(notationIsNameable(notation) ? { relationshipId } : {}),
+        ...(notationIsNameable(notation) && relationshipId ? { relationshipId } : {}),
         notation,
         declaration,
         placementReason: placement.reason,
@@ -580,6 +588,55 @@ function commonOwner(
     const owner = holders(request.sourceId, model).find(id => above.has(id));
     const element = owner ? model.elements[owner] : undefined;
     return element?.construct === 'part' ? { id: element.id, file: element.file } : undefined;
+}
+
+/** The forms a definition may own whose ends are features: connectors, allocations and satisfactions. */
+const FEATURING_FORMS = new Set<RelationshipNotation>(['connection', 'interface', 'bind', 'allocate', 'typedAllocation', 'satisfy']);
+
+/**
+ * The definition that features a link whose ends no one part holds, with each end as written there. The end
+ * inside the definition is named by its feature chain from it (`jointDrives.shoulder`), the definition itself as
+ * `self` (an allocation only: `allocate self to armHardware;`), and the other end, which must lie outside every
+ * definition, by its path from the package (`rootFunction.planTrajectory`, qualified only from another package).
+ * Two ends inside two different definitions have no featuring context, and are written as before.
+ */
+function featuringDefinition(
+    request: Pick<RelationshipCreateRequest, 'sourceId' | 'targetId' | 'sourceFeature' | 'targetFeature'>,
+    definition: RelationshipDefinitionDTO,
+    model: Pick<MemoModelDTO, 'elements'>,
+): { owner: { id: string; file?: string }; source: string; target: string } | undefined {
+    const notation = notationFor(definition);
+    if (!FEATURING_FORMS.has(notation) || request.sourceFeature || request.targetFeature) return undefined;
+    const isDefinition = (id: string) => model.elements[id]?.isDefinition === true && model.elements[id]?.construct !== 'package';
+    const definitionOf = (id: string) => isDefinition(id) ? id : holders(id, model).find(isDefinition);
+    const sourceDefinition = definitionOf(request.sourceId);
+    const targetDefinition = definitionOf(request.targetId);
+    const owner = sourceDefinition ?? targetDefinition;
+    if (!owner || (sourceDefinition && targetDefinition && sourceDefinition !== targetDefinition)) return undefined;
+    const ownerPackage = packageOf(owner, model);
+    const name = (id: string): string | undefined => {
+        if (id === owner) return notation === 'allocate' || notation === 'typedAllocation' ? 'self' : undefined;
+        if (definitionOf(id) === owner) return pathFrom(owner, id, model);
+        const path = elementPath(id, model);
+        const prefix = `${packageOf(id, model)}::`;
+        return packageOf(id, model) === ownerPackage && path.startsWith(prefix) ? path.slice(prefix.length) : path;
+    };
+    const source = name(request.sourceId);
+    const target = name(request.targetId);
+    if (!source || !target) return undefined;
+    return { owner: { id: owner, file: model.elements[owner]?.file }, source, target };
+}
+
+/** The package that holds an element, innermost. */
+function packageOf(id: string, model: Pick<MemoModelDTO, 'elements'>): string | undefined {
+    const seen = new Set<string>();
+    for (let at = model.elements[id]?.owner ?? model.elements[id]?.parentAction; at && !seen.has(at);
+        at = model.elements[at]?.owner ?? model.elements[at]?.parentAction) {
+        if (model.elements[at]?.construct === 'package') return at;
+        seen.add(at);
+    }
+    // A package-level element names its package without being owned by an element for it.
+    return model.elements[id]?.package;
 }
 
 /** Whether the owner's declaration is in a writable project file that can take a member. */

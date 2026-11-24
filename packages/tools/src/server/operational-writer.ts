@@ -1,4 +1,6 @@
 import { readFileSync, realpathSync } from 'node:fs';
+import { ontologyNamesShortened, projectDefinitionNames } from './package-source.js';
+import { usageNameFor } from '../model/naming.js';
 import { resolve, relative, sep } from 'node:path';
 import type { MemoModelDTO } from '../model/semantic.js';
 import { operationalConforms as conforms, operationalWorkLevel, wouldIncludeCycle, type OperationalWriteContext } from '../model/operational-work.js';
@@ -50,8 +52,9 @@ export async function writeOperationalWork(projectRoot: string, model: MemoModel
             const edit: { source: string; outline: SourceOutline; members: Map<string, string>; replacement?: string } = { source, outline: await outlines.outline(file, source), members: new Map<string, string>() }; edits.set(file, edit); return edit;
         };
         const edit = await fileEdit(home.file);
-        const add = async (file: string, container: string, text: string) => { const entry = await fileEdit(file); entry.members.set(container, [entry.members.get(container), text].filter(Boolean).join('\n')); };
-        const unique = (container: string, requested: string) => { const stem = requested.replace(/[^a-zA-Z0-9_]/g, '_').replace(/^([^a-zA-Z_])/, '_$1') || 'work'; let next = stem; for (let i = 2; model.elements[`${container}::${next}`]; i++) next = `${stem}${i}`; return next; };
+        const projectNames = projectDefinitionNames(model);
+        const add = async (file: string, container: string, text: string) => { const entry = await fileEdit(file); entry.members.set(container, [entry.members.get(container), ontologyNamesShortened(entry.source, text, projectNames)].filter(Boolean).join('\n')); };
+        const unique = (container: string, requested: string) => usageNameFor(requested, candidate => Boolean(model.elements[`${container}::${candidate}`])) ?? 'work';
         const attributes = op === 'fields' ? '' : Object.entries(context.fields ?? {}).map(([key, value]) => { if (!fieldsFor[op]?.includes(key)) throw new Error(`This task cannot write ${key}.`); return `attribute :>> ${key} = ${JSON.stringify(value)};`; }).join('\n');
         const identity = `@memo_core_common::MemoIdentity { :>> label = ${JSON.stringify(name.trim())}; }`;
         const refinement = (from: string, to: string) => `#ModelingMetadata::Refinement dependency from ${from} to ${to};`;
@@ -65,22 +68,22 @@ export async function writeOperationalWork(projectRoot: string, model: MemoModel
         let resultId = home.id;
         if (op === 'context') {
             const declared = unique(home.package, name.trim()); resultId = `${home.package}::${declared}`;
-            await add(home.file, home.package, `part ${declared} : memo_architecture_operational_structure::OperationalEntity {\n${identity}\n${attributes}\n}`);
+            await add(home.file, home.package, block(`part ${declared} : memo_architecture_operational_structure::OperationalEntity`, identity, attributes));
         } else if (op === 'use-case') {
             if (!subject || !conforms(model, subject.id, context.level === 'clinical' ? 'OperationalEntity' : 'System') && !conforms(model, subject.id, context.level === 'clinical' ? 'OperationalEntity' : 'SystemOfSystems')) return fail('Choose a subject appropriate for this level.');
             if (context.level === 'operational' && !useCase && subject.id !== context.workspace && model.workspaceMembership?.definitionOf[subject.id] !== context.workspace) return fail('Create system goals in their own workspace, or explicitly include a child-system use case.');
             const declared = unique(home.package, name.trim()); resultId = `${home.package}::${declared}`;
-            await add(home.file, home.package, `use case ${declared} : memo_architecture_operational_use_cases::${prefix}UseCase {\n${identity}\n${attributes}\nattribute :>> useCaseKind = memo_architecture_operational_use_cases::UseCaseKind::care;\nsubject :>> supportingSystem ${subject.isDefinition ? ':' : '='} ${elementPath(subject.id, model)};\n}`);
+            await add(home.file, home.package, block(`use case ${declared} : memo_architecture_operational_use_cases::${prefix}UseCase`, identity, attributes, 'attribute :>> useCaseKind = memo_architecture_operational_use_cases::UseCaseKind::care;', `subject :>> supportingSystem ${subject.isDefinition ? ':' : '='} ${elementPath(subject.id, model)};`));
             if (useCase) await add(home.file, useCase.id, `include ${resultId};`);
         } else if (op === 'workflow') {
             if (!useCase) return fail('Choose the use case this workflow realizes.');
             const declared = unique(home.package, name.trim()); resultId = `${home.package}::${declared}`;
-            await add(home.file, home.package, `part ${declared} : memo_architecture_operational_workflows::${prefix}Workflow {\n${identity}\n${attributes}\n}`);
+            await add(home.file, home.package, block(`part ${declared} : memo_architecture_operational_workflows::${prefix}Workflow`, identity, attributes));
             await linkWorkflow(resultId, useCase.id);
         } else if (op === 'scenario') {
             if (!workflow || !['nominal', 'alternate'].includes(context.scenarioKind ?? 'nominal')) return fail('Choose a workflow and a nominal or alternate path.');
             const declared = unique(workflow.id, name.trim()); resultId = `${workflow.id}::${declared}`;
-            await add(home.file, workflow.id, `action ${declared} : memo_architecture_operational_scenarios::OperativeScenario {\n${identity}\n${attributes}\nattribute :>> scenarioKind = memo_architecture_operational_scenarios::ScenarioKind::${context.scenarioKind ?? 'nominal'};\n}`);
+            await add(home.file, workflow.id, block(`action ${declared} : memo_architecture_operational_scenarios::OperativeScenario`, identity, attributes, `attribute :>> scenarioKind = memo_architecture_operational_scenarios::ScenarioKind::${context.scenarioKind ?? 'nominal'};`));
         } else if (op === 'step' || op === 'reuse-step') {
             const parent = parentStep ?? scenario; if (!parent) return fail('Choose a scenario or one of its activities.');
             if (op === 'reuse-step' && (!target || !conforms(model, target.id, 'OperativeAction') || operationalWorkLevel(model, target.id) !== context.level)) return fail('Choose an existing step at this level.');
@@ -91,8 +94,8 @@ export async function writeOperationalWork(projectRoot: string, model: MemoModel
             }
             const declared = unique(parent.id, op === 'reuse-step' ? target!.name : name.trim()); resultId = `${parent.id}::${declared}`;
             const declaration = op === 'reuse-step' ? `perform action ${declared} : memo_architecture_operational_activities::OperativeAction :> ${elementPath(target!.id, model)} { ${identity.replace(JSON.stringify(name.trim()), JSON.stringify(target!.name))} }`
-                : `action ${declared} : memo_architecture_operational_activities::OperativeAction {\n${identity}\n${attributes}\n}`;
-            edit.replacement = rewriteActionSequence(edit.source, edit.outline, model, parent.id, [...functionalFlowSteps(model, parent.id).steps.map(item => item.step.id), resultId], { id: resultId, name: declared, declaration });
+                : block(`action ${declared} : memo_architecture_operational_activities::OperativeAction`, identity, attributes);
+            edit.replacement = rewriteActionSequence(edit.source, edit.outline, model, parent.id, [...functionalFlowSteps(model, parent.id).steps.map(item => item.step.id), resultId], { id: resultId, name: declared, declaration: ontologyNamesShortened(edit.source, declaration, projectNames) });
         } else if (op === 'sequence') {
             if (!scenario && !parentStep) return fail('Choose a scenario to edit its sequence.');
             edit.replacement = rewriteActionSequence(edit.source, edit.outline, model, (parentStep ?? scenario)!.id, context.stepIds ?? []);
@@ -159,6 +162,12 @@ export async function writeOperationalWork(projectRoot: string, model: MemoModel
         const committed = await commitSource(absolute, home.file, proposed.get(home.file)!, outlines, new Map([...proposed].filter(([file]) => file !== home.file).map(([file, text]) => [resolve(projectRoot, file), text])), projectRoot, new Map([...edits].map(([file, entry]) => [resolve(projectRoot, file), entry.source])));
         return committed.success ? { success: true, elementId: resultId, filePath: home.file, sourceFiles: [...proposed.keys()] } : fail(committed.error ?? 'The compiler refused the operational edit.');
     } catch (error) { return fail(error instanceof Error ? error.message : String(error)); }
+}
+
+/** A declaration with a body, each member one indent deeper than the header; empty members are left out. */
+function block(header: string, ...members: string[]): string {
+    const lines = members.flatMap(member => member.split('\n')).filter(line => line.trim());
+    return `${header} {\n${lines.map(line => `    ${line}`).join('\n')}\n}`;
 }
 
 /** A use case's, scenario's or step's fields rewritten in its own body: the lines that state them are replaced or removed, new ones follow its identity. */
