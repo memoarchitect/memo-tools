@@ -152,6 +152,22 @@ export function ontologyNamesShortened(source: string, text: string, projectDecl
 }
 
 /** The short names of the project's own definitions, which a short ontology name must not collide with. */
+/**
+ * Whether a project definition (`pkg::Name`) can be named `Name` in a declaration written inside `ownerId`, in the
+ * file `source`: the declaration sits in the definition's package (a name resolves through the namespaces that
+ * enclose it), or the file is one package that imports the definition or its package's members.
+ */
+export function projectDefinitionVisible(qualifiedName: string, ownerId: string | undefined, source: string): boolean {
+    const cut = qualifiedName.lastIndexOf('::');
+    if (cut < 0) return false;
+    const pkg = qualifiedName.slice(0, cut);
+    const name = qualifiedName.slice(cut + 2);
+    if (ownerId && (ownerId === pkg || ownerId.startsWith(`${pkg}::`))) return true;
+    const quoted = pkg.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const imports = new RegExp(`\\bimport\\s+${quoted}::(?:\\*|${name})\\s*;`).test(source);
+    return imports && (source.match(/^\s*(?:(?:public|private)\s+)?package\b/gm) ?? []).length === 1;
+}
+
 export function projectDefinitionNames(model: { elements: Record<string, { isDefinition?: boolean; shortName?: string; name: string; id: string }> }): (name: string) => boolean {
     const names = new Set(Object.values(model.elements)
         .filter(element => element.isDefinition && !element.id.startsWith('memo_'))

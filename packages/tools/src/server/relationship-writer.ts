@@ -46,7 +46,7 @@ import { shortNameOf } from '../model/element-index.js';
 import { usageNameFor } from '../model/naming.js';
 import type { OutlineSource } from '../authoring/outline-source.js';
 import { bodyMembers, outlineNodes, type OutlineNode, type SourceOutline } from '../authoring/source-outline.js';
-import { importsOntology, insertIntoContainer, projectDefinitionNames } from './package-source.js';
+import { importsOntology, insertIntoContainer, projectDefinitionNames, projectDefinitionVisible } from './package-source.js';
 
 // Project-layout conventions, not ontology semantics — these describe where a
 // MEMO project keeps its files, so they are overridable per project rather than
@@ -408,6 +408,14 @@ export async function writeRelationship(
         // says. A qualified id appears in no file.
         model.relationships.map(rel => rel.shortName ?? rel.id),
     );
+    // The type is written by its short name where it resolves from there: an ontology definition in a file that
+    // imports the ontology (unless a project definition takes the name), a project definition from inside its own
+    // package or a file that imports it.
+    const shortTypeIn = (source: string, ownerId: string | undefined) => {
+        const qualified = definition.qualifiedName;
+        if (qualified && !qualified.startsWith('memo_') && qualified.includes('::')) return projectDefinitionVisible(qualified, ownerId, source);
+        return importsOntology(source) && !projectDefinitionNames(model)(definition.sysmlName);
+    };
     const declaration = generateRelationshipDeclaration(
         relationshipId, definition,
         // Source text names elements the way the source does: by the feature
@@ -416,8 +424,7 @@ export async function writeRelationship(
         // ends are feature chains relative to the package that holds it.
         notation === 'typedDependency' ? request.sourceId : endName(request.sourceId, 'source'),
         notation === 'typedDependency' ? request.targetId : endName(request.targetId, 'target'),
-        request.flowItem, request.guard, existsSync(absolutePath) && importsOntology(readFileSync(absolutePath, 'utf8'))
-            && !projectDefinitionNames(model)(definition.sysmlName));
+        request.flowItem, request.guard, shortTypeIn(existsSync(absolutePath) ? readFileSync(absolutePath, 'utf8') : '', stepOwner?.id));
 
     const outlines = options.outlines;
     const file = placement.file.replaceAll('\\', '/');

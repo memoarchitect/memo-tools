@@ -69,6 +69,11 @@ import { selectedOutlineSource, type OutlineSource } from '../authoring/outline-
 export interface DevServerOptions {
     port: number;
     /**
+     * A writer moved or renamed elements: their persisted identities follow them, before the rebuild the write
+     * sets off assigns ids, so a moved or renamed element keeps its short id.
+     */
+    onIdentitiesMoved?: (moves: readonly import('../model/identity-registry.js').IdentityMove[]) => void;
+    /**
      * Serve the model read-only: every client message outside `READ_ONLY_MESSAGES` is refused.
      * A pinned build runs this way, so no write path is reachable from it.
      */
@@ -1378,7 +1383,7 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
         const name = element.shortName ?? element.id.split('::').at(-1)!;
         // A part's members are features of it: a reference reaches the moved part through its new owner.
         const newPath = target.isDefinition ? `${target.id}::${name}` : `${elementPath(target.id, model)}.${name}`;
-        return moveElementIntoPart(options.projectRoot, {
+        const moved = await moveElementIntoPart(options.projectRoot, {
             elementId: element.id, irIdentity, sourceFile: element.file, targetFile: target.file, targetPart: target.id,
             newPath, newId: `${target.id}::${name}`,
             references: naming.map(relationship => ({ file: relationship.file, offset: relationship.sourceRange!.offset, length: relationship.sourceRange!.length })),
@@ -1386,6 +1391,8 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
                 .map(item => item.file).filter((file): file is string => !!file))],
             intoDefinition: isOrInsideDefinition(model, target.id),
         }, irIndex(), (await authoringContext()).outlines);
+        if (moved.success) options.onIdentitiesMoved?.([{ from: element.id, to: `${target.id}::${name}` }]);
+        return moved;
     }
 
     async function handlePackageMutation(
@@ -1847,6 +1854,8 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
                         transactionId = recordWriteTransaction(
                             result.filePath, readFileSync(resolve(projectRoot, result.filePath), 'utf8'));
                         if (result.revision) writeBackIndex = addressable(result.revision.index);
+                        const renamedFrom = msg.type === 'element:update' ? msg.payload?.renamedFrom : undefined;
+                        if (typeof renamedFrom === 'string' && renamedFrom !== id) options.onIdentitiesMoved?.([{ from: renamedFrom, to: id }]);
                         console.log(`[Persisted] ${msg.type} to ${result.filePath}`);
                     }
                     if (result.stale) {

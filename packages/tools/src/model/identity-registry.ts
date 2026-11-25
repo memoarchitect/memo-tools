@@ -26,9 +26,11 @@
 // which is the file it most resembles in purpose and lifecycle.
 //
 // Elements are keyed by `package::name`, which is what "the same element"
-// means across a rebuild. A rename is therefore a new identity, deliberately:
-// the alternative is guessing that two differently-named elements are the same
-// one, and a wrong guess silently transfers a traceability handle.
+// means across a rebuild. A build therefore never guesses that two
+// differently-named elements are the same one: a wrong guess silently transfers
+// a traceability handle. A move or a rename made by a writer is not a guess,
+// though, since the writer knows the old id and the new one, so it re-keys the
+// entry (`rekeyIdentities`) and the element keeps its short id and uuid.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -155,6 +157,40 @@ export function persistIdentities(
         // A read-only checkout still builds; it just cannot record identities. A degraded mode, not a failure.
     }
     return merged;
+}
+
+/** One element a writer moved or renamed: its id before and after. */
+export interface IdentityMove { from: string; to: string }
+
+/**
+ * The registry with each moved element's entry, and its members' (`from::…`), under its new id. An entry is not
+ * moved onto a key that already holds one: that identity belongs to another element.
+ */
+export function rekeyIdentities(registry: IdentityRegistry, moves: readonly IdentityMove[]): IdentityRegistry {
+    const next: IdentityRegistry = { ...registry };
+    for (const { from, to } of moves) {
+        if (from === to) continue;
+        for (const key of Object.keys(next)) {
+            if (key !== from && !key.startsWith(`${from}::`)) continue;
+            const moved = `${to}${key.slice(from.length)}`;
+            if (next[moved]) continue;
+            next[moved] = next[key];
+            delete next[key];
+        }
+    }
+    return next;
+}
+
+/** Re-key `moves` in the project's registry file and give back the registry as it now stands. */
+export function persistRekeyedIdentities(projectRoot: string, registry: IdentityRegistry, moves: readonly IdentityMove[]): IdentityRegistry {
+    const next = rekeyIdentities(registry, moves);
+    const path = join(projectRoot, IDENTITY_FILENAME);
+    try {
+        writeFileSync(path, serializeIdentityRegistry(next));
+    } catch {
+        // A read-only checkout cannot record identities; the in-memory registry still carries the move.
+    }
+    return next;
 }
 
 /** The ids retired once an element holding `was` holds `current`, given the ones already retired. */

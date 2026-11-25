@@ -63,7 +63,7 @@ import { loadProjectModel, stage1CacheDir, type ProjectModel } from '../toolchai
 import { apiEnumerations, apiProjectSourcePackages, resolutionLoads } from '../stage2/project-from-api.js';
 import { outlinesFromHandoff } from '../authoring/outline-source.js';
 import { outlineIdentityTable } from '../authoring/outline-identity.js';
-import { persistIdentities } from '../model/identity-registry.js';
+import { persistIdentities, persistRekeyedIdentities } from '../model/identity-registry.js';
 import { discoverProjectSources } from '../model/native-project.js';
 import { isRulePackageInScope, resolveProjectRules, scopedSubjectIds } from '../model/effective-scope.js';
 import { isProjectSource } from '../stage2/project-from-api.js';
@@ -655,6 +655,9 @@ export async function devCommand(options: {
     };
     const server = await createDevServer({
         memoModel: () => lastAccepted?.model,
+        onIdentitiesMoved: moves => {
+            if (!options.readOnly) config.priorIdentities = persistRekeyedIdentities(cwd, config.priorIdentities ?? {}, moves);
+        },
         kindDefinition,
         workspaceScope: root => {
             if (!lastAccepted?.registries?.kindRegistry || !lastAccepted.registries.relationshipRegistry) return undefined;
