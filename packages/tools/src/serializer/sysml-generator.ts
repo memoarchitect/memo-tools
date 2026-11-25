@@ -12,9 +12,11 @@ export function generateUsage(element: CsvElement, options: GenerateOptions = {}
     const lines: string[] = [];
     const indent = '    ';
 
-    // Usage header: <construct> <id> : <kind> {
+    // Usage header: <construct> <id> : <kind> {, or a definition specializing its kind: <construct> def <id> specializes <kind> {
     const direction = element.direction ? `${element.direction} ` : '';
-    lines.push(`${direction}${element.construct} ${element.id} : ${element.conjugated ? '~' : ''}${element.kind} {`);
+    lines.push(element.isDefinition
+        ? `${element.construct} def ${element.id} specializes ${element.kind} {`
+        : `${direction}${element.construct} ${element.id} : ${element.conjugated ? '~' : ''}${element.kind} {`);
 
     // Doc comment
     if (element.doc) {
@@ -37,6 +39,8 @@ export function generateUsage(element: CsvElement, options: GenerateOptions = {}
         identity.push(`:>> providedId = "${escapeString(providedId)}";`);
     }
     if (identity.length) lines.push(`${indent}@MemoIdentity { ${identity.join(' ')} }`);
+    // Each end narrows the kind's own end of that name; a new end beside it would give the definition extra ends.
+    for (const end of element.ends ?? []) lines.push(`${indent}end :>> ${end.name} : ${end.conjugated ? '~' : ''}${end.type};`);
 
     // Dynamic attributes. Structured attribute values are flattened in the
     // semantic model (`bounds.x`, `bounds.width`) and reconstructed here so an

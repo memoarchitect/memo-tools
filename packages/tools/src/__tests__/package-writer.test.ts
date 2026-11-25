@@ -488,6 +488,41 @@ describe.runIf(compilerConfigured)('moveElementIntoPart', () => {
         expect(moved.relationships.some(relationship => relationship.targetId === 'Arm::ArmSystem::gripper::changer')).toBe(true);
     });
 
+    it('moves a placed part into a sibling, and re-points the connection written beside it', async () => {
+        writeProjectFile('model/arm.sysml', [
+            'package Arm {',
+            '    part def ArmSystem {',
+            '        part controller : Component;',
+            '        part endEffector : Component {',
+            '        }',
+            '        part gripperDrive : Component;',
+            '        connect controller to gripperDrive;',
+            '    }',
+            '}',
+            '',
+        ].join('\n'));
+        const { dto } = await build();
+        const index = await compile();
+        const naming = dto.relationships.filter(relationship => relationship.type !== 'composes'
+            && relationship.targetId === 'Arm::ArmSystem::gripperDrive');
+        expect(naming.length).toBe(1);
+        const result = await moveElementIntoPart(projectRoot, {
+            elementId: 'Arm::ArmSystem::gripperDrive', irIdentity: index.byMemoElement['Arm::ArmSystem::gripperDrive'],
+            sourceFile: 'model/arm.sysml', targetFile: 'model/arm.sysml', targetPart: 'Arm::ArmSystem::endEffector',
+            newPath: 'Arm::ArmSystem::endEffector.gripperDrive', newId: 'Arm::ArmSystem::endEffector::gripperDrive',
+            references: naming.map(relationship => ({ file: relationship.file, offset: relationship.sourceRange!.offset, length: relationship.sourceRange!.length })),
+            intoDefinition: true,
+        }, index);
+        expect(result.success, result.error).toBe(true);
+        const written = readProjectFile('model/arm.sysml');
+        // Inside the definition the moved part is reached from its new parent, with nothing qualified.
+        expect(written).toContain('        connect controller to endEffector.gripperDrive;\n');
+        expect(written).toMatch(/part endEffector : Component \{\n {12}part gripperDrive : Component;\n {8}\}/);
+        const moved = (await build()).dto;
+        expect(moved.elements['Arm::ArmSystem::endEffector::gripperDrive']?.owner).toBe('Arm::ArmSystem::endEffector');
+        expect(moved.relationships.some(relationship => relationship.targetId === 'Arm::ArmSystem::endEffector::gripperDrive')).toBe(true);
+    });
+
     it('refuses a move whose references cannot be re-pointed, and writes nothing', async () => {
         writeProjectFile('model/plant.sysml', 'package Plant {\n    part pump : Component {\n    }\n    part valve : Component;\n    allocate pump to valve;\n}\n');
         const { dto } = await build();

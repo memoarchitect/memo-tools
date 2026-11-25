@@ -1011,11 +1011,11 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
     function serverRegistries(): OntologyRegistriesDTO {
         const registries = options.ontologyRegistries;
         return {
-            relationships: registries?.relationshipRegistry?.toDefinitionDTOs()
-                ?? currentModel()?.registries?.relationships ?? [],
-            // The current model also contains project-local kinds that derive
-            // from the frozen ontology registry. Prefer that effective kind
-            // registry so authoring honors the same extension chain as build.
+            // The current model also contains project-local kinds and relationships (a project's interface def
+            // is a relationship of the model) that derive from the frozen ontology registry. Prefer that effective
+            // registry, built from the same server-side compile, so a definition written since startup can be used.
+            relationships: currentModel()?.registries?.relationships
+                ?? registries?.relationshipRegistry?.toDefinitionDTOs() ?? [],
             kinds: currentModel()?.registries?.kinds
                 ?? registries?.kindRegistry?.toDefinitionDTOs() ?? [],
             unitTable: currentModel()?.registries?.unitTable,

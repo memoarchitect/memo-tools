@@ -71,8 +71,10 @@ export async function removeElement(
     outlines: OutlineSource,
 ): Promise<ElementRemoveResult> {
     if (!element.file) return { success: false, elementId: element.id, error: 'The element has no writable source file.' };
+    // A link to a part nested in the element goes with it too: its end is a feature of what is deleted.
+    const within = (id: string) => id === element.id || id.startsWith(`${element.id}::`);
     const connected = model.relationships.filter(relationship =>
-        relationship.sourceId === element.id || relationship.targetId === element.id);
+        within(relationship.sourceId) || within(relationship.targetId));
     const unowned = connected.find(relationship => !relationship.file);
     if (unowned) {
         return {

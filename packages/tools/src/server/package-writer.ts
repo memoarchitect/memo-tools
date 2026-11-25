@@ -572,13 +572,24 @@ export async function moveElementIntoPart(
         && (other.offset !== reference.offset || other.length !== reference.length)));
     const rewrites: { file: string; from: string; to: string }[] = [];
     const relocated: string[] = [];
-    // Whether a reference is written inside a definition, by the outline of its file as it is now.
-    const insideDefinition = async (reference: MovedReference): Promise<boolean> => {
+    // The declarations a reference is written inside, by the outline of its file as it is now.
+    const enclosing = async (reference: MovedReference) => {
         const text = read(reference.file);
         const outline = await outlineOf(outlines, reference.file.replaceAll('\\', '/'), text);
-        if (typeof outline === 'string') return true;
-        return [...outlineNodes(outline)].some(node => /Definition$/.test(node.metaclass)
-            && byteAt(text, node.start) <= reference.offset && reference.offset + reference.length <= byteAt(text, node.end));
+        if (typeof outline === 'string') return undefined;
+        return [...outlineNodes(outline)].filter(node => byteAt(text, node.start) <= reference.offset
+            && reference.offset + reference.length <= byteAt(text, node.end));
+    };
+    // Whether a reference is written inside a definition.
+    const insideDefinition = async (reference: MovedReference): Promise<boolean> =>
+        (await enclosing(reference))?.some(node => /Definition$/.test(node.metaclass)) ?? true;
+    // The new path as read from where the reference is written: what a namespace around it already names is left off
+    // (`endEffector.gripperDrive` inside `ArmSystem`, not `Arm::ArmSystem::endEffector.gripperDrive`).
+    const pathFrom = async (reference: MovedReference, path: string): Promise<string> => {
+        const around = (await enclosing(reference)) ?? [];
+        const within = around.map(node => node.key).filter(key => key && path.startsWith(`${key}::`))
+            .sort((a, b) => b.length - a.length)[0];
+        return within ? path.slice(within.length + 2) : path;
     };
     for (const reference of outermost) {
         if (!request.newPath) return { success: false, filePaths: [], error: `"${name}" is named elsewhere and has no new path to name it by.` };
@@ -587,7 +598,7 @@ export async function moveElementIntoPart(
         if (rewrites.some(rewrite => rewrite.file === reference.file && rewrite.from === from)) continue;
         // A dependency's ends are qualified names, where a feature path is not written (`dependency from a::b to c`).
         const relocate = Boolean(request.intoDefinition) && !DEPENDENCY.test(from) && !await insideDefinition(reference);
-        const path = DEPENDENCY.test(from) ? request.newId ?? request.newPath : relocate ? name : request.newPath;
+        const path = DEPENDENCY.test(from) ? request.newId ?? request.newPath : relocate ? name : await pathFrom(reference, request.newPath);
         const rewritten = rewriteReferences(from, elementId, path);
         if (rewritten.count === 0 || rewritten.unwritable > 0) {
             return {

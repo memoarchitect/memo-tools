@@ -70,6 +70,31 @@ describe.runIf(Boolean(binary) && existsSync(example))('an edit verified by Open
         expect(readFileSync(join(root, FILE), 'utf8')).toBe(before);
     }, 60_000);
 
+    it('writes a port definition, and an interface definition whose ends narrow its kind\'s ends to it', async () => {
+        const real = realpathSync(root);
+        const config = loadProjectSettings(real);
+        const file = 'model/catalog/servo_defs.sysml';
+        writeFileSync(join(root, file), 'package servo_defs {\n    private import memo_core_common::*;\n    private import memo_architecture_realization_physical::*;\n}\n');
+        let revision = await recompileProject({ projectDir: real, config });
+        const port = await saveElementToFile(real, {
+            id: 'servo_defs::ServoDrivePort', shortName: 'ServoDrivePort', name: 'Servo drive port', kind: 'PhysicalPort',
+            construct: 'port', isDefinition: true, file, package: 'servo_defs',
+        }, revision.index, revision.outlines);
+        expect(port.error).toBeUndefined();
+        revision = await recompileProject({ projectDir: real, config });
+        const link = await saveElementToFile(real, {
+            id: 'servo_defs::ServoDriveLink', shortName: 'ServoDriveLink', name: 'Servo drive link', kind: 'PhysicalInterface',
+            construct: 'interface', isDefinition: true, file, package: 'servo_defs',
+            ends: [{ name: 'sourcePort', type: 'ServoDrivePort' }, { name: 'targetPort', type: 'ServoDrivePort' }],
+        }, revision.index, revision.outlines);
+        expect(link.error).toBeUndefined();
+        const source = readFileSync(join(root, file), 'utf8');
+        expect(source).toContain('port def ServoDrivePort specializes PhysicalPort {');
+        expect(source).toContain('interface def ServoDriveLink specializes PhysicalInterface {');
+        expect(source).toContain('end :>> sourcePort : ServoDrivePort;');
+        expect(source).toContain('end :>> targetPort : ServoDrivePort;');
+    }, 90_000);
+
     it('renames a declaration and the references to it in another file', async () => {
         // The compiler names files by their real path, which a temp directory on macOS is not.
         const real = realpathSync(root);

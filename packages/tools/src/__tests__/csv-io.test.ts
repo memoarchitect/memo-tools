@@ -294,6 +294,16 @@ describe('wrapPackage (strict SysML v2 emit)', () => {
 });
 
 describe('generateUsage', () => {
+    it('writes a definition specializing its kind, with ends that redefine the kind\'s own', () => {
+        const sysml = generateUsage({
+            id: 'ServoDriveLink', name: 'Servo drive link', kind: 'PhysicalInterface', construct: 'interface', doc: '', attributes: {},
+            isDefinition: true, ends: [{ name: 'sourcePort', type: 'ServoDrivePort' }, { name: 'targetPort', type: 'ServoDrivePort', conjugated: true }],
+        });
+        expect(sysml).toContain('interface def ServoDriveLink specializes PhysicalInterface {');
+        expect(sysml).toContain('end :>> sourcePort : ServoDrivePort;');
+        expect(sysml).toContain('end :>> targetPort : ~ServoDrivePort;');
+    });
+
     it('writes a port\'s direction before the keyword and a conjugated type with a tilde', () => {
         const sysml = generateUsage({
             id: 'statusIn', name: '', kind: 'LogicalPort', construct: 'port', doc: '', attributes: {},

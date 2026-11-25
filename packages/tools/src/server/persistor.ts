@@ -26,6 +26,7 @@ import { assertWritable } from './write-guard.js';
 import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 import { generateUsage } from '../serializer/sysml-generator.js';
+import type { DefinitionEnd } from '../serializer/csv-io.js';
 import { usageKeyword } from '../model/semantic.js';
 import {
     requireIrIdentity,
@@ -64,6 +65,9 @@ export interface ElementWriteRequest {
     direction?: 'in' | 'out' | 'inout';
     /** A port typed by the conjugate of its kind (`port p : ~Sig;`). */
     conjugated?: boolean;
+    /** Creation only: a definition specializing `kind` (`port def P specializes PhysicalPort`), with its ends if any. */
+    isDefinition?: boolean;
+    ends?: readonly DefinitionEnd[];
     layer?: string;
     doc?: string;
     attributes?: Record<string, string>;
@@ -190,6 +194,7 @@ export async function saveElementToFile(
         // Normalized at the boundary: a caller holding a kind definition has
         // `part def`, and this text is a USAGE. See `usageKeyword`.
         construct: usageKeyword(element.construct),
+        ...(element.isDefinition ? { isDefinition: true, ...(element.ends?.length ? { ends: element.ends } : {}) } : {}),
         ...(head.direction ? { direction: head.direction } : {}),
         ...(head.conjugated ? { conjugated: true } : {}),
         layer: element.layer || '',
@@ -209,7 +214,8 @@ export async function saveElementToFile(
     // selection, and re-deriving the identity there is the same lookup the
     // client would have done. A *quoted* identity is never overridden this way
     // — that is the one that has to be checked for staleness.
-    const identity = element.irIdentity ?? (index ? index.byMemoElement[element.id] : undefined);
+    // A rename names the element by its new id; the index knows it by the old one.
+    const identity = element.irIdentity ?? (index ? index.byMemoElement[element.renamedFrom ?? element.id] : undefined);
 
     if (identity) {
         if (!index) {
@@ -241,7 +247,9 @@ export async function saveElementToFile(
             direction: element.direction ?? firstLine.match(/^\s*(in|out|inout)\s/)?.[1] as ElementWriteRequest['direction'],
             conjugated: element.conjugated ?? /:\s*~/.test(firstLine),
         };
-        const carried = carriedMembers(content, located.node, element.attributes || {});
+        // The name is the label: a label the file already states is edited in place with it, unless the edit states
+        // the label itself.
+        const carried = carriedMembers(content, located.node, { ...(element.name ? { label: element.name } : {}), ...(element.attributes || {}) });
         const renamed = Boolean(located.declaredName) && declaredName !== located.declaredName;
         const rename = renamed ? outlines.rename : undefined;
         // With a compiler that rewrites references, the splice keeps the old

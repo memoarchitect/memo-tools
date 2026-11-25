@@ -387,6 +387,44 @@ describe.runIf(compilerConfigured)('element write-back', () => {
         expect(readProjectFile('model/plant.sysml')).toContain('feed = "pump"');
     });
 
+    it('finds a renamed element by its old id when the write quotes no identity, and renames it in place', async () => {
+        writeProjectFile('model/plant.sysml', TWO_NAMESPACES);
+        const index = await compile();
+
+        const result = await saveElementToFile(projectRoot, {
+            id: 'Plant::pumpRenamed', shortName: 'pumpRenamed', renamedFrom: 'Plant::pump', kind: 'Component', construct: 'part',
+            file: 'model/plant.sysml',
+        }, index);
+
+        expect(result.success).toBe(true);
+        const source = readProjectFile('model/plant.sysml');
+        expect(source.match(/part pumpRenamed\b/g)).toHaveLength(1);
+        // Spare's pump is another element of the same name and stays.
+        expect(source.match(/part pump\b/g)).toHaveLength(1);
+        expect(source).toMatch(/package Spare \{\s*part pump\b/);
+    });
+
+    it('edits a label the file already states when the name changes, with the declared name', async () => {
+        writeProjectFile('model/plant.sysml', `package Plant {
+    part pump : Component {
+        @MemoIdentity { :>> label = "Pump"; }
+    }
+}
+`);
+        const index = await compile();
+
+        const result = await saveElementToFile(projectRoot, {
+            id: 'Plant::feedPump', shortName: 'feedPump', renamedFrom: 'Plant::pump', name: 'Feed pump', kind: 'Component', construct: 'part',
+            file: 'model/plant.sysml',
+        }, index);
+
+        expect(result.success).toBe(true);
+        const source = readProjectFile('model/plant.sysml');
+        expect(source).toContain('label = "Feed pump"');
+        expect(source).not.toContain('label = "Pump"');
+        expect(source.match(/@MemoIdentity/g)).toHaveLength(1);
+    });
+
     it('never writes source that does not parse', async () => {
         writeProjectFile('model/plant.sysml', TWO_NAMESPACES);
         const index = await compile();

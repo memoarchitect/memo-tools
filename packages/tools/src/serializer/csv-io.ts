@@ -45,6 +45,17 @@ export interface CsvElement {
     direction?: 'in' | 'out' | 'inout';
     /** A port typed by the conjugate of its kind (`port p : ~Sig`, ConjugatedPortTyping, kebnf:652). */
     conjugated?: boolean;
+    /** Written as a definition specializing its kind (`port def P specializes PhysicalPort`), not a usage of it. */
+    isDefinition?: boolean;
+    /** A connection or interface definition's ends (`end a : P;`, `end b : ~P;`), each typed by a port definition. */
+    ends?: readonly DefinitionEnd[];
+}
+
+/** One end of a connection or interface definition: the end of its kind it redefines, typed by a port definition. */
+export interface DefinitionEnd {
+    name: string;
+    type: string;
+    conjugated?: boolean;
 }
 
 /** Parsed relationship from CSV */

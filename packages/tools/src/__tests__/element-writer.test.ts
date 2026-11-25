@@ -114,6 +114,26 @@ describe.runIf(compilerConfigured)('removeElement', () => {
         await expect(outlines().verify('model/catalog.sysml', updated)).resolves.toBeDefined();
     });
 
+    it('removes the links to parts nested inside the element, which would otherwise dangle', async () => {
+        write('model/catalog.sysml', `package Test {
+    part victim : UIElement {
+        part inner : UIElement;
+    }
+    part survivor : UIElement;
+    connection : Composes connect victim.inner to survivor;
+}\n`);
+        const victim = element('victim');
+        const result = await removeElement(victim, model(
+            [victim, element('victim::inner'), element('survivor')],
+            [relationship('nested', 'victim::inner', 'survivor', 'model/catalog.sysml')],
+        ), projectRoot, outlines());
+
+        expect(result, JSON.stringify(result)).toMatchObject({ success: true, removedRelationshipIds: ['nested'] });
+        const updated = read('model/catalog.sysml');
+        expect(updated).not.toContain('victim');
+        expect(updated).toContain('part survivor');
+    });
+
     it('cleans connected relationships owned by a different source file', async () => {
         write('model/catalog.sysml', `package Catalog { part victim : UIElement; part survivor : UIElement; }\n`);
         write('model/relationships.sysml', `package Relations {
