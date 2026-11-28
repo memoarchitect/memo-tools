@@ -711,7 +711,7 @@ export interface ScreenCaptureUploadResultMessage {
  */
 export interface RelationshipCreateMessage {
     type: 'relationship:create';
-    payload: RelationshipCreateRequest & { precondition: ModelMutationPrecondition; preview?: boolean };
+    payload: RelationshipCreateRequest & { precondition: ModelMutationPrecondition };
 }
 
 /** Server response to relationship:create */

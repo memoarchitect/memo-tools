@@ -196,6 +196,8 @@ export interface RelationshipCreateRequest {
     direction: RelationshipDirection;
     /** Element the user had selected when they opened the dialog. */
     selectedElementId?: string;
+    /** Answer with what the write would be (`preview` in the result) and write nothing. */
+    preview?: boolean;
     /** Requested owning package or project-relative file, when the user picked one. */
     owningFile?: string;
     /** Diagram the request was invoked from, when invoked from a diagram. */

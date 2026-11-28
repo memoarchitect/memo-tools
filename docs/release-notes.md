@@ -4,6 +4,7 @@ Versioned under [semantic versioning](https://semver.org/). Before 1.0 a breakin
 
 ## Unreleased
 
+- **Added.** `RelationshipCreateRequest.preview`: a relationship create can be previewed like an element write.
 - **Added.** `registries.kinds[].attributes`: the attributes each kind declares, with the type's qualified name, how a value is entered (`valueKind`: enum, boolean, string, integer, real, quantity, other), the declared multiplicity (none declared is `1..1`, as the ontology writes `[0..1]` when optional), the doc, and for a quantity its reference unit and dimension, read from the library's ISQ value types. `kindAttributes` (browser) lists a kind's own and inherited attributes, nearest first.
 - **Added.** A violation carries `attributes`: the subject's attributes its rule's predicate reads (`attributes.acceptability`), so a finding can be shown on its field.
 - **Fixed.** An attribute value that is an enumeration literal needing quotes (`NeedKind::'stakeholder'`) or a quantity (`100 [milli*s]`) was written as a string. A stale preview no longer broadcasts an edit conflict.
