@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { writeFunctionalFlow } from '../server/functional-flow-writer.js';
-import { functionalFlowSteps, realizingFunctions, functionalCatalog } from '../model/functional-work.js';
+import { functionalFlowSteps, functionalLinks, realizingFunctions, functionalCatalog } from '../model/functional-work.js';
 import { createFunction } from '../server/function-writer.js';
 import { functionalStructure, functionTrees } from '../model/functional-structure.js';
 import { modelToDTO } from '../model/semantic.js';
@@ -153,6 +153,57 @@ describe.runIf(compilerConfigured && examplesPresent)('native functional structu
             const wrongScope = await writeFunctionalFlow(root, final, { workspace, operation: 'flow', steps: [{ functionId: parent.elementId! }] }, 'Recursive flow', outlines, file);
             expect(wrongScope.success).toBe(false);
             expect(readFileSync(join(root, file), 'utf8')).toBe(before);
+        });
+    }, 240_000);
+
+    it('writes what passes between two steps as a functional exchange, adding the parameters and a new item', async () => {
+        const withItem = source.replace('    action def ReusableMeasure specializes SystemFunction;', '    action def ReusableMeasure specializes SystemFunction;\n    item def DoseCommand specializes InterfaceItem;')
+            .replace('private import component_template::*;', 'private import component_template::*; private import monitor_functions::TelemetrySystem;');
+        await withExample({ [file]: withItem, [otherFile]: otherSource, [monitorFile]: monitorSource }, async (project, root) => {
+            const outlines = selectedOutlineSource(root, config());
+            const workspace = 'function_creation::PumpSystem';
+            const reload = async () => dto(await loadProjectModel({ projectRoot: root, config: config(), cache: false }));
+            const measure = 'function_creation::sharedResponsibility::measure', regulate = 'function_creation::sharedResponsibility::regulate';
+            const assess = 'monitor_functions::telemetryResponsibilities::assess';
+            const flow = await writeFunctionalFlow(root, dto(project), { workspace, operation: 'flow', steps: [
+                { functionId: measure, passes: { newItem: 'Flow rate' } },
+                { functionId: regulate, passes: { itemId: 'function_creation::DoseCommand' } },
+                { functionId: assess },
+            ] }, 'Regulate delivery', outlines, file);
+            expect(flow.success, flow.error).toBe(true);
+            expect(flow.sourceFiles).toEqual(expect.arrayContaining([file, monitorFile]));
+            const text = readFileSync(join(root, file), 'utf8');
+            expect(text).toContain('item def FlowRate specializes InterfaceItem {');
+            expect(text).toMatch(/action measure : SystemFunction \{\s*out flowRateOut : FlowRate;\s*\}/);
+            expect(text).toMatch(/action regulate : SystemFunction \{\s*in flowRateIn : FlowRate;\s*out doseCommandOut : DoseCommand;\s*\}/);
+            expect(text).toContain('flow measureToRegulate : FunctionalExchange from step1.flowRateOut to step2.flowRateIn;');
+            expect(text).toContain('flow regulateToAssess : FunctionalExchange from step2.doseCommandOut to step3.doseCommandIn;');
+            expect(text).toContain('first step1 then step2;');
+            expect(text).not.toContain('memo_architecture_functional_functions::');
+            expect(readFileSync(join(root, monitorFile), 'utf8')).toMatch(/action assess : SystemFunction \{\s*in doseCommandIn : function_creation::DoseCommand;\s*\}/);
+            const model = await reload();
+            const steps = functionalFlowSteps(model, flow.elementId!).steps;
+            expect(steps.map(step => step.passes?.item)).toEqual(['FlowRate', 'DoseCommand', undefined]);
+            expect(steps[1].passes?.itemId).toBe('function_creation::DoseCommand');
+            const links = functionalLinks(model).filter(link => steps.some(step => step.step.id === link.from));
+            expect(links.map(link => [link.item, link.orderOnly])).toEqual(expect.arrayContaining([['FlowRate', false], ['DoseCommand', false]]));
+            expect(links.filter(link => link.orderOnly)).toEqual([]);
+            // Saving again keeps an unchanged exchange as written; an arrow set to nothing loses its exchange and keeps its order.
+            const kept = await writeFunctionalFlow(root, model, { workspace, operation: 'update-flow', flowId: flow.elementId, steps: [
+                { stepId: steps[0].step.id, functionId: measure, passes: { itemId: steps[0].passes!.itemId } },
+                { stepId: steps[1].step.id, functionId: regulate },
+                { stepId: steps[2].step.id, functionId: assess },
+            ] }, '', outlines, file);
+            expect(kept.success, kept.error).toBe(true);
+            const after = readFileSync(join(root, file), 'utf8');
+            expect(after).toContain('flow measureToRegulate : FunctionalExchange from step1.flowRateOut to step2.flowRateIn;');
+            expect(after).not.toContain('regulateToAssess');
+            // Rewritten at the flow's depth, as a person would indent it, with the flow's own package left unnamed.
+            expect(after).toMatch(/\n {8}action regulateDelivery : FunctionalFlow \{\n {12}@MemoIdentity[^\n]*\n {12}perform action step1 : SystemFunction :> sharedResponsibility\.measure \{\n {16}@MemoIdentity[^\n]*\n {12}\}/);
+            expect(after).toMatch(/\n {12}first step3 then done;\n {12}flow measureToRegulate[^\n]*\n {8}\}/);
+            const last = await reload();
+            const orderOnly = functionalLinks(last).filter(link => link.orderOnly && steps.some(step => step.step.id === link.from));
+            expect(orderOnly.map(link => [link.from, link.to])).toEqual([[steps[1].step.id, steps[2].step.id]]);
         });
     }, 240_000);
 

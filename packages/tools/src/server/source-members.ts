@@ -1,9 +1,12 @@
 import type { SourceOutline } from '../authoring/source-outline.js';
 import { insertIntoContainer } from './package-source.js';
 
-/** Compute independent container insertions against one outline, then apply their ranges from the end. */
-export function appendMembers(source: string, outline: SourceOutline, members: ReadonlyMap<string, string>): string | undefined {
-    const edits: { start: number; end: number; text: string }[] = [];
+/**
+ * Compute independent container insertions against one outline, then apply their ranges from the end, with any
+ * other edits made against the same outline (`also`), which must not overlap them.
+ */
+export function appendMembers(source: string, outline: SourceOutline, members: ReadonlyMap<string, string>, also: readonly { start: number; end: number; text: string }[] = []): string | undefined {
+    const edits: { start: number; end: number; text: string }[] = [...also];
     for (const [container, text] of members) {
         if (!text) continue;
         const proposed = insertIntoContainer(source, outline, container, text); if (proposed === undefined) return undefined;

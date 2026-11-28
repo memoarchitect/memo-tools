@@ -68,6 +68,24 @@ export function functionTrees(model: MemoModelDTO) {
         return { size, depth };
     };
     return systemFunctions.filter(id => !(scopes.parents.get(id)?.size)).map(id => ({
-        root: model.elements[id], ...measure(id), systems: directSystems(model, id),
+        root: model.elements[id], ...measure(id), systems: directSystems(model, id), allocatedInside: allocatedInside(model, id),
     }));
+}
+
+/**
+ * The systems a function of the tree is allocated inside, at any depth, with the parts it is allocated to. This
+ * never makes the tree a system's (see `functionalStructure`); it says which system already uses those functions.
+ */
+function allocatedInside(model: MemoModelDTO, top: string): { system: string; functionId: string; partId: string }[] {
+    const members = treeMembers(model, [top]);
+    const membership = model.workspaceMembership?.membership ?? {};
+    const systems = new Set((model.workspaceMembership?.workspaces ?? []).map(entry => entry.root));
+    const found: { system: string; functionId: string; partId: string }[] = [];
+    for (const edge of model.relationships) {
+        if (edge.type !== 'allocatedTo' || !members.has(edge.sourceId)) continue;
+        for (const system of membership[edge.targetId] ?? []) {
+            if (systems.has(system) && system !== edge.targetId) found.push({ system, functionId: edge.sourceId, partId: edge.targetId });
+        }
+    }
+    return found;
 }

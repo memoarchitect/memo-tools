@@ -4,6 +4,11 @@ Versioned under [semantic versioning](https://semver.org/). Before 1.0 a breakin
 
 ## Unreleased
 
+- **Added.** The functional-flow writer takes `steps[].passes` (`{ itemId }` or `{ newItem }`): what a step hands to the next. It writes a functional exchange beside the succession, `flow <aToB> : FunctionalExchange from stepA.<out> to stepB.<in>`, adds the `out`/`in` parameters the two functions lack and defines a new item as an `InterfaceItem` in the flow's package, every file in one checked change. An exchange that still joins the same two steps with the same item is kept as written.
+- **Added.** `functionalFlowSteps(...).steps[].passes` (the exchange to the next step and its item), `exchangeItem` (what a flow carries: its `of`, else its parameters' item type), `functionalLinks` (every exchange between two actions, and every succession between two steps of a functional flow that no exchange joins, marked order only) and `exchangeItemDefinitions`, in the browser entry.
+- **Added.** `functionTrees(...)[].allocatedInside`: the systems a function of the tree is allocated inside, at any depth. It never makes the tree that system's.
+- **Changed.** "Start the function tree" (`operation: 'root'`) names the top function from the given name; without one it is still `rootFunction`.
+- **Fixed.** Saving a reordered functional flow wrote its members four spaces in and its closing brace in the first column, and named a function in the flow's own package by its package.
 - **Added.** `whereUsed(...).usages`: the parts and items typed by a definition (ports are listed in `ports`).
 - **Added.** The change impact report's `changedLinks`: the working model's links added or changed, by id, so a drawing can mark them.
 - **Changed.** A connection, interface or binding is written in the lowest part that holds both its ends, naming each end from there (`interface i : T connect a.p to b.q;`, `bind p = a.q;`). This now covers ports at any depth, not only two parts of one part. Where that part's declaration cannot hold it, and when an existing one written elsewhere is updated, the ends keep their full paths.

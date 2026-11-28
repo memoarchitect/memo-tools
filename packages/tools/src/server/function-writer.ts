@@ -69,10 +69,12 @@ async function createFunctionSource(
     const childName = unique(childParent?.id ?? `${home.package}::rootFunction`, name.trim() || 'componentFunction');
     const child = !existingImplementation && (component || operation === 'system-function') ? `action ${childName} : memo_architecture_functional_functions::${operation === 'system-function' ? 'SystemFunction' : 'ComponentFunction'} {\n    @memo_core_common::MemoIdentity { :>> label = ${JSON.stringify(name.trim())}; }\n}` : '';
     if (!root) {
-        const rootName = unique(home.package, 'rootFunction'); rootId = `${home.package}::${rootName}`;
+        // "Start the function tree" names the top function; otherwise it is the system's function.
+        const rootLabel = operation === 'root' && name.trim() ? name.trim() : `${system.name} function`;
+        const rootName = unique(home.package, operation === 'root' && name.trim() ? rootLabel : 'rootFunction'); rootId = `${home.package}::${rootName}`;
         // Perform references keep existing declarations and qualified identities intact.
         const performances = candidates.map((element, index) => `perform action responsibility${index + 1} : memo_architecture_functional_functions::SystemFunction :> ${elementPath(element.id, model)} { @memo_core_common::MemoIdentity { :>> label = ${JSON.stringify(element.name)}; } }`).join('\n');
-        const members = [`@memo_core_common::MemoIdentity { :>> label = ${JSON.stringify(`${system.name} function`)}; }`, performances, child]
+        const members = [`@memo_core_common::MemoIdentity { :>> label = ${JSON.stringify(rootLabel)}; }`, performances, child]
             .filter(Boolean).flatMap(text => text.split('\n')).map(line => `    ${line}`).join('\n');
         const body = `action ${rootName} : memo_architecture_functional_functions::SystemFunction {\n${members}\n}`;
         newRootBody = body;
