@@ -5,6 +5,8 @@ import { writeElement } from '../operations/authoring.js';
 import { selectedOutlineSource } from '../authoring/outline-source.js';
 import { loadProjectModel } from '../toolchain/project-model.js';
 import { previewWrites, unifiedDiff } from '../server/source-writes.js';
+import { readElementDeclaration, writeElementDeclaration } from '../server/element-source.js';
+import { modelToDTO } from '../model/semantic.js';
 import { compilerConfigured, examplesPresent, withExample } from './helpers/compile-source.js';
 
 // P3.2: a write can be previewed. The same writer runs, the selected compiler judges the text, and the answer is
@@ -62,6 +64,30 @@ describe.runIf(compilerConfigured && examplesPresent)('a previewed write', () =>
             expect(result.error).toMatch(/not accepted/);
             expect(writes).toEqual([]);
             expect(readFileSync(join(root, file), 'utf8')).toBe(before);
+        });
+    }, 180_000);
+
+    it('reads one element\'s declaration and replaces it in place, checked by the compiler (P3.5)', async () => {
+        await withExample({ [file]: source }, async (project, root) => {
+            const outlines = selectedOutlineSource(root, config());
+            const model = modelToDTO(project.model);
+            const id = 'preview_parts::PreviewSystem::controller';
+            const read = await readElementDeclaration(root, model, id, outlines);
+            expect(read).toMatchObject({ success: true, declaration: { file, text: '        part controller : LogicalComponent;', startLine: 4, endLine: 4, writable: true } });
+            if (!read.success) return;
+            const revision = read.declaration.revision;
+            const before = readFileSync(join(root, file), 'utf8');
+            const preview = await previewWrites(() => writeElementDeclaration(root, model, id, 'part controller : LogicalComponent { doc /* Runs the loop. */ }', revision, outlines));
+            expect(preview.result.success, preview.result.error).toBe(true);
+            expect(unifiedDiff(file, preview.writes[0].before, preview.writes[0].after)).toContain('+        part controller : LogicalComponent { doc /* Runs the loop. */ }');
+            expect(readFileSync(join(root, file), 'utf8')).toBe(before);
+            const refused = await writeElementDeclaration(root, model, id, 'part controller : NoSuchKindAnywhere;', revision, outlines);
+            expect(refused.success).toBe(false);
+            expect(readFileSync(join(root, file), 'utf8')).toBe(before);
+            expect(await writeElementDeclaration(root, model, id, 'part controller : LogicalComponent;', 'stale', outlines)).toMatchObject({ success: false, conflict: true });
+            const written = await writeElementDeclaration(root, model, id, 'part controller : LogicalComponent { doc /* Runs the loop. */ }', revision, outlines);
+            expect(written.success, written.error).toBe(true);
+            expect(readFileSync(join(root, file), 'utf8')).toContain('part controller : LogicalComponent { doc /* Runs the loop. */ }');
         });
     }, 180_000);
 });

@@ -45,6 +45,9 @@ const MUTATION_DOMAINS: Record<string, MutationDomain> = {
     'relationship:create': 'semantic',
     'relationship:delete': 'semantic',
     'diagram:source:save': 'semantic',
+    'element:source:save': 'semantic',
+    // Reads one element's declaration and writes nothing.
+    'element:source:request': 'neither',
     'methodology:source:save': 'semantic',
     'csv:import': 'semantic',
     // A preview writes nothing; the apply and the review each write the source files they name.
@@ -116,7 +119,7 @@ export function assertSingleDomainMutation(messageType: string, payload: unknown
 export const READ_ONLY_MESSAGES: ReadonlySet<string> = new Set([
     'request:refresh',
     'dhf:docs:load', 'dhf:templates:list', 'dhf:template:read',
-    'diagram:source:request', 'methodology:source:request', 'diagram:parse',
+    'diagram:source:request', 'methodology:source:request', 'diagram:parse', 'element:source:request',
     'import:preview', 'rule:preview', 'open-file',
     // Choosing another version, and comparing two, write nothing.
     'versions:list', 'version:open', 'release:diff', 'definition:history',

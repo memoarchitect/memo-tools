@@ -1,4 +1,5 @@
 import { elementPath } from '../serializer/element-reference.js';
+import { readElementDeclaration, writeElementDeclaration } from './element-source.js';
 import { isPreviewing, previewWrites, unifiedDiff } from './source-writes.js';
 import { writeOperationalWork } from './operational-writer.js';
 import { writeFunctionalFlow } from './functional-flow-writer.js';
@@ -174,7 +175,7 @@ const MODEL_MUTATION_MESSAGES = new Set([
     'element:update', 'element:create', 'element:delete', 'element:remap-kinds', 'element:move-package',
     'package:create', 'package:rename', 'package:delete', 'package:move',
     'relationship:create', 'relationship:delete', 'relationship:update', 'release:create',
-    'diagram:create', 'diagram:update', 'diagram:display:update', 'diagram:delete', 'diagram:layout:update', 'diagram:source:save',
+    'diagram:create', 'diagram:update', 'diagram:display:update', 'diagram:delete', 'diagram:layout:update', 'diagram:source:save', 'element:source:save',
     'methodology:source:save', 'csv:import', 'import:apply', 'suspect:review', 'screen-capture:upload',
     'ontology:install', 'ontology:remove', 'ontology:save-selection',
     'dhf:doc:save', 'dhf:doc:delete', 'dhf:settings:save', 'dhf:template:save',
@@ -2329,6 +2330,35 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
                         }
                     } catch (error) {
                         reply({ success: false, error: error instanceof Error ? error.message : String(error) });
+                    }
+                } else if (msg.type === 'element:source:request' || msg.type === 'element:source:save') {
+                    // The element page's SysML tab: one declaration, read, or replaced through commitSource
+                    // (compiler-checked, and only previewed with `preview`).
+                    const { requestId = '', id = '', text, revision, preview } = msg.payload ?? {};
+                    const reply = (payload: Record<string, unknown>) => ws.send(JSON.stringify({
+                        type: 'element:source:result', payload: { requestId, id, operation: msg.type === 'element:source:save' ? 'save' : 'load', ...payload },
+                    }));
+                    try {
+                        const model = currentModel();
+                        if (!model) { reply({ success: false, error: 'The model is not loaded yet.' }); return; }
+                        const outlines = (await authoringContext()).outlines;
+                        if (msg.type === 'element:source:request') {
+                            const read = await readElementDeclaration(options.projectRoot, model, String(id), outlines);
+                            reply(read.success ? { success: true, ...read.declaration } : read);
+                        } else if (typeof text !== 'string' || typeof revision !== 'string') {
+                            reply({ success: false, error: 'The declaration text and the revision it was read at are required.' });
+                        } else if (preview) {
+                            reply(await previewMutation(() => writeElementDeclaration(options.projectRoot, model, String(id), text, revision, outlines)));
+                        } else {
+                            const written = await writeElementDeclaration(options.projectRoot, model, String(id), text, revision, outlines);
+                            if (written.success && written.filePath) {
+                                const transactionId = recordWriteTransaction(written.filePath, readFileSync(resolve(options.projectRoot, written.filePath), 'utf8'));
+                                await recompileAfterWrite();
+                                reply({ ...written, transactionId });
+                            } else reply(written);
+                        }
+                    } catch (e: any) {
+                        reply({ success: false, error: e?.message ?? String(e) });
                     }
                 } else if (msg.type === 'diagram:source:request') {
                     const { requestId, diagramId } = msg.payload ?? {};

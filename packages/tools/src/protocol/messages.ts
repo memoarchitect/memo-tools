@@ -68,6 +68,7 @@ export type ServerMessage =
     | SuspectReviewResultMessage
     | DiagramParseResultMessage
     | DiagramSourceResultMessage
+    | ElementSourceResultMessage
     | OntologyPackagesMessage
     | MethodologyUpdateMessage
     | RulesUpdateMessage
@@ -942,6 +943,34 @@ export interface DiagramSourceSaveMessage {
 }
 
 /** Server response for loading or saving a diagram's SysML source file. */
+/**
+ * The element page's SysML tab: `element:source:request` { id } reads the element's declaration;
+ * `element:source:save` { id, text, revision, preview? } replaces it, checked by the selected compiler.
+ */
+export interface ElementSourceResultMessage {
+    type: 'element:source:result';
+    payload: {
+        requestId: string;
+        id: string;
+        operation: 'load' | 'save';
+        success: boolean;
+        error?: string;
+        conflict?: boolean;
+        /** On load: the declaration, its file and lines, whether it may be edited, and the file revision to quote. */
+        file?: string;
+        text?: string;
+        startLine?: number;
+        endLine?: number;
+        writable?: boolean;
+        revision?: string;
+        /** Set when `text` is the whole file of a read-only dependency, whose declaration is not located. */
+        wholeFile?: boolean;
+        /** On a previewed save. */
+        preview?: WritePreview;
+        transactionId?: string;
+    };
+}
+
 export interface DiagramSourceResultMessage {
     type: 'diagram:source:result';
     payload: {
