@@ -1,4 +1,5 @@
 import { elementPath } from '../serializer/element-reference.js';
+import { isPreviewing, previewWrites, unifiedDiff } from './source-writes.js';
 import { writeOperationalWork } from './operational-writer.js';
 import { writeFunctionalFlow } from './functional-flow-writer.js';
 import { createFunction } from './function-writer.js';
@@ -379,6 +380,7 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
 
     function recordWriteTransaction(sourceFile: string, text: string): string {
         const id = randomUUID();
+        if (isPreviewing()) return id;
         writeTransactions.set(sourceFile.replaceAll('\\', '/'), {
             // The same revision the watcher's match is made with, which ignores layout.
             id, hash: fileRevision(text),
@@ -784,7 +786,22 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
         };
     }
 
+    /**
+     * Run a write request as a preview: every source write it makes is recorded, not made (`previewWrites`), so the
+     * answer is the request's own verdict (the selected compiler judged the text) plus, per file, the unified diff of
+     * what it would write.
+     */
+    async function previewMutation(run: () => Promise<Record<string, unknown>>): Promise<Record<string, unknown>> {
+        const { result, writes } = await previewWrites(run);
+        const files = writes.map(write => {
+            const file = relative(options.projectRoot, write.absolutePath).replaceAll('\\', '/');
+            return { file, diff: unifiedDiff(file, write.before, write.after) };
+        });
+        return { ...result, preview: { files, accepted: result.success === true } };
+    }
+
     async function recompileAfterWrite(): Promise<void> {
+        if (isPreviewing()) return;
         try {
             writeBackIndex = addressable((await recompileProject(await authoringContext())).index);
         } catch (e) {
@@ -1723,6 +1740,125 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
             options.onClientCountChanged?.(clients.size);
         });
 
+        /**
+         * Create or update an element (`element:create` / `element:update`) and answer through `reply`. With the
+         * request's `preview`, the caller runs this inside `previewWrites`: the same checks and writer run, the
+         * compiler judges the text, and nothing is written, recorded or recompiled.
+         */
+        const handleElementMutation = async (msg: any, reply: (payload: Record<string, unknown>) => void) => {
+            const { projectRoot } = options;
+            const { requestId = '', id = '' } = msg.payload ?? {};
+
+            const existing = currentModel()?.elements[msg.payload?.id];
+            if (existing?.provenance && !existing.provenance.declaration.writable) {
+                reply({ success: false, rejectedDraft: msg.payload,
+                    error: `Element "${existing.id}" is read-only ${existing.provenance.declaration.origin} content.` });
+                return;
+            }
+            const precondition = msg.payload?.precondition;
+            if (!precondition) {
+                reply({ success: false, conflict: true, rejectedDraft: msg.payload,
+                    error: 'The edit has no source precondition; reload it before saving.' });
+                return;
+            }
+            if (precondition) {
+                if (precondition.workspaceSessionId !== workspaceSessionId) {
+                    reply({ success: false, conflict: true, rejectedDraft: msg.payload,
+                        error: 'The workspace runtime changed; no write was made.' });
+                    return;
+                }
+                const sourcePath = resolve(projectRoot, precondition.sourceFile);
+                const projectPath = realpathSync(resolve(projectRoot));
+                // A precondition that does not name a project file is
+                // untrustworthy: do not silently turn it into a write.
+                if (!sourcePath.startsWith(`${projectPath}/`) ||
+                    (msg.type === 'element:update' && !existsSync(sourcePath))) {
+                    reply({ success: false, conflict: true, rejectedDraft: msg.payload,
+                        error: 'Mutation source is not a current project file.' });
+                    return;
+                }
+                const currentHash = existsSync(sourcePath)
+                    ? fileRevision(readFileSync(sourcePath, 'utf8')) : '';
+                if (precondition.expectedSourceHash !== currentHash) {
+                    broadcastEditConflict({
+                        sourceFile: precondition.sourceFile,
+                        targetElementIds: precondition.targetElementIds,
+                        baseRevision: precondition.baseRevision,
+                        currentRevision: workspaceRevision,
+                        expectedSourceHash: precondition.expectedSourceHash,
+                        currentSourceHash: currentHash,
+                        rejectedCommandId: requestId,
+                        rejectedDraft: msg.payload,
+                    });
+                    reply({ success: false, conflict: true, rejectedDraft: msg.payload,
+                        sourceFile: precondition.sourceFile,
+                        expectedSourceHash: precondition.expectedSourceHash,
+                        currentSourceHash: currentHash,
+                        error: `${precondition.sourceFile} changed on disk; no write was made.`,
+                    });
+                    return;
+                }
+            }
+            // One operation: write the source, then recompile through
+            // the selected lowering provider so the identity the client
+            // edits next is the one this write produced. The file
+            // watcher still publishes the model.
+            // A new element imports its kind when the file cannot see it; an update never changes imports.
+            if (msg.type === 'element:create' && (msg.payload?.functionContext || msg.payload?.operationalContext)) {
+                const writer = ['flow', 'update-flow'].includes(msg.payload.functionContext?.operation ?? '') ? writeFunctionalFlow : createFunction;
+                const result = msg.payload.operationalContext
+                    ? await writeOperationalWork(projectRoot, currentModel()!, msg.payload.operationalContext, msg.payload.name ?? '', (await authoringContext()).outlines, precondition.sourceFile)
+                    : await writer(projectRoot, currentModel()!, msg.payload.functionContext!, msg.payload.name ?? '', (await authoringContext()).outlines, precondition.sourceFile);
+                if (result.success && !isPreviewing()) {
+                    const transactions = (result.sourceFiles ?? [result.filePath]).map(file => recordWriteTransaction(file, readFileSync(resolve(projectRoot, file), 'utf8')));
+                    const transactionId = transactions[0];
+                    writeBackIndex = addressable((await recompileProject(await authoringContext())).index);
+                    reply({ ...result, sourceFile: result.filePath, transactionId });
+                } else reply({ ...result, sourceFile: result.filePath });
+                return;
+            }
+            const request = msg.type === 'element:create' && msg.payload?.kind && options.kindDefinition
+                ? { ...msg.payload, kindDefinition: options.kindDefinition(msg.payload.kind) } : msg.payload;
+            const result = await writeElement(await authoringContext(), request);
+            let transactionId: string | undefined;
+            if (result.success && !isPreviewing()) {
+                transactionId = recordWriteTransaction(
+                    result.filePath, readFileSync(resolve(projectRoot, result.filePath), 'utf8'));
+                if (result.revision) writeBackIndex = addressable(result.revision.index);
+                const renamedFrom = msg.type === 'element:update' ? msg.payload?.renamedFrom : undefined;
+                if (typeof renamedFrom === 'string' && renamedFrom !== id) options.onIdentitiesMoved?.([{ from: renamedFrom, to: id }]);
+                console.log(`[Persisted] ${msg.type} to ${result.filePath}`);
+            }
+            if (result.stale && !isPreviewing()) {
+                // The file may be byte-identical and the edit still
+                // wrong, so this is announced as its own kind of
+                // conflict rather than as "the file changed".
+                broadcastEditConflict({
+                    reason: 'stale-identity',
+                    detail: result.error,
+                    sourceFile: result.filePath,
+                    targetElementIds: [id],
+                    baseRevision: precondition.baseRevision,
+                    currentRevision: workspaceRevision,
+                    expectedSourceHash: precondition.expectedSourceHash,
+                    currentSourceHash: precondition.expectedSourceHash,
+                    rejectedCommandId: requestId,
+                    rejectedDraft: msg.payload,
+                });
+            }
+            reply({
+                success: result.success,
+                sourceFile: result.filePath,
+                transactionId,
+                error: result.error,
+                // A stale address is a conflict, not a malformed request:
+                // the client's answer to both is to reload and retry.
+                ...(result.stale ? { conflict: true, stale: true, rejectedDraft: msg.payload } : {}),
+                ...(result.warnings ? { warnings: result.warnings } : {}),
+                ...(result.success ? { irIdentity: irIndex().byMemoElement[id] } : {}),
+            });
+        };
+
         const handleMessage = async (data: any) => {
             try {
                 const msg = JSON.parse(data.toString());
@@ -1771,121 +1907,17 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
                         ws.send(JSON.stringify(m));
                     }
                 } else if (msg.type === 'element:update' || msg.type === 'element:create') {
-                    const { projectRoot } = options;
-                    const { requestId = '', id = '' } = msg.payload ?? {};
                     const reply = (payload: Record<string, unknown>) => ws.send(JSON.stringify({
                         type: 'element:mutation:result',
-                        payload: { requestId, elementId: id, ...payload },
+                        payload: { requestId: msg.payload?.requestId ?? '', elementId: msg.payload?.id ?? '', ...payload },
                     }));
-
-                    const existing = currentModel()?.elements[msg.payload?.id];
-                    if (existing?.provenance && !existing.provenance.declaration.writable) {
-                        reply({ success: false, rejectedDraft: msg.payload,
-                            error: `Element "${existing.id}" is read-only ${existing.provenance.declaration.origin} content.` });
-                        return;
-                    }
-                    const precondition = msg.payload?.precondition;
-                    if (!precondition) {
-                        reply({ success: false, conflict: true, rejectedDraft: msg.payload,
-                            error: 'The edit has no source precondition; reload it before saving.' });
-                        return;
-                    }
-                    if (precondition) {
-                        if (precondition.workspaceSessionId !== workspaceSessionId) {
-                            reply({ success: false, conflict: true, rejectedDraft: msg.payload,
-                                error: 'The workspace runtime changed; no write was made.' });
-                            return;
-                        }
-                        const sourcePath = resolve(projectRoot, precondition.sourceFile);
-                        const projectPath = realpathSync(resolve(projectRoot));
-                        // A precondition that does not name a project file is
-                        // untrustworthy: do not silently turn it into a write.
-                        if (!sourcePath.startsWith(`${projectPath}/`) ||
-                            (msg.type === 'element:update' && !existsSync(sourcePath))) {
-                            reply({ success: false, conflict: true, rejectedDraft: msg.payload,
-                                error: 'Mutation source is not a current project file.' });
-                            return;
-                        }
-                        const currentHash = existsSync(sourcePath)
-                            ? fileRevision(readFileSync(sourcePath, 'utf8')) : '';
-                        if (precondition.expectedSourceHash !== currentHash) {
-                            broadcastEditConflict({
-                                sourceFile: precondition.sourceFile,
-                                targetElementIds: precondition.targetElementIds,
-                                baseRevision: precondition.baseRevision,
-                                currentRevision: workspaceRevision,
-                                expectedSourceHash: precondition.expectedSourceHash,
-                                currentSourceHash: currentHash,
-                                rejectedCommandId: requestId,
-                                rejectedDraft: msg.payload,
-                            });
-                            reply({ success: false, conflict: true, rejectedDraft: msg.payload,
-                                sourceFile: precondition.sourceFile,
-                                expectedSourceHash: precondition.expectedSourceHash,
-                                currentSourceHash: currentHash,
-                                error: `${precondition.sourceFile} changed on disk; no write was made.`,
-                            });
-                            return;
-                        }
-                    }
-                    // One operation: write the source, then recompile through
-                    // the selected lowering provider so the identity the client
-                    // edits next is the one this write produced. The file
-                    // watcher still publishes the model.
-                    // A new element imports its kind when the file cannot see it; an update never changes imports.
-                    if (msg.type === 'element:create' && (msg.payload?.functionContext || msg.payload?.operationalContext)) {
-                        const writer = ['flow', 'update-flow'].includes(msg.payload.functionContext?.operation ?? '') ? writeFunctionalFlow : createFunction;
-                        const result = msg.payload.operationalContext
-                            ? await writeOperationalWork(projectRoot, currentModel()!, msg.payload.operationalContext, msg.payload.name ?? '', (await authoringContext()).outlines, precondition.sourceFile)
-                            : await writer(projectRoot, currentModel()!, msg.payload.functionContext!, msg.payload.name ?? '', (await authoringContext()).outlines, precondition.sourceFile);
-                        if (result.success) {
-                            const transactions = (result.sourceFiles ?? [result.filePath]).map(file => recordWriteTransaction(file, readFileSync(resolve(projectRoot, file), 'utf8')));
-                            const transactionId = transactions[0];
-                            writeBackIndex = addressable((await recompileProject(await authoringContext())).index);
-                            reply({ ...result, sourceFile: result.filePath, transactionId });
-                        } else reply(result);
-                        return;
-                    }
-                    const request = msg.type === 'element:create' && msg.payload?.kind && options.kindDefinition
-                        ? { ...msg.payload, kindDefinition: options.kindDefinition(msg.payload.kind) } : msg.payload;
-                    const result = await writeElement(await authoringContext(), request);
-                    let transactionId: string | undefined;
-                    if (result.success) {
-                        transactionId = recordWriteTransaction(
-                            result.filePath, readFileSync(resolve(projectRoot, result.filePath), 'utf8'));
-                        if (result.revision) writeBackIndex = addressable(result.revision.index);
-                        const renamedFrom = msg.type === 'element:update' ? msg.payload?.renamedFrom : undefined;
-                        if (typeof renamedFrom === 'string' && renamedFrom !== id) options.onIdentitiesMoved?.([{ from: renamedFrom, to: id }]);
-                        console.log(`[Persisted] ${msg.type} to ${result.filePath}`);
-                    }
-                    if (result.stale) {
-                        // The file may be byte-identical and the edit still
-                        // wrong, so this is announced as its own kind of
-                        // conflict rather than as "the file changed".
-                        broadcastEditConflict({
-                            reason: 'stale-identity',
-                            detail: result.error,
-                            sourceFile: result.filePath,
-                            targetElementIds: [id],
-                            baseRevision: precondition.baseRevision,
-                            currentRevision: workspaceRevision,
-                            expectedSourceHash: precondition.expectedSourceHash,
-                            currentSourceHash: precondition.expectedSourceHash,
-                            rejectedCommandId: requestId,
-                            rejectedDraft: msg.payload,
-                        });
-                    }
-                    reply({
-                        success: result.success,
-                        sourceFile: result.filePath,
-                        transactionId,
-                        error: result.error,
-                        // A stale address is a conflict, not a malformed request:
-                        // the client's answer to both is to reload and retry.
-                        ...(result.stale ? { conflict: true, stale: true, rejectedDraft: msg.payload } : {}),
-                        ...(result.warnings ? { warnings: result.warnings } : {}),
-                        ...(result.success ? { irIdentity: irIndex().byMemoElement[id] } : {}),
-                    });
+                    if (msg.payload?.preview) {
+                        reply(await previewMutation(async () => {
+                            let answer: Record<string, unknown> = { success: false, error: 'The preview produced no answer.' };
+                            await handleElementMutation(msg, payload => { answer = payload; });
+                            return answer;
+                        }));
+                    } else await handleElementMutation(msg, reply);
                 } else if (msg.type === 'package:create' || msg.type === 'package:rename' ||
                            msg.type === 'package:delete' || msg.type === 'package:move' ||
                            msg.type === 'element:move-package') {
@@ -2095,7 +2127,10 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
                         if (client !== ws && client.readyState === 1) client.send(layoutMsg);
                     }
                 } else if (msg.type === 'relationship:create') {
-                    ws.send(JSON.stringify(await handleRelationshipCreate(msg.payload)));
+                    if (msg.payload?.preview) {
+                        const answer = await previewMutation(async () => (await handleRelationshipCreate(msg.payload)).payload as unknown as Record<string, unknown>);
+                        ws.send(JSON.stringify({ type: 'relationship:create:result', payload: answer }));
+                    } else ws.send(JSON.stringify(await handleRelationshipCreate(msg.payload)));
                 } else if (msg.type === 'release:create') {
                     ws.send(JSON.stringify(await handleReleaseCreate(msg.payload)));
                 } else if (msg.type === 'relationship:delete') {

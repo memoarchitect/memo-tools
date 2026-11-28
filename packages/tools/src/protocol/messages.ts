@@ -543,6 +543,8 @@ export interface ElementUpdateMessage {
         doc?: string;
         attributes?: Record<string, string>;
         precondition: ModelMutationPrecondition;
+        /** Answer with what the write would be (`WritePreview`) and write nothing. */
+        preview?: boolean;
     };
 }
 
@@ -560,7 +562,18 @@ export interface ElementCreateMessage {
         operationalContext?: OperationalWriteContext;
         attributes?: Record<string, string>;
         precondition: ModelMutationPrecondition;
+        /** Answer with what the write would be (`WritePreview`) and write nothing. */
+        preview?: boolean;
     };
+}
+
+/**
+ * What a previewed write would do (a request sent with `preview: true`): each file it would change, as a unified diff,
+ * and whether the selected compiler accepted the text. Nothing was written. A refusal's reason is the result's `error`.
+ */
+export interface WritePreview {
+    files: { file: string; diff: string }[];
+    accepted: boolean;
 }
 
 export interface ElementMutationResultMessage {
@@ -583,6 +596,8 @@ export interface ElementMutationResultMessage {
          * untouched and the *address* out of date.
          */
         stale?: boolean;
+        /** Present when the request asked for a preview. */
+        preview?: WritePreview;
         /** IR identity of the written declaration, for the client's next edit. */
         irIdentity?: string;
         /** Advisory notes about a write that succeeded — see ElementWriteWarning. */
@@ -696,7 +711,7 @@ export interface ScreenCaptureUploadResultMessage {
  */
 export interface RelationshipCreateMessage {
     type: 'relationship:create';
-    payload: RelationshipCreateRequest & { precondition: ModelMutationPrecondition };
+    payload: RelationshipCreateRequest & { precondition: ModelMutationPrecondition; preview?: boolean };
 }
 
 /** Server response to relationship:create */
@@ -722,6 +737,8 @@ export interface RelationshipCreateResultMessage {
         targetId?: string;
         /** Project-relative .sysml file the relationship was written to */
         sourceFile?: string;
+        /** Present when the request asked for a preview: what would be written, nothing was. */
+        preview?: WritePreview;
         /** Actionable diagnostics (REL-xxx) — populated on failure */
         diagnostics?: RelationshipDiagnostic[];
         error?: string;

@@ -21,6 +21,7 @@
 // compiler nobody selected.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { isPreviewing } from '../server/source-writes.js';
 import type { MEMOConfig } from '../model/config.js';
 import type { IrIdentityIndex } from '../model/ir-identity.js';
 import { projectSysmlIrToMemo, SYSML_IR_VERSION } from '../model/sysml-ir.js';
@@ -102,6 +103,7 @@ export async function writeElement(
     const config = context.config ?? loadProjectConfig(context.projectDir);
     const outlines = context.outlines ?? selectedOutlineSource(context.projectDir, config);
     const result = await saveElementToFile(context.projectDir, element, context.irIndex, outlines);
-    if (!result.success) return result;
+    // A preview wrote nothing, so there is nothing to recompile.
+    if (!result.success || isPreviewing()) return result;
     return { ...result, revision: await recompileProject(context) };
 }

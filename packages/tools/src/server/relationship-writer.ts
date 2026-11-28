@@ -22,6 +22,7 @@ import { elementPath } from '../serializer/element-reference.js';
 // connection usage.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { atomicWrite } from './source-writes.js';
 import { assertWritable, readOnlyRootOf } from './write-guard.js';
 import {
     existsSync, mkdirSync, readdirSync, readFileSync,
@@ -1085,23 +1086,3 @@ function relativeFile(projectRoot: string, file: string): string {
     return (isAbsolute(file) ? relative(projectRoot, file) : file).replaceAll('\\', '/');
 }
 
-/**
- * Replace a file's contents atomically: write a sibling temp file, then rename
- * over the target. A crash mid-write leaves the original intact rather than a
- * half-written model file.
- */
-function atomicWrite(absolutePath: string, contents: string): void {
-    assertWritable(absolutePath);
-    const dir = dirname(absolutePath);
-    if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
-    const tempPath = `${absolutePath}.${process.pid}.tmp`;
-    try {
-        writeFileSync(tempPath, contents, 'utf8');
-        renameSync(tempPath, absolutePath);
-    } catch (e) {
-        if (existsSync(tempPath)) {
-            try { unlinkSync(tempPath); } catch { /* best effort cleanup */ }
-        }
-        throw e;
-    }
-}

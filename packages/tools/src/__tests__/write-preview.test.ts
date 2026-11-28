@@ -1,0 +1,67 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { writeElement } from '../operations/authoring.js';
+import { selectedOutlineSource } from '../authoring/outline-source.js';
+import { loadProjectModel } from '../toolchain/project-model.js';
+import { previewWrites, unifiedDiff } from '../server/source-writes.js';
+import { compilerConfigured, examplesPresent, withExample } from './helpers/compile-source.js';
+
+// P3.2: a write can be previewed. The same writer runs, the selected compiler judges the text, and the answer is
+// what would be written; no file changes and the compiled model is the one before.
+
+const file = 'model/catalog/preview_parts.sysml';
+const source = `package preview_parts {
+    private import memo::*;
+    part def PreviewSystem specializes System {
+        part controller : LogicalComponent;
+    }
+}
+`;
+const config = () => ({ toolchain: { compiler: process.env.MEMO_TOOLCHAIN_COMPILER } }) as never;
+
+describe('a unified diff of one change', () => {
+    it('states an insertion with its context, and nothing for no change', () => {
+        const before = 'a\nb\nc\nd\n';
+        const after = 'a\nb\nnew\nc\nd\n';
+        expect(unifiedDiff('f.sysml', before, after, 1)).toBe('--- a/f.sysml\n+++ b/f.sysml\n@@ -2,2 +2,3 @@\n b\n+new\n c');
+        expect(unifiedDiff('f.sysml', before, before)).toBe('');
+        expect(unifiedDiff('n.sysml', undefined, 'x\n').split('\n').slice(0, 2)).toEqual(['--- /dev/null', '+++ b/n.sysml']);
+    });
+});
+
+describe.runIf(compilerConfigured && examplesPresent)('a previewed write', () => {
+    it('returns the diff the compiler accepted, and leaves the files and the compiled model as they were', async () => {
+        await withExample({ [file]: source }, async (project, root) => {
+            const context = { projectDir: root, config: config(), outlines: selectedOutlineSource(root, config()) };
+            const before = readFileSync(join(root, file), 'utf8');
+            const { result, writes } = await previewWrites(() => writeElement(context, {
+                id: 'preview_parts::PreviewSystem::logger', shortName: 'logger', name: 'Event logger', kind: 'LogicalComponent',
+                construct: 'part def', file, package: 'preview_parts::PreviewSystem', attributes: {},
+            } as never));
+            expect(result.success, result.error).toBe(true);
+            expect(result.revision).toBeUndefined();
+            expect(writes.map(write => write.absolutePath)).toEqual([join(root, file)]);
+            const diff = unifiedDiff(file, writes[0].before, writes[0].after);
+            expect(diff).toMatch(/\n\+\s+part logger : LogicalComponent \{/);
+            expect(readFileSync(join(root, file), 'utf8')).toBe(before);
+            const after = await loadProjectModel({ projectRoot: root, config: config(), cache: false });
+            expect([...after.model.elements.keys()].sort()).toEqual([...project.model.elements.keys()].sort());
+        });
+    }, 180_000);
+
+    it('reports why a change the compiler refuses is not accepted, and writes nothing', async () => {
+        await withExample({ [file]: source }, async (_project, root) => {
+            const context = { projectDir: root, config: config(), outlines: selectedOutlineSource(root, config()) };
+            const before = readFileSync(join(root, file), 'utf8');
+            const { result, writes } = await previewWrites(() => writeElement(context, {
+                id: 'preview_parts::PreviewSystem::broken', shortName: 'broken', name: 'Broken', kind: 'NoSuchKindAnywhere',
+                construct: 'part def', file, package: 'preview_parts::PreviewSystem', attributes: {},
+            } as never));
+            expect(result.success).toBe(false);
+            expect(result.error).toMatch(/not accepted/);
+            expect(writes).toEqual([]);
+            expect(readFileSync(join(root, file), 'utf8')).toBe(before);
+        });
+    }, 180_000);
+});

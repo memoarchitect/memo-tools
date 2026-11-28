@@ -23,6 +23,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { assertWritable } from './write-guard.js';
+import { atomicWrite, isPreviewing } from './source-writes.js';
 import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 import { generateUsage } from '../serializer/sysml-generator.js';
@@ -167,6 +168,9 @@ export async function saveElementToFile(
     const dir = dirname(filePath);
     if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
 
+    if (!existsSync(filePath) && isPreviewing()) {
+        return { success: false, filePath: relativePath, error: `${relativePath} does not exist yet; a preview cannot show a new file.` };
+    }
     if (!existsSync(filePath)) {
         const pkgName = relativePath.replace(/[^a-zA-Z0-9]/g, '_').replace(/^_/, '').replace(/\.sysml$/, '');
         writeFileSync(filePath, `package ${pkgName || 'generated'} {\n}\n`, 'utf8');
@@ -557,20 +561,8 @@ export function appendToLastPackage(source: string, usage: string): string {
     return `${before}${separator}${indented}\n${source.slice(lastBrace)}`;
 }
 
-/** Write via a sibling temp file so a crash cannot leave a half-written model. */
-export function atomicWrite(absolutePath: string, contents: string): void {
-    assertWritable(absolutePath);
-    const tempPath = `${absolutePath}.${process.pid}.tmp`;
-    try {
-        writeFileSync(tempPath, contents, 'utf8');
-        renameSync(tempPath, absolutePath);
-    } catch (e) {
-        if (existsSync(tempPath)) {
-            try { unlinkSync(tempPath); } catch { /* best effort cleanup */ }
-        }
-        throw e;
-    }
-}
+/** Write via a sibling temp file so a crash cannot leave a half-written model (one function, in source-writes). */
+export { atomicWrite } from './source-writes.js';
 
 // Relationship persistence lives in ./relationship-writer.ts, and the notation
 // it emits in ./sysml-notation.ts.
