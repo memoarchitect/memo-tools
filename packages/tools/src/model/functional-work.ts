@@ -1,6 +1,7 @@
 import type { MemoModelDTO } from './semantic.js';
 import { indexKinds, kindConformsTo } from './relationship-legality.js';
 import { functionalScope } from './functional-scope.js';
+import { relationshipsOfType } from './relation-selection.js';
 
 /**
  * A step of a functional flow, as the flows page edits it. `passes` is what the step hands to the next one: an item
@@ -160,8 +161,8 @@ export interface FunctionalLink { id: string; from: string; to: string; item?: s
 
 export function functionalLinks(model: MemoModelDTO, flowKind = 'FunctionalFlow'): FunctionalLink[] {
     const isAction = (id: string) => model.elements[id]?.construct === 'action';
-    const links: FunctionalLink[] = model.relationships
-        .filter(edge => edge.type === 'flow' && isAction(edge.sourceId) && isAction(edge.targetId))
+    const links: FunctionalLink[] = relationshipsOfType(model, 'flow')
+        .filter(edge => isAction(edge.sourceId) && isAction(edge.targetId))
         .map(edge => ({ id: edge.id, from: edge.sourceId, to: edge.targetId, item: exchangeItem(model, edge), orderOnly: false }));
     const joined = new Set(links.map(link => `${link.from}|${link.to}`));
     for (const flow of functionalCatalog(model, null, flowKind)) {

@@ -1,5 +1,5 @@
 import { layoutBlindRevision } from '../model/view-layout-block.js';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { writeFunctionalFlow } from '../server/functional-flow-writer.js';
@@ -204,6 +204,14 @@ describe.runIf(compilerConfigured && examplesPresent)('native functional structu
             const last = await reload();
             const orderOnly = functionalLinks(last).filter(link => link.orderOnly && steps.some(step => step.step.id === link.from));
             expect(orderOnly.map(link => [link.from, link.to])).toEqual([[steps[1].step.id, steps[2].step.id]]);
+            // A second exchange along one arrow cannot be written back from the page, so a save refuses rather than drop it.
+            const doubled = after.replace('flow measureToRegulate', 'flow measureAgain : FunctionalExchange from step1.flowRateOut to step2.flowRateIn;\n            flow measureToRegulate');
+            writeFileSync(join(root, file), doubled);
+            const refused = await writeFunctionalFlow(root, await reload(), { workspace, operation: 'update-flow', flowId: flow.elementId, steps: [
+                { stepId: steps[0].step.id, functionId: measure }, { stepId: steps[1].step.id, functionId: regulate }, { stepId: steps[2].step.id, functionId: assess },
+            ] }, '', outlines, file);
+            expect(refused).toMatchObject({ success: false, error: expect.stringContaining('full diagram editor') });
+            expect(readFileSync(join(root, file), 'utf8')).toBe(doubled);
         });
     }, 240_000);
 

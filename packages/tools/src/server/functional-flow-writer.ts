@@ -59,7 +59,12 @@ export async function writeFunctionalFlow(projectRoot: string, model: MemoModelD
         if (members.some(member => /Transition|Fork|Join|Decision|Merge/.test(member.metaclass)) || successions.some(member => !/^\s*(?:succession\s+)?first\s+[\w:.']+\s+then\s+[\w:.']+\s*;\s*$/.test(source.slice(member.start, member.end)))) return fail('This flow has guarded or named transitions. Use its full diagram editor.');
         const flows = members.filter(member => member.metaclass === 'FlowUsage');
         const flowEnds = (text: string) => /\bfrom\s+(\w+)\.[\w.]+\s+to\s+(\w+)\.[\w.]+\s*;\s*$/.exec(text);
-        if (flows.some(member => !flowEnds(source.slice(member.start, member.end)))) return fail('This flow has exchanges that are not between two of its steps. Use its full diagram editor.');
+        // The page rebuilds one exchange per arrow, so it refuses a flow whose exchanges it could not write back:
+        // one that skips a step or runs backwards, or a second one along the same arrow.
+        const order = (current?.steps ?? []).map(({ step }) => stepNodes.get(step.id)?.name);
+        const arrows = flows.map(member => flowEnds(source.slice(member.start, member.end)));
+        if (arrows.some(ends => !ends || order.indexOf(ends[2]) !== order.indexOf(ends[1]) + 1 || order.indexOf(ends[1]) < 0)
+            || new Set(arrows.map(ends => `${ends?.[1]}|${ends?.[2]}`)).size !== arrows.length) return fail('This flow has exchanges that are not one per arrow between consecutive steps. Use its full diagram editor.');
         const retained = new Set<string>();
         const usedNames = new Set(members.map(member => member.name).filter(Boolean));
         const declarations: string[] = [];
