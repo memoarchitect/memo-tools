@@ -73,3 +73,5 @@ export { functionalScope, functionalScopes, functionalDisplayIds } from '../mode
 export { canonicalFunctionId, exchangeItem, exchangeItemDefinitions, functionalCatalog, functionalFlowFunctions, functionalFlowsInScope, functionalFlowSteps, functionalLinks, itemDefinitionId, realizingFunctions, type FunctionalLink, type FunctionalStep, type FunctionalWriteContext, type FunctionalStepInput, type StepPasses } from '../model/functional-work.js';
 export { operationalCatalog, operationalChildren, operationalConforms, operationalWorkLevel, includedUseCases, workflowCases, wouldIncludeCycle } from '../model/operational-work.js';
 export type { OperationalWriteContext, OperationalWorkLevel } from '../model/operational-work.js';
+export { enumLiteralOf, enumLiteralValue, kindAttributes, type OfferedAttribute } from '../model/kind-attributes.js';
+export { textualName } from '../stage2/sysml-names.js';

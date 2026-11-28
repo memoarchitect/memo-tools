@@ -36,7 +36,7 @@ export interface KindDefinition {
 }
 import type { ApiElement, ApiModel } from '../stage2/api-model.js';
 import { apiKindEntries } from '../stage2/registries-from-api.js';
-import type { KindDefinitionDTO } from './relationship-legality.js';
+import type { KindAttributeDTO, KindDefinitionDTO } from './relationship-legality.js';
 
 /** Entry in the KindRegistry, matching KindDefinition shape */
 export interface KindRegistryEntry {
@@ -64,6 +64,8 @@ export interface KindRegistryEntry {
     additionalSuperTypes?: string[];
     /** Description extracted from SysML doc comment */
     description?: string;
+    /** The attributes the kind declares, as a form offers them (see KindAttributeDTO). */
+    attributes?: KindAttributeDTO[];
     /** Kinds that specialize this kind (reverse of superType) */
     derivedBy?: string[];
     /** Compliance standard (e.g. "iso-14971"), set for kinds under compliance/<standard>/ */
@@ -406,6 +408,7 @@ export class KindRegistry {
             origin: entry.origin ?? 'ontology',
             ...(entry.extension ? { extension: entry.extension } : {}),
             ...(this.colorOf(entry.name) ? { color: this.colorOf(entry.name) } : {}),
+            ...(entry.attributes?.length ? { attributes: entry.attributes } : {}),
         }));
     }
 

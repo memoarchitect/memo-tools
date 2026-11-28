@@ -4,6 +4,7 @@
 // Used by CSV import to produce .sysml files that the parser can roundtrip.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { looksLikeQuantity } from '../model/quantity-core.js';
 import type { CsvElement, CsvRelationship, ElementSource } from './csv-io.js';
 
 // Generate a SysML usage block for a single element.
@@ -117,10 +118,14 @@ export interface GenerateOptions {
     links?: readonly string[];
 }
 
-/** Preserve native scalar/enum/list syntax; quote ordinary text. */
+/**
+ * Preserve native scalar, enum, quantity and list syntax; quote ordinary text. An enum literal that is a keyword is
+ * written quoted (`NeedKind::'stakeholder'`), and a quantity as a number and a unit (`100 [milli*s]`).
+ */
 function renderAttributeValue(value: string): string {
     const trimmed = String(value).trim();
-    if (/^(?:true|false|-?\d+(?:\.\d+)?|[A-Za-z_]\w*::[A-Za-z_]\w*)$/.test(trimmed)) return trimmed;
+    if (/^(?:true|false|-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?|[A-Za-z_]\w*::(?:[A-Za-z_]\w*|'(?:[^'\\]|\\.)*'))$/.test(trimmed)) return trimmed;
+    if (looksLikeQuantity(trimmed)) return trimmed;
     if (trimmed.startsWith('(') && trimmed.endsWith(')')) return trimmed;
     return `"${escapeString(String(value))}"`;
 }

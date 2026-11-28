@@ -13,7 +13,8 @@ import { KindRegistry, type KindRegistryEntry } from '../model/kind-registry.js'
 import { resolveLayerFromPath, resolveNamespaceFromPath, resolveStandardFromPath } from '../model/layer-resolver.js';
 import type { RelationshipEnd, RelationshipRegistryEntry } from '../model/relationship-registry.js';
 import { pascalToCamelCase, RelationshipRegistry } from '../model/relationship-registry.js';
-import type { MultiplicityDTO } from '../model/relationship-legality.js';
+import type { KindAttributeDTO, MultiplicityDTO } from '../model/relationship-legality.js';
+import { quantityValueTypes } from '../model/quantity.js';
 import type { ApiElement, ApiModel } from './api-model.js';
 import { apiDefinitionFacts } from './build-from-api.js';
 import { handoffFileOf } from './handoff-files.js';
@@ -167,6 +168,42 @@ function attributeMembers(api: ApiModel, definition: ApiElement): ApiElement[] {
     return api.ownedMembers(definition['@id']).filter(m => m['@type'] === 'AttributeUsage');
 }
 
+/** The scalar types of the standard library, by how a value of each is entered. */
+const SCALAR_VALUE_KINDS: Readonly<Record<string, KindAttributeDTO['valueKind']>> = {
+    'ScalarValues::Boolean': 'boolean', 'ScalarValues::String': 'string',
+    'ScalarValues::Integer': 'integer', 'ScalarValues::Natural': 'integer', 'ScalarValues::Positive': 'integer',
+    'ScalarValues::Real': 'real', 'ScalarValues::Rational': 'real', 'ScalarValues::Number': 'real',
+};
+
+/**
+ * An attribute a definition declares, as a form offers it. A redefinition (`attribute :>> x = …`) fixes an inherited
+ * attribute's value and is not offered again. An enumeration is told by its metaclass, a scalar by the standard
+ * library type it is, and a quantity by the library value type it is or specializes.
+ */
+function attributeSchema(api: ApiModel, attribute: ApiElement): KindAttributeDTO[] {
+    const name = api.declaredName(attribute['@id']);
+    if (!name || api.redefined(attribute['@id']).length) return [];
+    const type = api.types(attribute['@id'])[0];
+    const qualified = type ? api.qualifiedName(type['@id']) : undefined;
+    let valueKind: KindAttributeDTO['valueKind'] = 'other';
+    let quantity: KindAttributeDTO['quantity'];
+    if (type?.['@type'] === 'EnumerationDefinition') valueKind = 'enum';
+    else if (qualified && SCALAR_VALUE_KINDS[qualified]) valueKind = SCALAR_VALUE_KINDS[qualified];
+    else if (type) {
+        const library = quantityValueTypes();
+        const seen = new Set<string>();
+        for (let at: ApiElement | undefined = type; at && !seen.has(at['@id']); at = api.superclassifiers(at['@id'])[0]) {
+            seen.add(at['@id']);
+            const found = library.get(api.declaredName(at['@id']) ?? '');
+            if (found) { valueKind = 'quantity'; quantity = found; break; }
+        }
+    }
+    const doc = apiDefinitionFacts(api, attribute).doc;
+    return [{ name, ...(qualified ? { type: qualified } : {}), valueKind,
+        multiplicity: multiplicityOf(api, attribute) ?? { lower: 1, upper: 1 },
+        ...(quantity ? { quantity } : {}), ...(doc ? { doc } : {}) }];
+}
+
 /** Every kind and view definition the handoff declares under a package. */
 export function apiKindEntries(
     api: ApiModel,
@@ -226,6 +263,7 @@ export function apiKindEntries(
                 if (attributeName && !declared.includes(attributeName)) declared.push(attributeName);
             }
             const [superType, ...additional] = superTypes(api, member);
+            const schema = attributeMembers(api, member).flatMap(attribute => attributeSchema(api, attribute));
             kinds.push({
                 name: memberName,
                 // Its `@MemoIdentity` label when the ontology states one, else its declared name.
@@ -243,6 +281,7 @@ export function apiKindEntries(
                 qualifiedName: [...here, memberName].join('::'),
                 sourceFile: file,
                 attributeNames: declared.length ? declared : undefined,
+                attributes: schema.length ? schema : undefined,
                 ...(extension ? { extension } : {}),
             });
         }

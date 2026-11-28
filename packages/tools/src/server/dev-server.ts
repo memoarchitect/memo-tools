@@ -721,7 +721,8 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
             return decision.reason;
         }
 
-        broadcastEditConflict({
+        // A stale preview is answered, never announced: nothing was being written.
+        if (!isPreviewing()) broadcastEditConflict({
             sourceFile: precondition.sourceFile,
             targetElementIds: precondition.targetElementIds,
             baseRevision: precondition.baseRevision,
@@ -1780,7 +1781,8 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
                 const currentHash = existsSync(sourcePath)
                     ? fileRevision(readFileSync(sourcePath, 'utf8')) : '';
                 if (precondition.expectedSourceHash !== currentHash) {
-                    broadcastEditConflict({
+                    // A stale preview is answered, never announced: nothing was being written.
+                    if (!isPreviewing()) broadcastEditConflict({
                         sourceFile: precondition.sourceFile,
                         targetElementIds: precondition.targetElementIds,
                         baseRevision: precondition.baseRevision,

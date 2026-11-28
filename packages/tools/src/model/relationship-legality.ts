@@ -110,6 +110,26 @@ export interface RelationshipDefinitionDTO {
     targetEnd: RelationshipEndDTO;
 }
 
+/**
+ * One attribute a kind declares, as a form shows it: its type, how a value is entered, and whether it is required.
+ * Read from the ontology's `attribute` usages; inherited ones are the supertypes' (`kindAttributes`).
+ */
+export interface KindAttributeDTO {
+    name: string;
+    /** The type's qualified name (`memo_core_enumerations::SeverityKind`, `ScalarValues::String`, `ISQBase::DurationValue`). */
+    type?: string;
+    /**
+     * How a value is entered: a literal of an enumeration, Yes/No, text, a whole or real number, a quantity (a number
+     * and a unit), or anything else, written as text.
+     */
+    valueKind: 'enum' | 'boolean' | 'string' | 'integer' | 'real' | 'quantity' | 'other';
+    /** The declared bounds; an attribute that declares none is required (`1..1`), as the ontology writes `[0..1]` when optional. */
+    multiplicity: MultiplicityDTO;
+    /** For a quantity: the unit it is measured in by reference and that unit's dimension, from the library. */
+    quantity?: { unit: string; powers: Record<string, number> };
+    doc?: string;
+}
+
 /** Serializable projection of one KindRegistry entry. */
 export interface KindDefinitionDTO {
     name: string;
@@ -141,6 +161,8 @@ export interface KindDefinitionDTO {
     extension?: { name: string; label: string };
     /** The colour every view draws this kind in, resolved through its supertypes from the ontology's `KindRendering`. */
     color?: string;
+    /** The attributes this kind itself declares, in source order; a supertype's are on the supertype. */
+    attributes?: KindAttributeDTO[];
 }
 
 /** Both ontology registries in serializable form, as shipped to the client. */

@@ -161,6 +161,7 @@ export function evaluateConstraintSubjects(
     const all = subjectsForScope(meta.appliesToKind, evaluationModel);
     const subjects = inScope ? all.filter(e => e.id === '__model__' || inScope(e)) : all;
     const violations: Violation[] = [];
+    const fields = attributesRead(ast);
 
     for (const element of subjects) {
         const ok = toBool(evalNode(ast, { root: element, current: element }, evaluationModel));
@@ -173,6 +174,7 @@ export function evaluateConstraintSubjects(
                 elementKind: element.kind,
                 elementName: element.name,
                 layer: element.layer,
+                ...(fields.length ? { attributes: fields } : {}),
             });
         }
     }
@@ -205,6 +207,27 @@ function subjectsForScope(scope: string, model: MemoModel): MemoElement[] {
     const extent = model.elementsByKind.get(kind) ?? [];
     if (!attribute) return extent;
     return extent.filter(element => normalizeEnum(element.attributes[attribute] ?? '') === normalizeEnum(expected));
+}
+
+/**
+ * The subject's attributes a rule reads (`attributes.acceptability`), so a finding can be shown on the field it
+ * concerns. Inside a quantifier's body the implicit element is another one, so only the subject's own count there.
+ */
+export function attributesRead(ast: ConstraintNode): string[] {
+    const found = new Set<string>();
+    const visit = (value: unknown, inBody: boolean): void => {
+        if (Array.isArray(value)) { for (const item of value) visit(item, inBody); return; }
+        if (!value || typeof value !== 'object') return;
+        const node = value as Record<string, unknown>;
+        if (node.kind === 'feature') {
+            const segments = node.segments as string[];
+            if (segments[0] === 'attributes' && segments[1] && (node.root === 'subject' || !inBody)) found.add(segments[1]);
+            return;
+        }
+        for (const [key, child] of Object.entries(node)) visit(child, inBody || key === 'body');
+    };
+    visit(ast, false);
+    return [...found];
 }
 
 // ─── AST ────────────────────────────────────────────────────────────────────
