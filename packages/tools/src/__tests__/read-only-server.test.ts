@@ -81,7 +81,7 @@ describe.runIf(compilerConfigured && examplesPresent && existsSync(join(__dirnam
     it('allows only messages that read: the allowlist holds no mutation', () => {
         for (const type of READ_ONLY_MESSAGES) {
             expect(['request:refresh', 'dhf:docs:load', 'dhf:templates:list', 'dhf:template:read', 'diagram:source:request',
-                'methodology:source:request', 'diagram:parse', 'import:preview', 'rule:preview', 'open-file',
+                'methodology:source:request', 'diagram:parse', 'element:source:request', 'import:preview', 'rule:preview', 'open-file',
                 'versions:list', 'version:open', 'release:diff', 'definition:history', 'guide:evaluate', 'query:run']).toContain(type);
         }
     });
