@@ -53,6 +53,7 @@ const STUBS = [
     'part def SoftwareComponent :> MemoPart;',
     'requirement def SoftwareRequirement;',
     'connection def SatisfiedBy { end satisfyingElement; end requiredElement; }',
+    'verification def CaseDef;',
 ].join('\n');
 
 /** A package that declares what the fixtures relate. */
@@ -617,6 +618,65 @@ describe('writeRelationship', () => {
             sourceId: 'Pump::sr104', targetId: 'Pump::controller',
             sourceEnd: 'requiredElement', targetEnd: 'satisfyingElement',
         }));
+    });
+
+    it('writes `verify` into the case\'s objective, making the objective when the case has none', async () => {
+        writeProjectFile('model/catalog/architecture.sysml', [
+            'package Pump {',
+            '    requirement sr104 : SoftwareRequirement;',
+            '    requirement sr105 : SoftwareRequirement;',
+            '    verification vcStop : CaseDef {',
+            '    }',
+            '}',
+            '',
+        ].join('\n'));
+        const verifiedBy: RelationshipDefinitionDTO = { name: 'verifiedBy', sysmlName: 'VerifiedBy', label: 'Verified by', layer: 'core', nativeKeyword: 'verify',
+            sourceEnd: { name: 'verificationTarget' }, targetEnd: { name: 'verificationCase' } };
+        const elements = [
+            { ...element('Pump::sr104', 'SoftwareRequirement', 'model/catalog/architecture.sysml', 'Pump'), construct: 'requirement' },
+            { ...element('Pump::sr105', 'SoftwareRequirement', 'model/catalog/architecture.sysml', 'Pump'), construct: 'requirement' },
+            { ...element('Pump::vcStop', 'CaseDef', 'model/catalog/architecture.sysml', 'Pump'), construct: 'verification' },
+        ] as MemoElement[];
+        const first = await writeRelationship(request({ type: 'verifiedBy', sourceId: 'Pump::sr104', targetId: 'Pump::vcStop' }), verifiedBy, model(elements), options());
+        expect(first, first.error).toMatchObject({ success: true, notation: 'verify', declaration: 'verify sr104;' });
+        expect(readProjectFile('model/catalog/architecture.sysml')).toContain('objective { verify sr104; }');
+        const second = await writeRelationship(request({ type: 'verifiedBy', sourceId: 'Pump::sr105', targetId: 'Pump::vcStop' }), verifiedBy, model(elements), options());
+        expect(second.success, second.error).toBe(true);
+        const written = readProjectFile('model/catalog/architecture.sysml');
+        expect(written.match(/objective/g)).toHaveLength(1);
+        expect(written).toMatch(/objective \{[^}]*verify sr104;[^}]*verify sr105;/);
+        const again = await writeRelationship(request({ type: 'verifiedBy', sourceId: 'Pump::sr105', targetId: 'Pump::vcStop' }), verifiedBy, model(elements), options());
+        expect(again).toMatchObject({ success: false, error: expect.stringContaining('already verifies') });
+        const rebuiltModel = await rebuilt('model/catalog/architecture.sysml');
+        expect(rebuiltModel.relationships.filter(relationship => relationship.type === 'verifiedBy').map(relationship => [relationship.sourceId, relationship.targetId]))
+            .toEqual(expect.arrayContaining([['Pump::sr104', 'Pump::vcStop'], ['Pump::sr105', 'Pump::vcStop']]));
+    });
+
+    it('writes an element that is not a requirement as the case\'s subject, which SysML\'s `verify` cannot name', async () => {
+        writeProjectFile('model/catalog/architecture.sysml', [
+            'package Pump {',
+            '    part controller : SoftwareComponent;',
+            '    part alarm : SoftwareComponent;',
+            '    verification vcStop : CaseDef {',
+            '    }',
+            '}',
+            '',
+        ].join('\n'));
+        const verifiedBy: RelationshipDefinitionDTO = { name: 'verifiedBy', sysmlName: 'VerifiedBy', label: 'Verified by', layer: 'core', nativeKeyword: 'verify',
+            sourceEnd: { name: 'verificationTarget' }, targetEnd: { name: 'verificationCase' } };
+        const elements = [
+            { ...element('Pump::controller', 'SoftwareComponent', 'model/catalog/architecture.sysml', 'Pump'), construct: 'part' },
+            { ...element('Pump::alarm', 'SoftwareComponent', 'model/catalog/architecture.sysml', 'Pump'), construct: 'part' },
+            { ...element('Pump::vcStop', 'CaseDef', 'model/catalog/architecture.sysml', 'Pump'), construct: 'verification' },
+        ] as MemoElement[];
+        const first = await writeRelationship(request({ type: 'verifiedBy', sourceId: 'Pump::controller', targetId: 'Pump::vcStop' }), verifiedBy, model(elements), options());
+        expect(first, first.error).toMatchObject({ success: true, notation: 'verify', declaration: 'subject verified : Base::Anything[*] = (controller);' });
+        expect(readProjectFile('model/catalog/architecture.sysml')).not.toContain('objective');
+        const second = await writeRelationship(request({ type: 'verifiedBy', sourceId: 'Pump::alarm', targetId: 'Pump::vcStop' }), verifiedBy, model(elements), options());
+        expect(second).toMatchObject({ success: false, error: expect.stringContaining('already names its subject') });
+        const rebuiltModel = await rebuilt('model/catalog/architecture.sysml');
+        expect(rebuiltModel.relationships.filter(relationship => relationship.type === 'verifiedBy').map(relationship => [relationship.sourceId, relationship.targetId]))
+            .toEqual([['Pump::controller', 'Pump::vcStop']]);
     });
 
     it('preserves comments, imports and unrelated declarations', async () => {

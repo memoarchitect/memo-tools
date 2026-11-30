@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { kindAttributes, enumLiteralOf, enumLiteralValue } from '../model/kind-attributes.js';
 import { generateUsage } from '../serializer/sysml-generator.js';
-import { attributesRead, parseConstraintExpression } from '../validator/constraint-eval.js';
+import { attributesRead, parseConstraintExpression, relationsRead } from '../validator/constraint-eval.js';
 import { compilerConfigured, examplesPresent, withExample } from './helpers/compile-source.js';
 
 // P3.3: a kind's attributes reach the client from the ontology, typed and bounded, so a form can be generated.
@@ -24,6 +24,8 @@ describe('the attributes a rule reads', () => {
     it('are the subject\'s attributes the predicate names, so a finding can sit on its field', () => {
         expect(attributesRead(parseConstraintExpression("attributes.acceptability != ''"))).toEqual(['acceptability']);
         expect(attributesRead(parseConstraintExpression('verifiedBy->size() >= 1'))).toEqual([]);
+        expect(relationsRead(parseConstraintExpression('verifiedBy->size() >= 1'))).toEqual(['verifiedBy']);
+        expect(relationsRead(parseConstraintExpression("attributes.acceptability != ''"))).toEqual([]);
     });
 });
 

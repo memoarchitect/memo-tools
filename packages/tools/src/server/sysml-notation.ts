@@ -20,7 +20,7 @@ import type { RelationshipDefinitionDTO } from '../model/relationship-legality.j
 
 /** The SysML production a relationship is written as. */
 export type RelationshipNotation =
-    'succession' | 'bind' | 'flow' | 'satisfy' | 'allocate' | 'typedAllocation' | 'typedDependency' | 'connection' | 'interface' | 'typedFlow';
+    'succession' | 'bind' | 'flow' | 'satisfy' | 'verify' | 'allocate' | 'typedAllocation' | 'typedDependency' | 'connection' | 'interface' | 'typedFlow';
 
 export interface RelationshipNotationRequest {
     /** Connection usage name, when the form carries one. */
@@ -63,6 +63,8 @@ export function notationFor(definition: RelationshipDefinitionDTO): Relationship
     // definition may remain in the ontology during the migration, but its registry metadata is the authority
     // for how a new satisfaction is written.
     if (definition.nativeKeyword === 'satisfy') return 'satisfy';
+    // `verify <element>;` is a member of a verification case's objective; the writer places it there.
+    if (definition.nativeKeyword === 'verify') return 'verify';
     // An allocation has its own usage form, `allocate a to b;`, with no connection def behind it.
     if (definition.nativeKeyword === 'allocate') return 'allocate';
     // A binding connector has its own usage form, `bind a = b;` (BindingConnectorAsUsage, SysML-textual-bnf.kebnf:706).
@@ -102,6 +104,8 @@ export function renderRelationship(request: RelationshipNotationRequest): string
             return renderFlow(request);
         case 'satisfy':
             return renderSatisfy(request);
+        case 'verify':
+            return `verify ${request.sourceId};`;
         case 'allocate':
             return `allocate ${request.sourceId} to ${request.targetId};`;
         case 'bind':

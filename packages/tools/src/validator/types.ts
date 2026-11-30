@@ -20,6 +20,8 @@ export interface Violation {
     layer: string;
     /** The subject's attributes the rule reads, so the finding can be shown on those fields. */
     attributes?: string[];
+    /** The relations the rule navigates from the subject (`verifiedBy`), so the finding can offer to make the link. */
+    relations?: string[];
     /** The declaration/classifier provenance of the violating element. */
     provenance?: SemanticElementProvenance;
     /**

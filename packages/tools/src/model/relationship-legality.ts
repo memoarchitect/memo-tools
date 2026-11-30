@@ -334,7 +334,7 @@ export function isUniversalRelationship(definition: RelationshipDefinitionDTO): 
 export function isAuthorableRelationship(definition: RelationshipDefinitionDTO): boolean {
     if (definition.isAbstract) return false;
     if (definition.typedDependency) return true;
-    return !definition.nativeKeyword || ['satisfy', 'allocate', 'succession', 'bind'].includes(definition.nativeKeyword);
+    return !definition.nativeKeyword || ['satisfy', 'verify', 'allocate', 'succession', 'bind'].includes(definition.nativeKeyword);
 }
 
 /**

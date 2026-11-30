@@ -1116,10 +1116,15 @@ class ElementBuilder {
         const context = { packageName };
         const sourceSteps = this.endSteps(ends[0]);
         const targetSteps = this.endSteps(ends[1]);
-        const source = this.endpoint(sourceSteps, context);
-        const target = this.endpoint(targetSteps, context);
-        if (!source.id || !target.id) return;
         const typeName = this.typeName(node);
+        // A connector's end is a slot, and is walked as one. A relation that is not a connector (`ScopedTo`, a trace)
+        // names an element, as `allocate` does, so its end follows the typing into the feature it names:
+        // `robotCell.manipulation` is `RoboticCell::manipulation`, not `robotCell`. The ontology says which is which.
+        const namesElements = Boolean(typeName) && this.registries?.relationshipRegistry?.isConnector(toModelType(typeName!)) === false
+            && Boolean(this.registries?.relationshipRegistry?.getRelType(toModelType(typeName!)));
+        const source = this.endpoint(sourceSteps, context, { throughTypes: namesElements });
+        const target = this.endpoint(targetSteps, context, { throughTypes: namesElements });
+        if (!source.id || !target.id) return;
         const name = this.api.declaredName(node['@id']);
         const attributes = this.attributes(node);
         const type = typeName ? toModelType(typeName) : 'connect';

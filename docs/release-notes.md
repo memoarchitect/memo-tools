@@ -4,6 +4,9 @@ Versioned under [semantic versioning](https://semver.org/). Before 1.0 a breakin
 
 ## Unreleased
 
+- **Added.** `verifiedBy` is a relation the writer states. A requirement is written `verify x;` in the case's `objective` (made if missing); any other element is the case's subject, `subject verified : Base::Anything[*] = (x);`, since SysML's `verify` names only a requirement. A second verify of the same element, or a second subject, is refused.
+- **Added.** A violation carries `relations`: the relations its rule's predicate navigates (`verifiedBy->size() >= 1`), so a client can offer to create what is missing.
+- **Fixed.** A relation that names elements (not a connector) read an end that reaches an inherited feature (`robotCell.manipulation`, declared in `RoboticCell`) as its owner `robotCell`. It now reaches the feature, so `ScopedTo` places an item in that system's scope.
 - **Added.** `element:source:request` reads one element's declaration (its file, text and lines, located through the selected compiler's outline), and `element:source:save` replaces it, checked by the compiler and refused when the file changed since it was read; `preview` only says what it would write. A dependency's declaration is read-only and shown with its whole file.
 - **Added.** `RelationshipCreateRequest.preview`: a relationship create can be previewed like an element write.
 - **Added.** `registries.kinds[].attributes`: the attributes each kind declares, with the type's qualified name, how a value is entered (`valueKind`: enum, boolean, string, integer, real, quantity, other), the declared multiplicity (none declared is `1..1`, as the ontology writes `[0..1]` when optional), the doc, and for a quantity its reference unit and dimension, read from the library's ISQ value types. `kindAttributes` (browser) lists a kind's own and inherited attributes, nearest first.

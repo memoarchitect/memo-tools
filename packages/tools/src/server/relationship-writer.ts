@@ -23,6 +23,7 @@ import { elementPath } from '../serializer/element-reference.js';
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { atomicWrite } from './source-writes.js';
+import { commitSource } from './persistor.js';
 import { assertWritable, readOnlyRootOf } from './write-guard.js';
 import {
     existsSync, mkdirSync, readdirSync, readFileSync,
@@ -372,6 +373,7 @@ export async function writeRelationship(
 
     const featureError = endFeatureError(request, definition);
     if (featureError) return { success: false, error: featureError };
+    if (notationFor(definition) === 'verify') return writeVerify(request, definition, model, options);
 
     // A succession orders the steps of one action, so it is written in that action, naming its steps; a
     // connection, interface or binding whose ends one part holds is written in that part, naming them from there,
@@ -1086,3 +1088,67 @@ function relativeFile(projectRoot: string, file: string): string {
     return (isAbsolute(file) ? relative(projectRoot, file) : file).replaceAll('\\', '/');
 }
 
+
+/**
+ * `verify <requirement>;` belongs to a verification case's objective (SysML-textual-bnf: RequirementVerificationMember in
+ * a RequirementBody), so a requirement is written there; any other element is the case's subject. A requirement goes
+ * into the case's `objective { … }`, or as a new `objective { verify …; }`
+ * when the case has none. The element is named from the case's package, qualified only from another. Checked by the
+ * compiler and written through commitSource like every other edit.
+ */
+async function writeVerify(
+    request: RelationshipCreateRequest, definition: RelationshipDefinitionDTO,
+    model: Pick<MemoModelDTO, 'elements' | 'relationships'>, options: RelationshipWriterOptions,
+): Promise<RelationshipWriteResult> {
+    const verificationCase = model.elements[request.targetId];
+    if (!verificationCase) return { success: false, error: 'The verification case is not in the model.' };
+    if (!model.elements[request.sourceId]) return { success: false, error: 'The element to verify is not in the model.' };
+    const file = verificationCase.file.replaceAll('\\', '/');
+    if (!isWritableRelationshipFile(file, options)) return { success: false, error: `${verificationCase.name} is declared in read-only content.` };
+    const absolutePath = resolve(options.projectRoot, file);
+    const original = readFileSync(absolutePath, 'utf8');
+    let outline: SourceOutline;
+    try { outline = await options.outlines.outline(file, original); } catch (e) { return { success: false, error: `The target file cannot be edited (${message(e)})` }; }
+    const caseNode = [...outlineNodes(outline)].find(node => node.key === verificationCase.id);
+    if (!caseNode?.body) return { success: false, error: `${file} does not declare ${verificationCase.name} with a body to hold the objective.` };
+    const path = elementPath(request.sourceId, model);
+    const ownPackage = verificationCase.package;
+    const named = ownPackage && path.startsWith(`${ownPackage}::`) ? path.slice(ownPackage.length + 2) : path;
+    // The objective is told by its keyword in the source: one compiler names it, the other does not, and their ranges differ.
+    const objective = bodyMembers(caseNode).find(member => member.metaclass === 'RequirementUsage'
+        && /\bobjective\s*$/.test(original.slice(original.lastIndexOf('\n', member.start - 1) + 1, member.start)) || original.slice(member.start).startsWith('objective'));
+    // SysML's `verify` names a requirement (RequirementVerificationMembership.ownedRequirement is a RequirementUsage).
+    // Anything else a case verifies is its subject (`subject verified : Base::Anything[*] = (x);`), as the builder reads
+    // a verification case's subject. A case has one subject, so one already declared is not rewritten here.
+    const target = model.elements[request.sourceId];
+    if (!/^(requirement|concern)\b/.test(target.construct ?? '')) {
+        if (bodyMembers(caseNode).some(member => /^\s*subject\b/.test(original.slice(member.start, member.end))
+            || /\bsubject\s*$/.test(original.slice(original.lastIndexOf('\n', member.start - 1) + 1, member.start)))) {
+            return { success: false, error: `${verificationCase.name} already names its subject; change it on its SysML tab.` };
+        }
+        const subject = `subject verified : Base::Anything[*] = (${named});`;
+        const withSubject = insertIntoContainer(original, outline, verificationCase.id, `${subject}\n`);
+        if (withSubject === undefined) return { success: false, error: `${verificationCase.name} could not take a subject.` };
+        const written = await commitSource(absolutePath, file, withSubject, options.outlines, undefined, options.projectRoot, new Map([[absolutePath, original]]));
+        if (!written.success) return { success: false, error: written.error };
+        return { success: true, sourceFile: file, notation: 'verify', declaration: subject, placementReason: 'source-element-file' };
+    }
+    const declaration = `verify ${named};`;
+    if (objective && original.slice(objective.start, objective.end).includes(declaration)) return { success: false, error: `${verificationCase.name} already verifies it.` };
+    // Into an existing objective at its closing brace (an anonymous objective has no key a container insert can
+    // address): inline when it is one line, on a line of its own otherwise.
+    const intoObjective = (body: { open: number; close: number }) => {
+        const inner = original.slice(body.open, body.close);
+        if (!inner.includes('\n')) return `${original.slice(0, body.open)}${inner.trimEnd()} ${declaration} ${original.slice(body.close)}`;
+        const closeLine = original.slice(original.lastIndexOf('\n', body.close - 1) + 1, body.close);
+        const indent = /^[ \t]*/.exec(closeLine)![0];
+        return `${original.slice(0, body.open)}${inner.trimEnd()}\n${indent}    ${declaration}\n${indent}${original.slice(body.close)}`;
+    };
+    const updated = objective?.body
+        ? intoObjective(objective.body)
+        : insertIntoContainer(original, outline, verificationCase.id, `objective { ${declaration} }\n`);
+    if (updated === undefined) return { success: false, error: `The objective of ${verificationCase.name} could not be located.` };
+    const committed = await commitSource(absolutePath, file, updated, options.outlines, undefined, options.projectRoot, new Map([[absolutePath, original]]));
+    if (!committed.success) return { success: false, error: committed.error };
+    return { success: true, sourceFile: file, notation: 'verify', declaration, placementReason: 'source-element-file' };
+}

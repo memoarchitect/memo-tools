@@ -77,7 +77,8 @@ describe('allocation in source', () => {
     it('treats a keyword the writer cannot place as not authorable', () => {
         expect(isAuthorableRelationship(definition)).toBe(true);
         expect(isAuthorableRelationship({ ...definition, nativeKeyword: 'satisfy' })).toBe(true);
-        expect(isAuthorableRelationship({ ...definition, nativeKeyword: 'verify' })).toBe(false);
+        expect(isAuthorableRelationship({ ...definition, nativeKeyword: 'verify' })).toBe(true);
+        expect(isAuthorableRelationship({ ...definition, nativeKeyword: 'perform' })).toBe(false);
         expect(isAuthorableRelationship({ ...definition, nativeKeyword: undefined })).toBe(true);
         expect(isAuthorableRelationship({ ...definition, nativeKeyword: undefined, isAbstract: true })).toBe(false);
     });
