@@ -37,7 +37,7 @@ describe.runIf(compilerConfigured && examplesPresent)('typed dependencies throug
             expect(written.error).toBeUndefined();
             expect(written).toMatchObject({ success: true, notation: 'typedDependency' });
             expect(readFileSync(join(root, written.sourceFile!), 'utf8'))
-                .toContain(`#memo_architecture_variability::SelectsFeature dependency from ${sourceId} to ${targetId};`);
+                .toContain(`#SelectsFeature dependency from ${sourceId.split('::').pop()} to ${targetId.split('::').pop()};`);
 
             const after = await loadProjectModel({ projectRoot: root, config, cache: false });
             const edge = after.model.relationships.find(r => r.type === 'selectsFeature' && r.sourceId === sourceId && r.targetId === targetId)!;

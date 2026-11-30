@@ -69,7 +69,11 @@ describe.runIf(compilerConfigured && examplesPresent)('native functional structu
             expect(tree).toMatchObject({ size: 2, depth: 2, systems: [] });
             const adopted = await createFunction(root, model, { workspace: 'function_creation::MonitorSystem', operation: 'root', rootFunctionId: 'function_creation::looseTree' }, '', selectedOutlineSource(root, config()), file);
             expect(adopted.success, adopted.error).toBe(true);
-            expect(readFileSync(join(root, file), 'utf8')).toContain('FunctionalRoot dependency from function_creation::MonitorSystem to function_creation::looseTree;');
+            // Named from the package that owns both ends, as a person writes it, and the metadata by its short name.
+            expect(readFileSync(join(root, file), 'utf8')).toContain('    #FunctionalRoot dependency from MonitorSystem to looseTree;\n}');
+            const rebuilt = await loadProjectModel({ projectRoot: root, config: config(), cache: false });
+            expect(rebuilt.model.relationships.some(edge => edge.type === 'functionalRoot'
+                && edge.sourceId === 'function_creation::MonitorSystem' && edge.targetId === 'function_creation::looseTree')).toBe(true);
             const nested = await createFunction(root, model, { workspace: 'function_creation::MonitorSystem', operation: 'root', rootFunctionId: 'function_creation::looseTree::check' }, '', selectedOutlineSource(root, config()), file);
             expect(nested.error).toBe('Choose a top function: one that no other function contains.');
         });
@@ -92,6 +96,9 @@ describe.runIf(compilerConfigured && examplesPresent)('native functional structu
             const child = await createFunction(root, dto(next), { workspace: 'function_creation::PumpSystem', componentId: 'component_template::ControllerTemplate::worker', componentKinds, componentSourceHash: layoutBlindRevision(readFileSync(join(root, otherFile), 'utf8')) }, 'Compute rate', outlines, file);
             expect(child.success, child.error).toBe(true);
             expect(child.sourceFiles).toEqual(expect.arrayContaining([file, otherFile]));
+            // Placed and spelled as the relationship writer places an allocation: inside the definition that features the
+            // component, the component by its feature name there, the function qualified from the other package.
+            expect(readFileSync(join(root, otherFile), 'utf8')).toMatch(/[{;]\s*allocate function_creation::rootFunction\.computeRate to worker;/);
             const final = await loadProjectModel({ projectRoot: root, config: config(), cache: false });
             expect(final.model.elements.get(child.elementId!)?.kind).toBe('ComponentFunction');
             expect(final.model.relationships.filter(edge => edge.type === 'allocatedTo' && edge.sourceId === child.elementId).map(edge => edge.targetId)).toEqual(['component_template::ControllerTemplate::worker']);

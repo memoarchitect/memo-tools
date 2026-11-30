@@ -261,7 +261,17 @@ describe('a connection between two parts of one part', () => {
         expect(written).toMatch(/ {8}part drive \{ port p : Signal; \}\n {8}connection \w+ : Link connect motor to drive;\n {4}\}/);
     });
 
-    it('between ports is written as before, at package level', async () => {
+    it('with what it carries, nests its body one indent in and closes it under its opener', async () => {
+        writeProjectFile(file, source);
+        const result = await writeRelationship(
+            request({ type: 'link', sourceId: 'Sys::Pump::motor', targetId: 'Sys::Pump::drive', flowItem: 'Signal' }),
+            link, model([pump, part('motor'), part('drive')]), options());
+        expect(result.error).toBeUndefined();
+        expect(readProjectFile(file)).toContain('\n        connection motorToDrive : Link connect motor to drive {\n'
+            + '            attribute transportedItem = "Signal";\n        }\n    }\n}\n');
+    });
+
+    it('between ports no part holds is written at package level, named from the package', async () => {
         const loose = 'package Sys {\n    connection def Link { end a; end b; }\n    port def Signal;\n'
             + '    part motor { port p : Signal; }\n    part drive { port p : Signal; }\n}\n';
         writeProjectFile(file, loose);
@@ -271,7 +281,7 @@ describe('a connection between two parts of one part', () => {
             request({ type: 'link', sourceId: 'Sys::motor::p', targetId: 'Sys::drive::p' }),
             link, model([top('motor'), top('drive'), portOn('motor'), portOn('drive')]), options());
         expect(result.error).toBeUndefined();
-        expect(readProjectFile(file)).toMatch(/\n {4}connection \w+ : Link connect Sys::motor\.p to Sys::drive\.p;\n\}/);
+        expect(readProjectFile(file)).toMatch(/\n {4}connection \w+ : Link connect motor\.p to drive\.p;\n\}/);
     });
 });
 
@@ -318,7 +328,7 @@ describe('an interface and a binding inside a part', () => {
         expect(readProjectFile(file)).toMatch(/part coil \{ out port p : Signal; \}\s*bind p = coil\.p;\s*\}\n {8}part drive/);
     });
 
-    it('keeps the full paths of an interface written at package level when an end moves', async () => {
+    it('names the ends of an interface written at package level from the package when an end moves', async () => {
         const declaration = 'interface drivePower : Link connect pump.motor.p to pump.drive.q;';
         const loose = 'package Sys {\n    interface def Link { end a; end b; }\n    port def Signal;\n'
             + '    part pump {\n        part motor { out port p : Signal; part coil { out port p : Signal; } }\n'
@@ -336,7 +346,7 @@ describe('an interface and a binding inside a part', () => {
                 on('Sys::pump::motor::p', 'port', 'Sys::pump::motor'), on('Sys::pump::drive::q', 'port', 'Sys::pump::drive'),
                 on('Sys::pump::drive::r', 'port', 'Sys::pump::drive')]), options());
         expect(result.error).toBeUndefined();
-        expect(readProjectFile(file)).toContain('    interface drivePower : Link connect Sys::pump.motor.p to Sys::pump.drive.r;\n}');
+        expect(readProjectFile(file)).toContain('    interface drivePower : Link connect pump.motor.p to pump.drive.r;\n}');
     });
 
     it('refuses a name that is taken or is not a name, and writes nothing', async () => {
@@ -407,13 +417,14 @@ describe('a link with an end inside a definition', () => {
         expect(arm(readProjectFile(file))).toMatch(/allocation : RealizedBy allocate ctrl to armHw\.board;\n {4}\}/);
     });
 
-    it('leaves a link between two definitions\' parts at package level, as before', async () => {
+    it('refuses a link between two definitions\' parts, which no definition features, and writes nothing', async () => {
         writeProjectFile(file, source);
         const result = await writeRelationship(
             request({ type: 'allocatedTo', sourceId: 'Sys::Arm::ctrl', targetId: 'Sys::Cell::arm' }),
             allocate, model(elements), options());
-        expect(result.error).toBeUndefined();
-        expect(arm(readProjectFile(file))).not.toContain('allocate');
+        expect(result.success).toBe(false);
+        expect(result.error).toMatch(/no definition features both ends/);
+        expect(readProjectFile(file)).toBe(source);
     });
 });
 

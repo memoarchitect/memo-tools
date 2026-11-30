@@ -3,7 +3,6 @@ import { ontologyNamesShortened, projectDefinitionNames } from './package-source
 import { usageNameFor } from '../model/naming.js';
 import { layoutBlindRevision } from '../model/view-layout-block.js';
 import type { SourceOutline } from '../authoring/source-outline.js';
-import { elementPath } from '../serializer/element-reference.js';
 import { readFileSync, realpathSync } from 'node:fs';
 import { resolve, relative, sep } from 'node:path';
 import type { MemoModelDTO } from '../model/semantic.js';
@@ -12,6 +11,8 @@ import type { OutlineSource } from '../authoring/outline-source.js';
 import { appendMembers } from './source-members.js';
 import { functionalStructure, functionTrees } from '../model/functional-structure.js';
 import { commitSource } from './persistor.js';
+import { linkPlacement } from './relationship-writer.js';
+import { referenceName } from './reference-names.js';
 
 export type FunctionContext = FunctionalWriteContext;
 /** Create/associate the distinguished system function, optionally adding an allocated child, in one checked edit. */
@@ -73,7 +74,7 @@ async function createFunctionSource(
         const rootLabel = operation === 'root' && name.trim() ? name.trim() : `${system.name} function`;
         const rootName = unique(home.package, operation === 'root' && name.trim() ? rootLabel : 'rootFunction'); rootId = `${home.package}::${rootName}`;
         // Perform references keep existing declarations and qualified identities intact.
-        const performances = candidates.map((element, index) => `perform action responsibility${index + 1} : memo_architecture_functional_functions::SystemFunction :> ${elementPath(element.id, model)} { @memo_core_common::MemoIdentity { :>> label = ${JSON.stringify(element.name)}; } }`).join('\n');
+        const performances = candidates.map((element, index) => `perform action responsibility${index + 1} : memo_architecture_functional_functions::SystemFunction :> ${referenceName(model, element.id, { at: home.package!, source })} { @memo_core_common::MemoIdentity { :>> label = ${JSON.stringify(element.name)}; } }`).join('\n');
         const members = [`@memo_core_common::MemoIdentity { :>> label = ${JSON.stringify(rootLabel)}; }`, performances, child]
             .filter(Boolean).flatMap(text => text.split('\n')).map(line => `    ${line}`).join('\n');
         const body = `action ${rootName} : memo_architecture_functional_functions::SystemFunction {\n${members}\n}`;
@@ -81,8 +82,10 @@ async function createFunctionSource(
     }
     if (existingImplementation) childId = existingImplementation.id;
     else if (component || operation === 'system-function') childId = `${operation === 'system-function' ? parent!.id : rootId}::${childName}`;
-    // A dependency names its ends by qualified name; one in this package resolves by its name alone.
-    const named = (id: string) => id.startsWith(`${home.package}::`) ? id.slice(home.package!.length + 2) : id;
+    // A dependency names its ends by qualified name, the shortest that resolves in this package; one written by this
+    // same edit is not in the model yet, and is in this package.
+    const named = (id: string) => model.elements[id]
+        ? referenceName(model, id, { at: home.package!, source }, 'qualified') : id.slice(home.package!.length + 2);
     const additions = [!roots.length ? `#memo_architecture_functional_functions::FunctionalRoot dependency from ${named(system.id)} to ${named(rootId!)};` : '',
         systemFunction && childId && !model.relationships.some(edge => edge.type === 'realizes' && edge.sourceId === childId && edge.targetId === systemFunction.id) ? `#ModelingMetadata::Refinement dependency from ${named(childId)} to ${named(systemFunction.id)};` : '',
     ].filter(Boolean).join('\n');
@@ -92,14 +95,14 @@ async function createFunctionSource(
     const allocated = existingImplementation ? model.relationships.filter(edge => edge.type === 'allocatedTo' && edge.sourceId === existingImplementation.id) : [];
     if (component && allocated.some(edge => edge.targetId !== component.id)) return fail('This component function is already allocated elsewhere. Review its existing allocation first.');
     if (component && !allocated.some(edge => edge.targetId === component.id)) {
-        let featuring;
-        let owner = component.owner ?? component.parentAction;
-        const seen = new Set<string>();
-        while (owner && !seen.has(owner)) {
-            seen.add(owner); const element = model.elements[owner]; if (!element) break;
-            if (element.isDefinition) { featuring = element; break; }
-            owner = element.owner ?? element.parentAction;
-        }
+        // Placed and named like every other link (`linkPlacement`): inside the definition that features the component.
+        const implementationId = existingImplementation?.id ?? childId!;
+        const withChild: Pick<MemoModelDTO, 'elements'> = existingImplementation ? model : { elements: { ...model.elements, [implementationId]: {
+            id: implementationId, name: name.trim(), shortName: childName, kind: 'ComponentFunction', construct: 'action', layer: '', file: home.file,
+            package: home.package, attributes: {}, parentAction: operation === 'system-function' ? parent!.id : rootId } } };
+        const placed = linkPlacement({ sourceId: implementationId, targetId: component.id }, 'allocate', withChild);
+        if (placed.error) return fail(placed.error);
+        const featuring = placed.owner ? model.elements[placed.owner.id] : undefined;
         const targetFile = featuring?.file ?? home.file;
         const container = featuring?.id ?? home.package;
         if (featuring?.provenance && !featuring.provenance.declaration.writable) return fail('The component definition is read-only.');
@@ -112,11 +115,9 @@ async function createFunctionSource(
             if (!context.componentSourceHash || layoutBlindRevision(targetSource) !== context.componentSourceHash) return fail('The component source changed; reload before creating its function.');
             edits.set(targetFile, { source: targetSource, outline: await outlines.outline(targetFile, targetSource), members: new Map() });
         }
-        const targetPath = elementPath(component.id, model);
-        const target = featuring ? targetPath.slice(`${featuring.id}::`.length) : targetPath;
-        const implementationPath = existingImplementation ? elementPath(existingImplementation.id, model) : `${elementPath(operation === 'system-function' ? parent!.id : rootId!, model)}.${childName}`;
-        const allocation = `allocation allocate ${implementationPath} to ${target};`;
         const file = edits.get(targetFile)!;
+        const site = { at: container, source: file.source };
+        const allocation = `allocate ${referenceName(withChild, implementationId, site)} to ${referenceName(withChild, component.id, site)};`;
         file.members.set(container, [file.members.get(container), allocation].filter(Boolean).join('\n'));
     }
     const proposed = new Map<string, string>();
@@ -151,7 +152,9 @@ async function adoptFunctionTree(
     if (rel === '..' || rel.startsWith(`..${sep}`)) return fail('Function source is outside the project.');
     const source = readFileSync(absolute, 'utf8');
     const outline = await outlines.outline(root.file, source);
-    const dependency = `#memo_architecture_functional_functions::FunctionalRoot dependency from ${system.id} to ${root.id};`;
+    const site = { at: root.package, source };
+    const dependency = ontologyNamesShortened(source, `#memo_architecture_functional_functions::FunctionalRoot dependency from ${
+        referenceName(model, system.id, site, 'qualified')} to ${referenceName(model, root.id, site, 'qualified')};`, projectDefinitionNames(model));
     const updated = appendMembers(source, outline, new Map([[root.package, dependency]]));
     if (updated === undefined) return fail(`A source container could not be located in ${root.file}.`);
     const committed = await commitSource(absolute, root.file, updated, outlines, new Map(), projectRoot, new Map([[absolute, source]]));

@@ -32,8 +32,6 @@ export interface RelationshipNotationRequest {
     guard?: string;
     /** Item or information carried, for the forms that accept one. */
     flowItem?: string;
-    /** Indentation of the line the declaration will occupy. */
-    indent?: string;
     /** Spell the type by its short name: the file the declaration goes into imports the ontology (`memo::*`). */
     shortType?: boolean;
 }
@@ -168,6 +166,6 @@ function renderConnection(request: RelationshipNotationRequest): string {
         + `${sourceId} to ${targetId}`;
     const item = request.flowItem?.trim();
     if (!item) return `${head};`;
-    const inner = `${request.indent ?? '    '}    `;
-    return `${head} {\n${inner}attribute transportedItem = ${JSON.stringify(item)};\n${request.indent ?? '    '}}`;
+    // Relative to its own first line: whoever inserts it indents every line to where it lands.
+    return `${head} {\n    attribute transportedItem = ${JSON.stringify(item)};\n}`;
 }

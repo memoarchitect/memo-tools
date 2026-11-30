@@ -110,7 +110,7 @@ describe.runIf(compilerConfigured)('creating a native exchange', () => {
             expect(result.relationshipId).toBeDefined();
             const written = readFileSync(join(root, 'model/p.sysml'), 'utf8');
             expect(written).toContain(`${keyword} ${result.relationshipId} : ${definition.sysmlName}`);
-            expect(written).toContain('P::a.p to P::b.q;');
+            expect(written).toContain(' a.p to b.q;');
             expect(written.split(`${keyword} ${result.relationshipId}`)).toHaveLength(2);
             // No shadow part: the model gains no other declaration than the exchange.
             expect(written.replace(result.declaration!, '').replace(/\n\s*\n/g, '\n').trim())
@@ -170,7 +170,7 @@ describe.runIf(compilerConfigured)('creating a flow between action parameters', 
             functionalExchange, actionModel(), { projectRoot: root, outlines: directoryOutlines(root, '') });
         expect(result.error).toBeUndefined();
         expect(result.success).toBe(true);
-        expect(readFileSync(join(root, 'model/p.sysml'), 'utf8')).toContain('from P::s1.result to P::s2.dose;');
+        expect(readFileSync(join(root, 'model/p.sysml'), 'utf8')).toContain('from s1.result to s2.dose;');
     }, 60_000);
 
     it('leaves the file unchanged when the parameter does not exist', async () => {
@@ -210,13 +210,13 @@ describe.runIf(compilerConfigured)('writing native typed allocations', () => {
         expect(result.success, result.error).toBe(true);
         expect(result.notation).toBe('typedAllocation');
         expect(result.relationshipId).toBeUndefined();
-        const declaration = 'allocation : P::Assignment allocate P::a to P::b;';
+        const declaration = 'allocation : Assignment allocate a to b;';
         const written = readFileSync(join(root, 'model/p.sysml'), 'utf8');
         expect(written).toContain(declaration);
         const removed = await removeRelationship({
             id: 'rel-1', file: 'model/p.sysml', sourceRange: { offset: written.indexOf(declaration), length: declaration.length },
         } as never, options);
         expect(removed.success, removed.error).toBe(true);
-        expect(readFileSync(join(root, 'model/p.sysml'), 'utf8')).not.toContain(' allocate P::a to P::b');
+        expect(readFileSync(join(root, 'model/p.sysml'), 'utf8')).not.toContain(' allocate a to b');
     }, 60_000);
 });

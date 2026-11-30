@@ -326,7 +326,7 @@ describe('generateUsage', () => {
         expect(sysml).toContain('requirement haz_001 : Hazard {');
         expect(sysml).toContain('doc /* Excess medication delivery */');
         expect(sysml).toContain('@MemoIdentity { :>> label = "Over-Infusion"; }');
-        expect(sysml).toContain('attribute redefines severity = "Serious"');
+        expect(sysml).toContain('attribute :>> severity = "Serious"');
         expect(sysml).toContain('}');
     });
 
@@ -339,7 +339,7 @@ describe('generateUsage', () => {
         });
         expect(sysml).toContain(':>> providedId = "UIE-009";');
         expect(sysml).not.toContain('redefines providedId');
-        expect(sysml).toContain('attribute redefines formKind = UIElementFormKind::panel');
+        expect(sysml).toContain('attribute :>> formKind = UIElementFormKind::panel');
     });
 
     it('reconstructs structured values from dotted semantic attributes', () => {
@@ -353,10 +353,10 @@ describe('generateUsage', () => {
             },
         });
 
-        expect(sysml).toContain('attribute redefines bounds {');
-        expect(sysml).toContain('attribute redefines x = 0.1;');
-        expect(sysml).toContain('attribute redefines width = 0.55;');
-        expect(sysml).toContain('attribute redefines formKind = UIElementFormKind::field;');
+        expect(sysml).toContain('attribute :>> bounds {');
+        expect(sysml).toContain('attribute :>> x = 0.1;');
+        expect(sysml).toContain('attribute :>> width = 0.55;');
+        expect(sysml).toContain('attribute :>> formKind = UIElementFormKind::field;');
         expect(sysml).not.toContain('bounds.x');
     });
 });

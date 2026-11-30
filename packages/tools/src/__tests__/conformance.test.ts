@@ -216,7 +216,7 @@ describe('DD-4: Syside compatibility — structural invariants', () => {
         // `title = "x";` (a bare feature value with no keyword/operator) is a MEMO
         // grammar extension. Standard SysML v2 requires the redefinition operator:
         // `attribute redefines title = "x";` or `:>> title = "x";`. The MEMO serializer
-        // already emits the `attribute redefines` form — authored files must match.
+        // emits the `attribute :>>` form — authored files must match.
         const violations: string[] = [];
         // A statement line whose first token is immediately followed by ` = ` is a bare
         // assignment; legitimate forms lead with `attribute`/`ref`/`part`/`:>>`, so their

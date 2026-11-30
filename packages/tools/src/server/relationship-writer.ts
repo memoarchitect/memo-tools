@@ -1,4 +1,3 @@
-import { elementPath } from '../serializer/element-reference.js';
 // ─── Relationship Writer ──────────────────────────────────────────────────────
 //
 // Persists model relationships as typed SysML connection usages, and removes
@@ -23,7 +22,7 @@ import { elementPath } from '../serializer/element-reference.js';
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { atomicWrite } from './source-writes.js';
-import { commitSource } from './persistor.js';
+import { commitSource, kindTypeName } from './persistor.js';
 import { assertWritable, readOnlyRootOf } from './write-guard.js';
 import {
     existsSync, mkdirSync, readdirSync, readFileSync,
@@ -48,7 +47,8 @@ import { shortNameOf } from '../model/element-index.js';
 import { usageNameFor } from '../model/naming.js';
 import type { OutlineSource } from '../authoring/outline-source.js';
 import { bodyMembers, outlineNodes, type OutlineNode, type SourceOutline } from '../authoring/source-outline.js';
-import { importsOntology, insertIntoContainer, projectDefinitionNames, projectDefinitionVisible } from './package-source.js';
+import { importsOntology, insertIntoContainer, projectDefinitionNames, projectDefinitionVisible, spliceIndented } from './package-source.js';
+import { referenceName } from './reference-names.js';
 
 // Project-layout conventions, not ontology semantics — these describe where a
 // MEMO project keeps its files, so they are overridable per project rather than
@@ -380,14 +380,11 @@ export async function writeRelationship(
     // and at package level by full paths, as before, when that part's declaration cannot hold it.
     // Otherwise a link with an end inside a definition is written in that definition (KerML
     // validateConnectorTypeFeaturing, SysML 2.0 §7.15.2): a package-level connector cannot reach `Def::feature`.
-    const common = commonOwner(request, definition, model);
-    const featuring = common ? undefined : featuringDefinition(request, definition, model);
-    const owner = common ?? featuring?.owner;
-    const stepOwner = owner && (notationFor(definition) === 'succession' || await ownerCanHold(owner, options)) ? owner : undefined;
-    const endName = (id: string, end: 'source' | 'target') => {
-        if (featuring && stepOwner) return end === 'source' ? featuring.source : featuring.target;
-        return stepOwner ? pathFrom(stepOwner.id, id, model) : endpointPath(id, model, end === 'source' ? request.sourceFeature : request.targetFeature);
-    };
+    const notation = notationFor(definition);
+    const placed = linkPlacement(request, notation, model);
+    if (placed.error) return { success: false, error: placed.error };
+    const owner = placed.owner;
+    const stepOwner = owner && (notation === 'succession' || await ownerCanHold(owner, options)) ? owner : undefined;
     const placement: RelationshipPlacement = stepOwner?.file && isWritableRelationshipFile(stepOwner.file, options)
         ? { file: stepOwner.file, reason: 'source-element-file', willCreate: false }
         : resolveRelationshipPlacement(request, model, options);
@@ -396,7 +393,6 @@ export async function writeRelationship(
     }
 
     const absolutePath = resolve(options.projectRoot, placement.file);
-    const notation = notationFor(definition);
     const nameError = requestedNameError(request, notation, model);
     if (nameError) return { success: false, error: nameError };
     // An allocation is addressed by where it is, as the examples write it (`allocation : RealizedBy allocate a to b;`);
@@ -419,29 +415,47 @@ export async function writeRelationship(
         if (qualified && !qualified.startsWith('memo_') && qualified.includes('::')) return projectDefinitionVisible(qualified, ownerId, source);
         return importsOntology(source) && !projectDefinitionNames(model)(definition.sysmlName);
     };
-    const declaration = generateRelationshipDeclaration(
-        relationshipId, definition,
-        // Source text names elements the way the source does: by the feature
-        // path, never by the qualified id that addresses them in the model.
-        // A dependency takes qualified names (kebnf:58), which resolve from any file; a connection's
-        // ends are feature chains relative to the package that holds it.
-        notation === 'typedDependency' ? request.sourceId : endName(request.sourceId, 'source'),
-        notation === 'typedDependency' ? request.targetId : endName(request.targetId, 'target'),
-        request.flowItem, request.guard, shortTypeIn(existsSync(absolutePath) ? readFileSync(absolutePath, 'utf8') : '', stepOwner?.id));
-
     const outlines = options.outlines;
     const file = placement.file.replaceAll('\\', '/');
-    let updated: string;
-    if (!existsSync(absolutePath)) {
-        updated = newRelationshipFile(placement.file, declaration);
-    } else {
-        const original = readFileSync(absolutePath, 'utf8');
-        let outline: SourceOutline;
+    const original = existsSync(absolutePath) ? readFileSync(absolutePath, 'utf8') : undefined;
+    let outline: SourceOutline | undefined;
+    if (original !== undefined) {
         try {
             outline = await outlines.outline(file, original);
         } catch (e) {
             return { success: false, error: `The target file cannot be edited (${message(e)})` };
         }
+    }
+    // The namespace the declaration is written in: the owner, else the file's last package (`insertIntoPackage`).
+    const container = stepOwner?.id
+        ?? outline?.roots.filter(node => node.role === 'package').at(-1)?.key
+        ?? newRelationshipPackage(placement.file);
+    const site = { at: container, source: original ?? '' };
+    // Source text names each element as it resolves from where the declaration is written: the shortest name that
+    // reaches it there (`reference-names.ts`). A dependency takes qualified names (kebnf:58); a connector's ends are
+    // feature chains, and an allocation's own definition is `self`.
+    const endName = (id: string, feature?: string) => {
+        if (notation === 'typedDependency') return referenceName(model, id, site, 'qualified');
+        if (placed.featuring && stepOwner && id === stepOwner.id) return 'self';
+        const name = referenceName(model, id, site, 'feature');
+        return feature ? `${name}.${feature}` : name;
+    };
+    const projectNames = projectDefinitionNames(model);
+    const metadataName = definition.typedDependency;
+    // The metadata is named as a type is: short where the file sees it (`kindTypeName`), unless a project
+    // definition of that name would take it.
+    const spelledDefinition = metadataName && !projectNames(shortNameOf(metadataName))
+        ? { ...definition, typedDependency: kindTypeName(site.source, metadataName, shortNameOf(metadataName)) } : definition;
+    const declaration = generateRelationshipDeclaration(
+        relationshipId, spelledDefinition,
+        endName(request.sourceId, request.sourceFeature),
+        endName(request.targetId, request.targetFeature),
+        request.flowItem, request.guard, shortTypeIn(site.source, container));
+
+    let updated: string;
+    if (original === undefined || !outline) {
+        updated = newRelationshipFile(placement.file, declaration);
+    } else {
         const inOwner = stepOwner && placement.file === stepOwner.file
             ? insertIntoContainer(original, outline, stepOwner.id, `${declaration}\n`) : undefined;
         if (stepOwner && inOwner === undefined) {
@@ -527,26 +541,17 @@ function assertFreshEndpoints(
 
 /** Body of a freshly created relationship file. */
 function newRelationshipFile(relativePath: string, declaration: string): string {
-    const packageName = relativePath
+    return `package ${newRelationshipPackage(relativePath)} {\n${declaration.split('\n').map(line => `    ${line}`).join('\n')}\n}\n`;
+}
+
+/** The package a freshly created relationship file declares, named from its path. */
+function newRelationshipPackage(relativePath: string): string {
+    return relativePath
         .replace(/\.sysml$/, '')
         .replace(/[^A-Za-z0-9]+/g, '_')
         .replace(/^_+|_+$/g, '') || 'relationships';
-    return `package ${packageName} {\n    ${declaration}\n}\n`;
 }
 
-/**
- * An endpoint as a feature chain that resolves from any package: the outermost owner by its qualified name, then
- * the nested names by `.` (`Pkg::a.b.port`). Every segment of an `OwnedFeatureChain` is a `[QualifiedName]`
- * (SysML-textual-bnf.kebnf:487-493), and a connector end is a reference subsetting of one (kebnf:463-465, 693-697).
- *
- * Written into SOURCE, so each nested segment is the name its declaration carries, never the qualified id that
- * addresses it. The declaration lands in a package of its own, which need not be the package of the features it
- * joins and need not import it; a bare `a.b` would then resolve nowhere.
- */
-function endpointPath(elementId: string, model: Pick<MemoModelDTO, 'elements'>, feature?: string): string {
-    const path = elementPath(elementId, model);
-    return feature ? `${path}.${feature}` : path;
-}
 
 /** Why a requested name cannot be declared: the form takes none, it is not a name, or the model already has it. */
 function requestedNameError(
@@ -580,16 +585,50 @@ function endFeatureError(
 }
 
 /**
- * Where a relationship is written when one owner holds both its ends, which it then names from there: the action
- * both steps of a succession are steps of, or the lowest part that holds both ends of a connection, an interface or
- * a binding (`connect a to b`, `connect a.p to b.q`, `bind p = a.q`). Ends no one part holds are written as before.
+ * Where a link is written: in the one owner that holds or features both its ends, at package level when nothing does,
+ * or nowhere, with the reason, when no place could hold it.
+ *
+ * - One owner holds both ends: the action both steps of a succession are steps of, or the lowest part that holds both
+ *   ends of a connection, an interface or a binding (`connect a to b`, `bind p = a.q`).
+ * - Otherwise a link with an end inside a definition is written in that definition (KerML
+ *   validateConnectorTypeFeaturing, SysML 2.0 §7.15.2): a package-level connector cannot reach `Def::feature`. The
+ *   definition itself is an end only of an allocation, written `self`.
+ * - Ends inside two different definitions have no featuring context at all, and are refused.
+ *
+ * Every writer that states a link places it here: the relationship writer, the function writer's allocation and the
+ * operational writer's workflow link.
  */
+export function linkPlacement(
+    request: Pick<RelationshipCreateRequest, 'sourceId' | 'targetId' | 'sourceFeature' | 'targetFeature'>,
+    notation: RelationshipNotation,
+    model: Pick<MemoModelDTO, 'elements'>,
+): { owner?: { id: string; file?: string }; featuring?: boolean; error?: string } {
+    const common = commonOwner(request, notation, model);
+    if (common) return { owner: common };
+    if (!FEATURING_FORMS.has(notation) || request.sourceFeature || request.targetFeature) return {};
+    const isDefinition = (id: string) => model.elements[id]?.isDefinition === true && model.elements[id]?.construct !== 'package';
+    const definitionOf = (id: string) => isDefinition(id) ? id : holders(id, model).find(isDefinition);
+    const sourceDefinition = definitionOf(request.sourceId);
+    const targetDefinition = definitionOf(request.targetId);
+    const named = (id: string) => model.elements[id]?.name ?? shortNameOf(id);
+    if (sourceDefinition && targetDefinition && sourceDefinition !== targetDefinition) {
+        return { error: `${named(request.sourceId)} is in ${named(sourceDefinition)} and ${named(request.targetId)} in ${named(targetDefinition)}: `
+            + 'no definition features both ends, so the link would not compile (SysML 2.0 §7.15.2). '
+            + 'Link them inside the definition that uses both.' };
+    }
+    const owner = sourceDefinition ?? targetDefinition;
+    if (!owner) return {};
+    const isEnd = owner === request.sourceId || owner === request.targetId;
+    if (isEnd && notation !== 'allocate' && notation !== 'typedAllocation') return {};
+    return { owner: { id: owner, file: model.elements[owner]?.file }, featuring: true };
+}
+
+/** The one owner that holds both ends of a succession, a connection, an interface or a binding. */
 function commonOwner(
     request: Pick<RelationshipCreateRequest, 'sourceId' | 'targetId'>,
-    definition: RelationshipDefinitionDTO,
+    notation: RelationshipNotation,
     model: Pick<MemoModelDTO, 'elements'>,
 ): { id: string; file?: string } | undefined {
-    const notation = notationFor(definition);
     if (notation === 'succession') return commonStepOwner(request, model);
     if (notation !== 'connection' && notation !== 'interface' && notation !== 'bind') return undefined;
     const isEnd = (id: string) => ['part', 'port'].includes(model.elements[id]?.construct ?? '');
@@ -603,51 +642,6 @@ function commonOwner(
 /** The forms a definition may own whose ends are features: connectors, allocations and satisfactions. */
 const FEATURING_FORMS = new Set<RelationshipNotation>(['connection', 'interface', 'bind', 'allocate', 'typedAllocation', 'satisfy']);
 
-/**
- * The definition that features a link whose ends no one part holds, with each end as written there. The end
- * inside the definition is named by its feature chain from it (`jointDrives.shoulder`), the definition itself as
- * `self` (an allocation only: `allocate self to armHardware;`), and the other end, which must lie outside every
- * definition, by its path from the package (`rootFunction.planTrajectory`, qualified only from another package).
- * Two ends inside two different definitions have no featuring context, and are written as before.
- */
-function featuringDefinition(
-    request: Pick<RelationshipCreateRequest, 'sourceId' | 'targetId' | 'sourceFeature' | 'targetFeature'>,
-    definition: RelationshipDefinitionDTO,
-    model: Pick<MemoModelDTO, 'elements'>,
-): { owner: { id: string; file?: string }; source: string; target: string } | undefined {
-    const notation = notationFor(definition);
-    if (!FEATURING_FORMS.has(notation) || request.sourceFeature || request.targetFeature) return undefined;
-    const isDefinition = (id: string) => model.elements[id]?.isDefinition === true && model.elements[id]?.construct !== 'package';
-    const definitionOf = (id: string) => isDefinition(id) ? id : holders(id, model).find(isDefinition);
-    const sourceDefinition = definitionOf(request.sourceId);
-    const targetDefinition = definitionOf(request.targetId);
-    const owner = sourceDefinition ?? targetDefinition;
-    if (!owner || (sourceDefinition && targetDefinition && sourceDefinition !== targetDefinition)) return undefined;
-    const ownerPackage = packageOf(owner, model);
-    const name = (id: string): string | undefined => {
-        if (id === owner) return notation === 'allocate' || notation === 'typedAllocation' ? 'self' : undefined;
-        if (definitionOf(id) === owner) return pathFrom(owner, id, model);
-        const path = elementPath(id, model);
-        const prefix = `${packageOf(id, model)}::`;
-        return packageOf(id, model) === ownerPackage && path.startsWith(prefix) ? path.slice(prefix.length) : path;
-    };
-    const source = name(request.sourceId);
-    const target = name(request.targetId);
-    if (!source || !target) return undefined;
-    return { owner: { id: owner, file: model.elements[owner]?.file }, source, target };
-}
-
-/** The package that holds an element, innermost. */
-function packageOf(id: string, model: Pick<MemoModelDTO, 'elements'>): string | undefined {
-    const seen = new Set<string>();
-    for (let at = model.elements[id]?.owner ?? model.elements[id]?.parentAction; at && !seen.has(at);
-        at = model.elements[at]?.owner ?? model.elements[at]?.parentAction) {
-        if (model.elements[at]?.construct === 'package') return at;
-        seen.add(at);
-    }
-    // A package-level element names its package without being owned by an element for it.
-    return model.elements[id]?.package;
-}
 
 /** Whether the owner's declaration is in a writable project file that can take a member. */
 async function ownerCanHold(owner: { id: string; file?: string }, options: RelationshipWriterOptions): Promise<boolean> {
@@ -663,11 +657,6 @@ async function ownerCanHold(owner: { id: string; file?: string }, options: Relat
     }
 }
 
-/** Whether a declaration in the outline lies inside the owner's own declaration, so the owner's names reach it. */
-function declaredInside(outline: SourceOutline, located: { start: number; end: number }, ownerId: string): boolean {
-    const owner = [...outlineNodes(outline)].find(node => node.key === ownerId);
-    return owner !== undefined && owner.start <= located.start && located.end <= owner.end;
-}
 
 /** The elements that hold one, innermost first. */
 function holders(id: string, model: Pick<MemoModelDTO, 'elements'>): string[] {
@@ -676,12 +665,15 @@ function holders(id: string, model: Pick<MemoModelDTO, 'elements'>): string[] {
     return out;
 }
 
-/** An element as `owner` names it: its own name, or the feature chain down to it (`a.q`). */
-function pathFrom(owner: string, id: string, model: Pick<MemoModelDTO, 'elements'>): string {
-    if (model.elements[id]?.parentAction === owner) return stepName(id, model);
-    const names = [stepName(id, model)];
-    for (let at = model.elements[id]?.owner; at && at !== owner; at = model.elements[at]?.owner) names.unshift(stepName(at, model));
-    return names.join('.');
+
+/** The innermost declaration in the outline that holds a located statement: the namespace it names its ends from. */
+function enclosingNamespace(outline: SourceOutline, located: { start: number; end: number }): string {
+    let found: OutlineNode | undefined;
+    for (const node of outlineNodes(outline)) {
+        if (!node.body || node.start > located.start || located.end > node.end || (node.start === located.start && node.end === located.end)) continue;
+        if (!found || node.start >= found.start) found = node;
+    }
+    return found?.key ?? '';
 }
 
 /** The action that owns both steps a succession joins, when one does. */
@@ -697,10 +689,6 @@ function commonStepOwner(
     return element ? { id: element.id, file: element.file } : undefined;
 }
 
-/** A step as its owner names it. */
-function stepName(elementId: string, model: Pick<MemoModelDTO, 'elements'>): string {
-    return model.elements[elementId]?.shortName ?? shortNameOf(elementId);
-}
 
 
 /**
@@ -738,19 +726,17 @@ export async function updateRelationship(
     const located = locateRelationship(outline, relationship);
     if (typeof located === 'string') return { success: false, error: located };
 
-    // An existing declaration keeps where it is, so it names its ends from there: from the owner when it is inside the
-    // owner's body, by full paths when it is not (a connection written at package level before owners held them).
-    const owner = commonOwner(request, definition, model);
-    const byOwner = owner && declaredInside(outline, located, owner.id) ? owner : undefined;
+    // An existing declaration keeps where it is, so it names its ends from the namespace that holds it.
+    const site = { at: enclosingNamespace(outline, located), source };
     const declaration = generateRelationshipDeclaration(
         declaredNameOf(relationship),
         definition,
-        byOwner ? pathFrom(byOwner.id, request.sourceId, model) : endpointPath(request.sourceId, model),
-        byOwner ? pathFrom(byOwner.id, request.targetId, model) : endpointPath(request.targetId, model),
+        referenceName(model, request.sourceId, site, notationFor(definition) === 'typedDependency' ? 'qualified' : 'feature'),
+        referenceName(model, request.targetId, site, notationFor(definition) === 'typedDependency' ? 'qualified' : 'feature'),
         relationship.flowItem,
         relationship.attributes?.guard,
     );
-    const updated = source.slice(0, located.start) + declaration + source.slice(located.end);
+    const updated = spliceIndented(source, located.start, located.end, declaration);
     const checked = await verified(outlines, file, updated);
     if (typeof checked === 'string') {
         return { success: false, error: `The updated source was not accepted (${checked}); the file was left unchanged` };
@@ -885,7 +871,8 @@ function insertIntoPackage(
     const before = source.slice(0, closingBrace);
     const after = source.slice(closingBrace);
     const separator = before.endsWith('\n') ? '' : '\n';
-    return { ok: true, text: `${before}${separator}${indent}${declaration}\n${after}` };
+    const indented = declaration.split('\n').map(line => (line ? indent + line : line)).join('\n');
+    return { ok: true, text: `${before}${separator}${indented}\n${after}` };
 }
 
 /** Indentation used by the package's existing members, defaulting to 4 spaces. */
@@ -1111,9 +1098,7 @@ async function writeVerify(
     try { outline = await options.outlines.outline(file, original); } catch (e) { return { success: false, error: `The target file cannot be edited (${message(e)})` }; }
     const caseNode = [...outlineNodes(outline)].find(node => node.key === verificationCase.id);
     if (!caseNode?.body) return { success: false, error: `${file} does not declare ${verificationCase.name} with a body to hold the objective.` };
-    const path = elementPath(request.sourceId, model);
-    const ownPackage = verificationCase.package;
-    const named = ownPackage && path.startsWith(`${ownPackage}::`) ? path.slice(ownPackage.length + 2) : path;
+    const named = referenceName(model, request.sourceId, { at: verificationCase.id, source: original });
     // The objective is told by its keyword in the source: one compiler names it, the other does not, and their ranges differ.
     const objective = bodyMembers(caseNode).find(member => member.metaclass === 'RequirementUsage'
         && /\bobjective\s*$/.test(original.slice(original.lastIndexOf('\n', member.start - 1) + 1, member.start)) || original.slice(member.start).startsWith('objective'));

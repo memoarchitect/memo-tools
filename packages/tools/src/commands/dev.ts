@@ -642,8 +642,8 @@ export async function devCommand(options: {
             });
         },
     };
-    // The definition a kind name stands for, by qualified name: a created element imports it when its file cannot
-    // see it. Names are unique across the ontology (ontology-name-uniqueness), so the first definition is the one.
+    // The definition a kind name stands for, by qualified name: a created element is typed by it where its file
+    // cannot see the kind's short name. Names are unique across the ontology (ontology-name-uniqueness), so the first definition is the one.
     const kindDefinition = (kind: string) => {
         const api = lastAccepted?.api;
         if (!api) return undefined;

@@ -1806,7 +1806,6 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
             // the selected lowering provider so the identity the client
             // edits next is the one this write produced. The file
             // watcher still publishes the model.
-            // A new element imports its kind when the file cannot see it; an update never changes imports.
             if (msg.type === 'element:create' && (msg.payload?.functionContext || msg.payload?.operationalContext)) {
                 const writer = ['flow', 'update-flow'].includes(msg.payload.functionContext?.operation ?? '') ? writeFunctionalFlow : createFunction;
                 const result = msg.payload.operationalContext
@@ -1820,8 +1819,11 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
                 } else reply({ ...result, sourceFile: result.filePath });
                 return;
             }
+            // An update is told what the model holds now, so it rewrites only the members this edit changed.
+            const held = msg.type === 'element:update' ? currentModel()?.elements[msg.payload?.renamedFrom ?? id] : undefined;
             const request = msg.type === 'element:create' && msg.payload?.kind && options.kindDefinition
-                ? { ...msg.payload, kindDefinition: options.kindDefinition(msg.payload.kind) } : msg.payload;
+                ? { ...msg.payload, kindDefinition: options.kindDefinition(msg.payload.kind) }
+                : held ? { ...msg.payload, current: { name: held.name, doc: held.doc, attributes: held.attributes } } : msg.payload;
             const result = await writeElement(await authoringContext(), request);
             let transactionId: string | undefined;
             if (result.success && !isPreviewing()) {

@@ -75,6 +75,15 @@ describe.runIf(compilerConfigured && examplesPresent)('guided operational author
             await write({ operation: 'realize-flow', level: 'operational', sourceId: step, targetId: 'operational_authoring::rootFunction::monitorFlow' });
             await write({ operation: 'performer', level: 'operational', sourceId: step, performerId: 'operational_authoring::controller', relatedSourceHashes: { [file]: layoutBlindRevision(readFileSync(join(root, file), 'utf8')) } });
             const childCase = await write({ operation: 'use-case', level: 'operational', useCaseId: systemCase, subjectId: 'operational_authoring::DisplaySystem' }, 'Review status');
+            // Every element these writes name is in the file's own package, so each is named without it: the subject,
+            // the include, the perform, the performer, the refinements and the workflow link (the edges below show each
+            // short name bound the element it means).
+            const linked = readFileSync(join(root, file), 'utf8');
+            expect(linked).not.toContain('operational_authoring::');
+            expect(linked).toMatch(/\n {8}subject :>> supportingSystem : ControllerSystem;\n/);
+            expect(linked).toContain('connection : RealizesUseCase connect monitoringWork to monitorCondition;');
+            expect(linked).toContain('perform rootFunction.monitor;');
+            expect(linked).toContain('include reviewStatus;');
             expect(current.relationships.some(edge => edge.type === 'includesStep' && edge.sourceId === systemCase && edge.targetId === childCase)).toBe(true);
             expect(current.relationships.some(edge => edge.type === 'realizesUseCase' && edge.sourceId === workflow && edge.targetId === systemCase)).toBe(true);
             expect(current.relationships.some(edge => edge.type === 'realizes' && edge.sourceId === 'operational_authoring::rootFunction::monitorFlow' && edge.targetId === step)).toBe(true);

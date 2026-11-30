@@ -222,6 +222,53 @@ describe.runIf(compilerConfigured)('element write-back', () => {
         expect(source.match(/@MemoIdentity/g)).toHaveLength(1);
     });
 
+    it('changes one attribute where it stands, keeping the head, the identity first and every other line as written', async () => {
+        const before = `package Plant {
+    part slots : Component[*];
+    part pump : Component :> slots {
+        @MemoIdentity { :>> providedId = "P-1"; :>> label = "Pump"; }
+        attribute :>> note = "before";
+        attribute :>> feed = "low";
+    }
+}
+`;
+        writeProjectFile('model/plant.sysml', before);
+        const index = await compile();
+        // As the element page sends it: every attribute, those it did not change in the model's own spelling.
+        const result = await saveElementToFile(projectRoot, {
+            id: 'Plant::pump', shortName: 'pump', name: 'Pump', kind: 'Component', construct: 'part',
+            attributes: { providedId: 'P-1', label: 'Pump', note: 'after', feed: 'LOW', usageType: 'Component' },
+            current: { name: 'Pump', attributes: { providedId: 'P-1', label: 'Pump', note: 'before', feed: 'LOW', usageType: 'Component' } },
+            file: 'model/plant.sysml', irIdentity: index.byMemoElement['Plant::pump'],
+        }, index);
+        expect(result.error).toBeUndefined();
+        expect(readProjectFile('model/plant.sysml')).toBe(before.replace('note = "before"', 'note = "after"'));
+    });
+
+    it('adds a new attribute after the identity annotation, as `attribute :>> x = …`', async () => {
+        writeProjectFile('model/plant.sysml', `package Plant {
+    part pump : Component {
+        @MemoIdentity { :>> label = "Pump"; }
+        part seal;
+    }
+}
+`);
+        const index = await compile();
+        const result = await saveElementToFile(projectRoot, {
+            id: 'Plant::pump', shortName: 'pump', name: 'Pump', kind: 'Component', construct: 'part',
+            attributes: { label: 'Pump', note: 'new' }, file: 'model/plant.sysml', irIdentity: index.byMemoElement['Plant::pump'],
+        }, index);
+        expect(result.error).toBeUndefined();
+        expect(readProjectFile('model/plant.sysml')).toBe(`package Plant {
+    part pump : Component {
+        @MemoIdentity { :>> label = "Pump"; }
+        attribute :>> note = "new";
+        part seal;
+    }
+}
+`);
+    });
+
     it('keeps a port\'s direction and conjugation when an edit does not state them', async () => {
         writeProjectFile('model/plant.sysml', `package Plant {
     port def Sig;
@@ -527,12 +574,12 @@ describe.runIf(compilerConfigured)('relationship write-back', () => {
 
         if (!result.success) throw new Error(result.error ?? 'write failed');
         expect(result.notation).toBe('succession');
-        expect(result.declaration).toBe('succession first Flow::routeOrder then Flow::processOrder;');
+        expect(result.declaration).toBe('succession first routeOrder then processOrder;');
         // A succession takes no declared name in SysML, and the result says so
         // rather than reporting an ID that deletion could not later resolve.
         expect(result.relationshipId).toBeUndefined();
         expect(readProjectFile('model/flow.sysml'))
-            .toContain('succession first Flow::routeOrder then Flow::processOrder;');
+            .toContain('succession first routeOrder then processOrder;');
 
         // And the written project recompiles.
         const recompiled = await compile();

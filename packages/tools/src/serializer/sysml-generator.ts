@@ -50,7 +50,7 @@ export function generateUsage(element: CsvElement, options: GenerateOptions = {}
     const structuredAttributes = new Map<string, Array<[string, string]>>();
     for (const [key, value] of Object.entries(element.attributes)) {
         if (key === 'name' || key === 'label' || key === 'providedId') continue; // emitted above
-        // `attribute redefines x` resolves only against an attribute the kind declares; any other
+        // `attribute :>> x` resolves only against an attribute the kind declares; any other
         // column would be a feature nothing declares and the file would not compile.
         if (options.declaresAttribute && !options.declaresAttribute(element.kind, key.split('.')[0])) {
             options.onDropped?.(element, key);
@@ -68,12 +68,12 @@ export function generateUsage(element: CsvElement, options: GenerateOptions = {}
         structuredAttributes.set(root, members);
     }
     for (const [key, value] of scalarAttributes) {
-        lines.push(`${indent}attribute redefines ${key} = ${renderAttributeValue(value)};`);
+        lines.push(`${indent}attribute :>> ${key} = ${renderAttributeValue(value)};`);
     }
     for (const [root, members] of structuredAttributes) {
-        lines.push(`${indent}attribute redefines ${root} {`);
+        lines.push(`${indent}attribute :>> ${root} {`);
         for (const [key, value] of members) {
-            lines.push(`${indent}${indent}attribute redefines ${key} = ${renderAttributeValue(value)};`);
+            lines.push(`${indent}${indent}attribute :>> ${key} = ${renderAttributeValue(value)};`);
         }
         lines.push(`${indent}}`);
     }
@@ -122,7 +122,7 @@ export interface GenerateOptions {
  * Preserve native scalar, enum, quantity and list syntax; quote ordinary text. An enum literal that is a keyword is
  * written quoted (`NeedKind::'stakeholder'`), and a quantity as a number and a unit (`100 [milli*s]`).
  */
-function renderAttributeValue(value: string): string {
+export function renderAttributeValue(value: string): string {
     const trimmed = String(value).trim();
     if (/^(?:true|false|-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?|[A-Za-z_]\w*::(?:[A-Za-z_]\w*|'(?:[^'\\]|\\.)*'))$/.test(trimmed)) return trimmed;
     if (looksLikeQuantity(trimmed)) return trimmed;

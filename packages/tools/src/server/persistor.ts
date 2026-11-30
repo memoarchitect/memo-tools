@@ -26,7 +26,7 @@ import { assertWritable } from './write-guard.js';
 import { atomicWrite, isPreviewing } from './source-writes.js';
 import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
-import { generateUsage } from '../serializer/sysml-generator.js';
+import { generateUsage, renderAttributeValue } from '../serializer/sysml-generator.js';
 import type { DefinitionEnd } from '../serializer/csv-io.js';
 import { usageKeyword } from '../model/semantic.js';
 import {
@@ -37,7 +37,8 @@ import {
 import type { OutlineSource } from '../authoring/outline-source.js';
 import { resolveOutlineIdentity } from '../authoring/outline-identity.js';
 import { bodyMembers, type OutlineNode } from '../authoring/source-outline.js';
-import { importsOntology, insertIntoContainer } from './package-source.js';
+import { importsOntology, INDENT, insertIntoContainer } from './package-source.js';
+import { applyEdits, memberEdits, memberFor, type MemberEdit, type TextEdit } from './declaration-edit.js';
 import { shortNameOf } from '../model/element-index.js';
 
 /** Default home for an element the request does not place. */
@@ -111,6 +112,13 @@ export interface ElementWriteRequest {
      * checked against the identity index, which is keyed by id.
      */
     renamedFrom?: string;
+    /**
+     * Update only: the element as the model holds it now, before this edit. A member is rewritten only when its value
+     * differs from this, so a value the model reports in another spelling (a unit by name, `0 [milli*second]` for
+     * `0 [milli*s]`) is left as the author wrote it. Absent, a member is rewritten when its source text differs from
+     * the value rendered.
+     */
+    current?: { name?: string; doc?: string; attributes?: Record<string, string> };
 }
 
 /** Advisory notes about a write that succeeded. */
@@ -185,16 +193,17 @@ export async function saveElementToFile(
     // whatever it was derived from.
     // What the declaration is CALLED, as distinct from what addresses it.
     const declaredName = element.shortName ?? shortNameOf(element.id);
-    // A port's direction and conjugation, on the declaration's first line. An update regenerates that line, so an
-    // edit that does not state them keeps what the source says (set below, once the declaration is located).
-    let head: { direction?: ElementWriteRequest['direction']; conjugated?: boolean } = { direction: element.direction, conjugated: element.conjugated };
+    // A port's direction and conjugation, on the declaration's first line.
+    const head: { direction?: ElementWriteRequest['direction']; conjugated?: boolean } = { direction: element.direction, conjugated: element.conjugated };
     // `declaring` is the name the generated text declares: the new one, except
     // while a compiler's rename still has to find the old one to rewrite.
+    // A new element names its kind as the file can see it; a writer never adds an import.
+    const typeName = kindTypeName(content, element.kindDefinition, element.kind);
     const buildUsage = (omit: readonly string[] = DERIVED_ATTRIBUTES, declaring = declaredName) => generateUsage({
         id: declaring,
         // A label the file already states is carried and edited in place: writing it here too would add a second annotation.
         name: omit.includes('label') ? '' : element.name,
-        kind: element.kind,
+        kind: typeName,
         // Normalized at the boundary: a caller holding a kind definition has
         // `part def`, and this text is a USAGE. See `usageKeyword`.
         construct: usageKeyword(element.construct),
@@ -239,32 +248,15 @@ export async function saveElementToFile(
             }
             return { success: false, filePath: relativePath, error: String(e) };
         }
-        // An update replaces the declaration's whole source range with text
-        // generated from a FLAT attribute map, so everything in the body that is
-        // not a scalar attribute — nested usages, `@Foo { … }` annotations,
-        // connections — has no representation in the replacement and is deleted
-        // by the edit. Editing one screen's description used to remove the four
-        // UI elements declared inside it. Those members are lifted out of the
-        // original text and put back verbatim.
-        const firstLine = content.slice(located.start, located.end).split(/[{;]/)[0];
-        head = {
-            direction: element.direction ?? firstLine.match(/^\s*(in|out|inout)\s/)?.[1] as ElementWriteRequest['direction'],
-            conjugated: element.conjugated ?? /:\s*~/.test(firstLine),
-        };
-        // The name is the label: a label the file already states is edited in place with it, unless the edit states
-        // the label itself.
-        const carried = carriedMembers(content, located.node, { ...(element.name ? { label: element.name } : {}), ...(element.attributes || {}) });
+        // An update edits the declaration in place: the head keeps everything it says (a subsetting, a multiplicity,
+        // a comment) except the name, type, direction or conjugation the edit changes, and the body changes only the
+        // members whose value changed, each where it stands. Nothing is regenerated, so nothing is respelled or moved.
         const renamed = Boolean(located.declaredName) && declaredName !== located.declaredName;
         const rename = renamed ? outlines.rename : undefined;
-        // With a compiler that rewrites references, the splice keeps the old
+        // With a compiler that rewrites references, the edit keeps the old
         // name and the compiler's rename then changes the declaration and its
         // references together.
-        updated = spliceIndented(
-            content, located.start, located.end,
-            withCarriedMembers(
-                buildUsage([...DERIVED_ATTRIBUTES, ...carried.suppliedKeys], rename ? located.declaredName : declaredName),
-                carried.text),
-        );
+        updated = applyEdits(content, updateEdits(content, located.node, element, rename ? located.declaredName! : declaredName, typeName));
         if (renamed) {
             const outcome = rename
                 ? await rename.call(outlines, relativePath.replaceAll('\\', '/'), updated, located.node.key, declaredName)
@@ -274,13 +266,9 @@ export async function saveElementToFile(
                 updated = outcome.files.get(key) ?? updated;
                 renamedElsewhere = new Map([...outcome.files].filter(([path]) => path !== key));
             } else {
-                // The old name stays in the splice when a compiler's rename was
+                // The old name stays in the edit when a compiler's rename was
                 // tried and refused: the declaration alone takes the new one.
-                if (rename) {
-                    updated = spliceIndented(
-                        content, located.start, located.end,
-                        withCarriedMembers(buildUsage([...DERIVED_ATTRIBUTES, ...carried.suppliedKeys]), carried.text));
-                }
+                if (rename) updated = applyEdits(content, updateEdits(content, located.node, element, declaredName, typeName));
                 warnings.push({
                     code: 'rename-is-text-only',
                     message: outcome && 'refused' in outcome ? `${RENAME_IS_TEXT_ONLY} (${outcome.refused})` : RENAME_IS_TEXT_ONLY,
@@ -295,7 +283,7 @@ export async function saveElementToFile(
         } catch (e) {
             return { success: false, filePath: relativePath, error: `${relativePath} cannot be edited: ${e instanceof Error ? e.message : String(e)}` };
         }
-        const inserted = insertIntoContainer(content, outline, element.package, `${kindImportFor(content, element.kindDefinition)}${buildUsage()}\n`);
+        const inserted = insertIntoContainer(content, outline, element.package, `${buildUsage()}\n`);
         if (inserted === undefined) {
             return {
                 success: false, filePath: relativePath,
@@ -304,7 +292,7 @@ export async function saveElementToFile(
         }
         updated = inserted;
     } else {
-        updated = appendToLastPackage(content, `${kindImportFor(content, element.kindDefinition)}${buildUsage()}`);
+        updated = appendToLastPackage(content, buildUsage());
     }
 
     const committed = await commitSource(filePath, relativePath, updated, outlines, renamedElsewhere
@@ -372,20 +360,7 @@ export async function commitSource(
     return { success: true };
 }
 
-// ─── Carried members ─────────────────────────────────────────────────────────
-//
-// `generateUsage` writes a declaration out of a FLAT attribute map, and an
-// update splices its output over the declaration's whole source range. That is
-// sound for the CSV import it was written for, where the map IS the element. It
-// is not sound for an edit: a SysML body also holds nested usages, `@Foo { … }`
-// annotations and connections, none of which the map represents — so
-// regenerating from the map alone deletes them.
-//
-// The members the generator can express (scalar and structured attributes, the
-// doc comment) are regenerated. Every other member is carried across verbatim,
-// and any flat key such a member supplied is dropped from the regenerated
-// attributes so the same fact is not stated twice in two notations.
-// ─────────────────────────────────────────────────────────────────────────────
+// ─── Editing an existing declaration ─────────────────────────────────────────
 
 /**
  * Attributes the BUILDER derives from the declaration rather than reading from
@@ -406,10 +381,7 @@ function withoutKeys(attributes: Record<string, string>, keys: readonly string[]
     return kept;
 }
 
-/** Members the generator regenerates from the element; everything else carries. */
-const REGENERATED_ROLES = new Set(['attribute', 'doc']);
-
-/** Flat attribute keys a carried member already states in its own notation. */
+/** Flat attribute keys a member other than an attribute already states in its own notation. */
 function keysSuppliedBy(member: OutlineNode): string[] {
     if (member.role === 'metadata') return member.fields;
     if (member.role === 'expose') return ['expose'];
@@ -428,7 +400,12 @@ function retargetAnnotationField(text: string, field: string, value: string): st
     const escaped = field.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const pattern = new RegExp(`((?:(?::>>|redefines)\\s+|(?<=[{;]\\s*))${escaped}\\s*=\\s*)"([^"]*)"`, 'g');
     const occurrences = [...text.matchAll(pattern)];
-    if (!occurrences.length) return text;
+    const quoted = `"${String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+    // Not stated yet: added as the annotation's last field.
+    if (!occurrences.length) {
+        const close = text.lastIndexOf('}');
+        return close < 0 ? text : `${text.slice(0, close).trimEnd()} :>> ${field} = ${quoted}; ${text.slice(close)}`;
+    }
     // `extractAttributes` keeps the LAST assignment, so that is the one the
     // edited value is an edit OF. Leaving earlier ones alone matters: a body may
     // state a field twice — imported screens carry two `providedId`s — and
@@ -436,67 +413,124 @@ function retargetAnnotationField(text: string, field: string, value: string): st
     // the reader happened to settle on.
     const target = occurrences[occurrences.length - 1];
     if (target[2] === String(value)) return text;
-    const quoted = `"${String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
     return text.slice(0, target.index) + target[1] + quoted + text.slice(target.index! + target[0].length);
 }
 
-/**
- * Normalise a lifted member to the one indentation level a usage body uses.
- *
- * `column` is where the member began in the original file, so subtracting it
- * makes the member's text self-relative and `spliceIndented` can re-indent it to
- * wherever the declaration now sits. Lines starting left of that column are
- * taken as already flush and only trimmed — generated declarations in this
- * codebase put some attributes at column 0, and treating that as negative
- * indentation is what made nested bodies drift right on every save.
- */
-function reindent(text: string, column: number): string {
-    return text
-        .split('\n')
-        .map((line, i) => {
-            if (i === 0) return `    ${line.trim()}`;
-            if (!line.trim()) return '';
-            const lead = line.length - line.trimStart().length;
-            return `    ${line.slice(Math.min(lead, column))}`;
-        })
-        .join('\n');
+/** The value an attribute member states, as written (`= 4 [s];` → `4 [s]`). */
+function statedValue(source: string, member: OutlineNode): string | undefined {
+    return /=\s*([\s\S]*?)\s*;?\s*$/.exec(source.slice(member.start, member.end))?.[1];
 }
 
 /**
- * Lift the members of `node` that the generator cannot express out of `source`.
- *
- * Returns them as one already-indented block plus the flat keys they supply, so
- * the caller can regenerate the attributes without them.
+ * The text edits that update a located declaration to `element`, stating it as `declaring`:
+ * - the head, where the name, the type, the direction or the conjugation changed, and nothing else in it;
+ * - the identity annotation's label and provided id, edited inside it, or a new annotation as the first member;
+ * - each attribute and the doc that changed, in place as `attribute :>> x = …;`, a new one after the identity.
  */
-function carriedMembers(
-    source: string, node: OutlineNode, attributes: Record<string, string> = {},
-): { text: string; suppliedKeys: string[] } {
-    const carried: string[] = [];
-    const suppliedKeys: string[] = [];
-    for (const member of bodyMembers(node)) {
-        if (REGENERATED_ROLES.has(member.role)) continue;
-        let text = source.slice(member.start, member.end);
-        const keys = keysSuppliedBy(member);
-        if (member.role === 'metadata') {
-            for (const field of keys) {
-                const edited = attributes[field];
-                if (edited !== undefined) text = retargetAnnotationField(text, field, edited);
-            }
-        }
-        suppliedKeys.push(...keys);
-        const column = member.start - (source.lastIndexOf('\n', member.start - 1) + 1);
-        carried.push(reindent(text, column));
+function updateEdits(source: string, node: OutlineNode, element: ElementWriteRequest, declaring: string, typeName: string | undefined): TextEdit[] {
+    const current = element.current;
+    const edits: TextEdit[] = [];
+    const members = bodyMembers(node);
+
+    const headEnd = node.body ? node.body.open - 1 : source.lastIndexOf(';', node.end);
+    const head = source.slice(node.start, headEnd);
+    const edited = editedHead(head, node.name, declaring, element, typeName);
+    if (edited !== head) edits.push({ start: node.start, end: headEnd, text: edited });
+
+    // Attributes and the doc: only what changed, compared with the model when the caller says what it holds.
+    const supplied = new Set(members.filter(member => member.role !== 'attribute' && member.role !== 'doc').flatMap(keysSuppliedBy));
+    const skip = (key: string) => (DERIVED_ATTRIBUTES as readonly string[]).includes(key) || ['name', 'label', 'providedId'].includes(key)
+        || supplied.has(key.split('.')[0]);
+    const wanted = Object.entries(element.attributes ?? {}).filter(([key]) => !skip(key));
+    const changes: MemberEdit[] = [];
+    for (const [key, value] of wanted.filter(([key]) => !key.includes('.'))) {
+        const existing = memberFor(node, key);
+        const changed = current ? current.attributes?.[key] !== value
+            : !existing || statedValue(source, existing) !== renderAttributeValue(value);
+        if (changed) changes.push({ key, text: value === '' ? '' : `attribute :>> ${key} = ${renderAttributeValue(value)};` });
     }
-    return { text: carried.join('\n'), suppliedKeys };
+    const roots = new Map<string, [string, string][]>();
+    for (const [key, value] of wanted.filter(([key]) => key.includes('.'))) {
+        const dot = key.indexOf('.');
+        roots.set(key.slice(0, dot), [...(roots.get(key.slice(0, dot)) ?? []), [key.slice(dot + 1), value]]);
+    }
+    for (const [root, fields] of roots) {
+        const changed = !current || fields.some(([field, value]) => current.attributes?.[`${root}.${field}`] !== value)
+            || Object.keys(current.attributes ?? {}).filter(key => key.startsWith(`${root}.`)).length !== fields.length;
+        if (changed) changes.push({ key: root, text: [`attribute :>> ${root} {`, ...fields.map(([field, value]) => `${INDENT}attribute :>> ${field} = ${renderAttributeValue(value)};`), '}'].join('\n') });
+    }
+    for (const key of Object.keys(current?.attributes ?? {})) {
+        if (skip(key) || key in (element.attributes ?? {})) continue;
+        if (!key.includes('.')) changes.push({ key, text: '' });
+        else if (!roots.has(key.split('.')[0])) changes.push({ key: key.split('.')[0], text: '' });
+    }
+    if (element.doc !== undefined) {
+        const stated = members.find(member => member.role === 'doc');
+        const before = current ? current.doc ?? '' : (stated ? /\/\*([\s\S]*?)\*\//.exec(source.slice(stated.start, stated.end))?.[1].trim() ?? '' : '');
+        if (before !== element.doc) changes.push({ key: 'doc', text: element.doc ? `doc /* ${element.doc} */` : '' });
+    }
+    // The identity: label and provided id live in `@MemoIdentity`, edited there. Pushed last, so a new annotation
+    // inserted where the members above also insert lands before them, as the first member.
+    const identity: [string, string][] = [];
+    // The label is the element's name; a caller may state it as either, so the one this edit changed is the label.
+    const statedLabel = element.attributes?.label;
+    const label = !current ? statedLabel ?? element.name
+        : element.name !== undefined && element.name !== current.name ? element.name
+            : statedLabel !== undefined && statedLabel !== (current.attributes?.label ?? current.name) ? statedLabel : undefined;
+    if (label !== undefined) identity.push(['label', label]);
+    const providedId = element.attributes?.providedId;
+    if (providedId !== undefined && (current ? current.attributes?.providedId !== providedId : true)) identity.push(['providedId', providedId]);
+    const annotation = members.find(member => member.role === 'metadata' && /MemoIdentity/.test(source.slice(member.start, member.end)));
+    // A label equal to the declared name says nothing the name does not.
+    const fields = identity.filter(([field, value]) => value && (field !== 'label' || value !== declaring));
+    const newAnnotation = !annotation && fields.length
+        ? `@MemoIdentity { ${fields.map(([field, value]) => `:>> ${field} = "${escapeQuoted(value)}";`).join(' ')} }` : undefined;
+    if (!node.body) {
+        // A declaration with no body gets one, holding the new identity first and then the members.
+        edits.push(...memberEdits(source, node, [...(newAnnotation ? [{ key: '@MemoIdentity', text: newAnnotation }] : []), ...changes]));
+        return edits;
+    }
+    edits.push(...memberEdits(source, node, changes));
+    if (annotation) {
+        const text = source.slice(annotation.start, annotation.end);
+        const next = identity.reduce((written, [field, value]) => retargetAnnotationField(written, field, value), text);
+        if (next !== text) edits.push({ start: annotation.start, end: annotation.end, text: next });
+    } else if (newAnnotation) {
+        // Pushed last, so where the members above also insert at the body's start it lands before them.
+        const lineStart = (offset: number) => source.lastIndexOf('\n', offset - 1) + 1;
+        const indent = members.length ? source.slice(lineStart(members[0].start), members[0].start)
+            : `${source.slice(lineStart(node.start), node.start).replace(/\S.*$/, '')}${INDENT}`;
+        edits.push({ start: node.body.open, end: node.body.open, text: `\n${indent}${newAnnotation}` });
+    }
+    return edits;
 }
 
-/** Put the carried members back inside the regenerated usage's body. */
-function withCarriedMembers(usage: string, carried: string): string {
-    if (!carried) return usage;
-    const close = usage.lastIndexOf('}');
-    if (close === -1) return usage;
-    const before = usage.slice(0, close);
-    return `${before.endsWith('\n') ? before : `${before}\n`}${carried}\n${usage.slice(close)}`;
+/** A head with the name, type, direction and conjugation the edit states, everything else as written. */
+function editedHead(head: string, name: string | undefined, declaring: string, element: ElementWriteRequest, typeName: string | undefined): string {
+    const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    let text = head;
+    if (name && declaring !== name) text = text.replace(new RegExp(`(^|[^\\w'])${escape(name)}(?![\\w'])`), `$1${declaring}`);
+    if (element.isDefinition) return text;
+    const typing = /(?<![:>]):(?![:>])(\s*)(~?)(\s*)([A-Za-z_]\w*(?:::[A-Za-z_]\w*)*)/.exec(text);
+    if (typing) {
+        const [whole, before, tilde, between, type] = typing;
+        const kindChanged = Boolean(element.kind && typeName) && shortNameOf(type) !== element.kind;
+        const conjugated = element.conjugated ?? Boolean(tilde);
+        const next = `:${before}${conjugated ? '~' : ''}${between}${kindChanged ? typeName : type}`;
+        if (next !== whole) text = text.slice(0, typing.index) + next + text.slice(typing.index + whole.length);
+    } else if (element.kind && typeName) {
+        text = text.replace(new RegExp(`(^|[^\\w'])(${escape(declaring)})(?![\\w'])`), `$1$2 : ${element.conjugated ? '~' : ''}${typeName}`);
+    }
+    if (element.direction !== undefined) {
+        const direction = /^(in|out|inout)(\s+)/.exec(text);
+        if (!direction) text = `${element.direction} ${text}`;
+        else if (direction[1] !== element.direction) text = `${element.direction}${text.slice(direction[1].length)}`;
+    }
+    return text;
+}
+
+function escapeQuoted(value: string): string {
+    return value.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
 }
 
 /**
@@ -523,32 +557,23 @@ async function locateDeclaration(
     return { start: node.start, end: node.end, declaredName: node.name, node };
 }
 
-/** Replace a range, re-indenting the replacement to the line it starts on. */
-function spliceIndented(source: string, start: number, end: number, replacement: string): string {
-    const lineStart = source.lastIndexOf('\n', start - 1) + 1;
-    const lead = source.slice(lineStart, start);
-    const indent = /^[ \t]*$/.test(lead) ? lead : '';
-    const body = replacement.split('\n').map((line, i) => (i === 0 || !line ? line : indent + line)).join('\n');
-    return source.slice(0, start) + body + source.slice(end);
+/**
+ * The kind as a new usage of it is typed: by its short name where the file can see it (it imports the kind, its
+ * package or the whole ontology, or another usage in it is typed by the kind), else by its qualified name. A writer
+ * never adds an import: the qualified name resolves from any file, and an import beside each usage is noise.
+ */
+export function kindTypeName<K extends string | undefined>(source: string, kindDefinition: string | undefined, kind: K): K | string {
+    const split = kindDefinition?.lastIndexOf('::') ?? -1;
+    if (!kindDefinition || split <= 0) return kind;
+    const pkg = kindDefinition.slice(0, split);
+    const name = kindDefinition.slice(split + 2);
+    const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const imported = new RegExp(`\\bimport\\s+${escape(pkg)}::(\\*|${escape(name)})\\s*;`).test(source);
+    const typedBy = new RegExp(`(?<![:>]):\\s*${escape(name)}\\b`).test(source);
+    return imported || typedBy || importsOntology(source) ? kind : kindDefinition;
 }
 
 /** Append a new declaration as the last member of the file's final package. */
-/**
- * `private import <pkg>::<Kind>;` to write ahead of a new usage of `Kind`, or nothing when the file can already see
- * the kind: it imports the kind's package or the kind itself, or another usage in it is typed by the kind. An import
- * is an ordinary package member in SysML, so it may sit beside the usage it serves.
- */
-export function kindImportFor(source: string, kindDefinition: string | undefined): string {
-    const split = kindDefinition?.lastIndexOf('::') ?? -1;
-    if (!kindDefinition || split <= 0) return '';
-    const pkg = kindDefinition.slice(0, split);
-    const kind = kindDefinition.slice(split + 2);
-    const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const imported = new RegExp(`\\bimport\\s+${escape(pkg)}::(\\*|${escape(kind)})\\s*;`).test(source);
-    const typedBy = new RegExp(`(?<![:>]):\\s*${escape(kind)}\\b`).test(source);
-    return imported || typedBy || importsOntology(source) ? '' : `private import ${kindDefinition};\n`;
-}
-
 export function appendToLastPackage(source: string, usage: string): string {
     const lastBrace = source.lastIndexOf('}');
     if (lastBrace === -1) return `${source}\n${usage}\n`;

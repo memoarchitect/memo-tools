@@ -8,9 +8,11 @@ import { functionalCatalog, functionalFlowsInScope, functionalFlowSteps } from '
 import { layoutBlindRevision } from '../model/view-layout-block.js';
 import { bodyMembers, outlineNodes, type OutlineNode, type SourceOutline } from '../authoring/source-outline.js';
 import type { OutlineSource } from '../authoring/outline-source.js';
-import { elementPath } from '../serializer/element-reference.js';
+import { referenceName, type ReferenceMode } from './reference-names.js';
+import { linkPlacement } from './relationship-writer.js';
 import { appendMembers } from './source-members.js';
 import { rewriteActionSequence } from './action-sequence.js';
+import { applyEdits, memberEdits } from './declaration-edit.js';
 import { commitSource } from './persistor.js';
 type Result = { success: boolean; elementId?: string; filePath: string; sourceFiles?: string[]; error?: string };
 const fieldsFor: Record<string, readonly string[]> = {
@@ -57,13 +59,22 @@ export async function writeOperationalWork(projectRoot: string, model: MemoModel
         const unique = (container: string, requested: string) => usageNameFor(requested, candidate => Boolean(model.elements[`${container}::${candidate}`])) ?? 'work';
         const attributes = op === 'fields' ? '' : Object.entries(context.fields ?? {}).map(([key, value]) => { if (!fieldsFor[op]?.includes(key)) throw new Error(`This task cannot write ${key}.`); return `attribute :>> ${key} = ${JSON.stringify(value)};`; }).join('\n');
         const identity = `@memo_core_common::MemoIdentity { :>> label = ${JSON.stringify(name.trim())}; }`;
-        const refinement = (from: string, to: string) => `#ModelingMetadata::Refinement dependency from ${from} to ${to};`;
-        const featuring = (id: string) => { let owner = model.elements[id]?.owner ?? model.elements[id]?.parentAction; const seen = new Set<string>(); while (owner && !seen.has(owner)) { seen.add(owner); const element = model.elements[owner]; if (!element) break; if (element.isDefinition) return element; owner = element.owner ?? element.parentAction; } return undefined; };
+        // An element named in what is written is named as it resolves from where it is written (`reference-names.ts`).
+        // One written by this same edit is not in the model yet; it is declared in `home.package`.
+        const ref = async (file: string, at: string, id: string, mode: ReferenceMode = 'feature', declaring?: string) => model.elements[id]
+            ? referenceName(model, id, { at, source: (await fileEdit(file)).source, declaring }, mode)
+            : at === home.package && id.startsWith(`${home.package}::`) ? id.slice(home.package.length + 2) : id;
+        const refinement = async (from: string, to: string) =>
+            `#ModelingMetadata::Refinement dependency from ${await ref(home.file, home.package!, from, 'qualified')} to ${await ref(home.file, home.package!, to, 'qualified')};`;
         const linkWorkflow = async (from: string, to: string) => {
             if (model.relationships.some(edge => edge.type === 'realizesUseCase' && edge.sourceId === from && edge.targetId === to)) return;
-            const owner = featuring(from) ?? featuring(to); const path = (id: string) => { const qualified = elementPath(id, model); return owner && qualified.startsWith(`${owner.id}::`) ? qualified.slice(owner.id.length + 2) : qualified; };
+            // Placed like every other link (`linkPlacement`): in the definition that features an end, else beside the work.
+            const placed = linkPlacement({ sourceId: from, targetId: to }, 'connection', model);
+            if (placed.error) throw new Error(placed.error);
+            const owner = placed.owner ? model.elements[placed.owner.id] : undefined;
             if (owner?.provenance?.declaration.writable === false) throw new Error('The owning definition is read-only.');
-            await add(owner?.file ?? home.file, owner?.id ?? home.package!, `connection : memo_architecture_operational_workflows::RealizesUseCase connect ${path(from)} to ${path(to)};`);
+            const file = owner?.file ?? home.file; const at = owner?.id ?? home.package!;
+            await add(file, at, `connection : memo_architecture_operational_workflows::RealizesUseCase connect ${await ref(file, at, from)} to ${await ref(file, at, to)};`);
         };
         let resultId = home.id;
         if (op === 'context') {
@@ -73,8 +84,8 @@ export async function writeOperationalWork(projectRoot: string, model: MemoModel
             if (!subject || !conforms(model, subject.id, context.level === 'clinical' ? 'OperationalEntity' : 'System') && !conforms(model, subject.id, context.level === 'clinical' ? 'OperationalEntity' : 'SystemOfSystems')) return fail('Choose a subject appropriate for this level.');
             if (context.level === 'operational' && !useCase && subject.id !== context.workspace && model.workspaceMembership?.definitionOf[subject.id] !== context.workspace) return fail('Create system goals in their own workspace, or explicitly include a child-system use case.');
             const declared = unique(home.package, name.trim()); resultId = `${home.package}::${declared}`;
-            await add(home.file, home.package, block(`use case ${declared} : memo_architecture_operational_use_cases::${prefix}UseCase`, identity, attributes, 'attribute :>> useCaseKind = memo_architecture_operational_use_cases::UseCaseKind::care;', `subject :>> supportingSystem ${subject.isDefinition ? ':' : '='} ${elementPath(subject.id, model)};`));
-            if (useCase) await add(home.file, useCase.id, `include ${resultId};`);
+            await add(home.file, home.package, block(`use case ${declared} : memo_architecture_operational_use_cases::${prefix}UseCase`, identity, attributes, 'attribute :>> useCaseKind = memo_architecture_operational_use_cases::UseCaseKind::care;', `subject :>> supportingSystem ${subject.isDefinition ? ':' : '='} ${await ref(home.file, home.package, subject.id, subject.isDefinition ? 'qualified' : 'feature', 'supportingSystem')};`));
+            if (useCase) await add(home.file, useCase.id, `include ${useCase.package === home.package ? declared : resultId};`);
         } else if (op === 'workflow') {
             if (!useCase) return fail('Choose the use case this workflow realizes.');
             const declared = unique(home.package, name.trim()); resultId = `${home.package}::${declared}`;
@@ -93,7 +104,7 @@ export async function writeOperationalWork(projectRoot: string, model: MemoModel
                     queue.push(...Object.values(model.elements).filter(element => (element.owner ?? element.parentAction) === id).map(element => element.id), ...model.relationships.filter(edge => edge.sourceId === id && ['performs', 'subsets'].includes(edge.type) && conforms(model, edge.targetId, 'OperativeAction')).map(edge => edge.targetId)); }
             }
             const declared = unique(parent.id, op === 'reuse-step' ? target!.name : name.trim()); resultId = `${parent.id}::${declared}`;
-            const declaration = op === 'reuse-step' ? `perform action ${declared} : memo_architecture_operational_activities::OperativeAction :> ${elementPath(target!.id, model)} { ${identity.replace(JSON.stringify(name.trim()), JSON.stringify(target!.name))} }`
+            const declaration = op === 'reuse-step' ? `perform action ${declared} : memo_architecture_operational_activities::OperativeAction :> ${await ref(home.file, parent.id, target!.id)} { ${identity.replace(JSON.stringify(name.trim()), JSON.stringify(target!.name))} }`
                 : block(`action ${declared} : memo_architecture_operational_activities::OperativeAction`, identity, attributes);
             edit.replacement = rewriteActionSequence(edit.source, edit.outline, model, parent.id, [...functionalFlowSteps(model, parent.id).steps.map(item => item.step.id), resultId], { id: resultId, name: declared, declaration: ontologyNamesShortened(edit.source, declaration, projectNames) });
         } else if (op === 'sequence') {
@@ -102,30 +113,31 @@ export async function writeOperationalWork(projectRoot: string, model: MemoModel
         } else if (op === 'include') {
             if (!sourceElement || !target || !atLevel(sourceElement.id, `${prefix}UseCase`) || !atLevel(target.id, `${prefix}UseCase`) || context.level === 'operational' && !inScope(sourceElement.id)) return fail('Choose two use cases at the same level.');
             if (wouldIncludeCycle(model, sourceElement.id, target.id)) return fail('This inclusion would create a cycle.');
-            if (!model.relationships.some(edge => edge.type === 'includesStep' && edge.sourceId === sourceElement.id && edge.targetId === target.id)) await add(home.file, sourceElement.id, `include ${target.id};`);
+            if (!model.relationships.some(edge => edge.type === 'includesStep' && edge.sourceId === sourceElement.id && edge.targetId === target.id)) await add(home.file, sourceElement.id, `include ${await ref(home.file, sourceElement.id, target.id)};`);
         } else if (op === 'link-workflow') {
             if (!useCase || !workflow) return fail('Choose a workflow and a matching use case.');
             await linkWorkflow(workflow.id, useCase.id); resultId = workflow.id;
         } else if (op === 'refine') {
             const family = ['UseCase', 'Workflow', 'OperativeScenario', 'OperativeAction'].find(kind => sourceElement && target && conforms(model, sourceElement.id, kind) && conforms(model, target.id, kind));
             if (context.level !== 'operational' || !family || !sourceElement || !target || operationalWorkLevel(model, sourceElement.id) !== 'operational' || operationalWorkLevel(model, target.id) !== 'clinical' || !inScope(sourceElement.id)) return fail('Choose matching system and clinical work to refine.');
-            if (!model.relationships.some(edge => edge.type === 'realizes' && edge.sourceId === sourceElement.id && edge.targetId === target.id)) await add(home.file, home.package, refinement(sourceElement.id, target.id));
+            if (!model.relationships.some(edge => edge.type === 'realizes' && edge.sourceId === sourceElement.id && edge.targetId === target.id)) await add(home.file, home.package, await refinement(sourceElement.id, target.id));
         } else if (op === 'realize-flow') {
             if (context.level !== 'operational' || !sourceElement || !target || !atLevel(sourceElement.id, 'OperativeAction') && !atLevel(sourceElement.id, 'OperativeScenario') || !inScope(sourceElement.id) || !functionalFlowsInScope(model, context.workspace ?? null).some(flow => flow.id === target.id)) return fail('Choose a functional flow and a system activity, or explicitly a whole system scenario.');
-            if (!model.relationships.some(edge => edge.type === 'realizes' && edge.sourceId === target.id && edge.targetId === sourceElement.id)) await add(home.file, home.package, refinement(target.id, sourceElement.id));
+            if (!model.relationships.some(edge => edge.type === 'realizes' && edge.sourceId === target.id && edge.targetId === sourceElement.id)) await add(home.file, home.package, await refinement(target.id, sourceElement.id));
         } else if (op === 'perform-function') {
             if (context.level !== 'operational' || !sourceElement || !atLevel(sourceElement.id, 'OperativeAction') || !inScope(sourceElement.id) || !target || !functionalCatalog(model, context.workspace ?? null).some(fn => fn.id === target.id)) return fail('Choose a system activity and a canonical system function.');
-            if (!model.relationships.some(edge => edge.type === 'performs' && edge.sourceId === sourceElement.id && edge.targetId === target.id)) await add(home.file, sourceElement.id, `perform ${elementPath(target.id, model)};`);
+            if (!model.relationships.some(edge => edge.type === 'performs' && edge.sourceId === sourceElement.id && edge.targetId === target.id)) await add(home.file, sourceElement.id, `perform ${await ref(home.file, sourceElement.id, target.id)};`);
         } else if (op === 'performer') {
             const performer = model.elements[context.performerId ?? ''];
             if (!sourceElement || !atLevel(sourceElement.id, 'OperativeAction') || context.level === 'operational' && !inScope(sourceElement.id) || !performer || !['User', 'OperationalEntity', 'System', 'SystemOfSystems'].some(kind => conforms(model, performer.id, kind)) || context.level === 'clinical' && (conforms(model, performer.id, 'System') || conforms(model, performer.id, 'SystemOfSystems'))) return fail('Choose an appropriate performer for this step.');
             if (performer.provenance?.declaration.writable === false) return fail('The performer source is read-only.');
-            if (!model.relationships.some(edge => edge.type === 'performs' && edge.sourceId === performer.id && edge.targetId === sourceElement.id)) await add(performer.file, performer.id, `perform ${elementPath(sourceElement.id, model)};`);
+            if (!model.relationships.some(edge => edge.type === 'performs' && edge.sourceId === performer.id && edge.targetId === sourceElement.id)) await add(performer.file, performer.id, `perform ${await ref(performer.file, performer.id, sourceElement.id)};`);
         } else if (op === 'actor') {
             if (!sourceElement || !atLevel(sourceElement.id, `${prefix}UseCase`) || context.level === 'operational' && !inScope(sourceElement.id)) return fail('Choose a use case at this level.');
             if (!target || target.isDefinition || !conforms(model, target.id, 'OperationalParticipant')) return fail('Choose an actor: a user or an actor in the model.');
             if (!model.relationships.some(edge => edge.type === 'participatesIn' && edge.sourceId === target.id && edge.targetId === sourceElement.id)) {
-                await add(home.file, sourceElement.id, `actor ${unique(sourceElement.id, target.id.split('::').at(-1)!)} = ${elementPath(target.id, model)};`);
+                const actor = unique(sourceElement.id, target.id.split('::').at(-1)!);
+                await add(home.file, sourceElement.id, `actor ${actor} = ${await ref(home.file, sourceElement.id, target.id, 'feature', actor)};`);
             }
         } else if (op === 'unlink') {
             // Remove one actor or include line from the use case's own body. A link declared elsewhere is not guessed at.
@@ -133,7 +145,7 @@ export async function writeOperationalWork(projectRoot: string, model: MemoModel
             const keyword = context.relation === 'participatesIn' ? 'actor' : context.relation === 'includesStep' ? 'include' : undefined;
             if (!keyword) return fail('Choose an actor or an included use case to remove.');
             const node = [...outlineNodes(edit.outline)].find(candidate => candidate.key === sourceElement.id);
-            const names = new Set([elementPath(target.id, model), target.id, target.id.split('::').at(-1)!]);
+            const names = new Set([referenceName(model, target.id, { at: sourceElement.id, source: edit.source }), target.id, target.id.split('::').at(-1)!]);
             const pattern = keyword === 'actor' ? /^actor\b[^=;{]*=\s*([^;\s{]+)/ : /^include\s+(?:use\s+case\s+)?([^;\s{]+)/;
             const line = node ? bodyMembers(node).find(member => {
                 // The member's span starts after a membership keyword such as `actor`, so its whole line is matched.
@@ -170,26 +182,9 @@ function block(header: string, ...members: string[]): string {
     return `${header} {\n${lines.map(line => `    ${line}`).join('\n')}\n}`;
 }
 
-/** A use case's, scenario's or step's fields rewritten in its own body: the lines that state them are replaced or removed, new ones follow its identity. */
+/** A use case's, scenario's or step's fields rewritten in its own body (`declaration-edit.ts`): each line that states one replaced or removed, new ones after its identity. */
 function replaceFields(source: string, node: OutlineNode, fields: readonly [string, string][]): string {
-    const members = bodyMembers(node);
-    const lineStart = (offset: number) => source.lastIndexOf('\n', offset - 1) + 1;
-    const indent = members.length ? source.slice(lineStart(members[0].start), members[0].start) : `${source.slice(lineStart(node.start), node.start).replace(/\S.*$/, '')}    `;
-    const edits: { start: number; end: number; text: string }[] = [];
-    const added: string[] = [];
-    for (const [key, value] of fields) {
-        const text = !value.trim() ? '' : key === 'doc' ? `doc /* ${value.replace(/\*\//g, '* /')} */` : `attribute :>> ${key} = ${JSON.stringify(value)};`;
-        const existing = members.find(member => key === 'doc' ? member.role === 'doc' : member.role === 'attribute' && (member.name === key || member.key.endsWith(`::${key}`)));
-        if (existing && text) edits.push({ start: existing.start, end: existing.end, text });
-        else if (existing) {
-            const end = source.indexOf('\n', existing.end);
-            edits.push({ start: lineStart(existing.start), end: end < 0 ? existing.end : end + 1, text: '' });
-        } else if (text) added.push(text);
-    }
-    if (added.length) {
-        const after = [...members].reverse().find(member => member.role === 'metadata' || member.role === 'attribute' || member.role === 'doc');
-        const at = after ? after.end : node.body!.open;
-        edits.push({ start: at, end: at, text: added.map(line => `\n${indent}${line}`).join('') });
-    }
-    return edits.sort((a, b) => b.start - a.start).reduce((text, change) => text.slice(0, change.start) + change.text + text.slice(change.end), source);
+    return applyEdits(source, memberEdits(source, node, fields.map(([key, value]) => ({
+        key, text: !value.trim() ? '' : key === 'doc' ? `doc /* ${value.replace(/\*\//g, '* /')} */` : `attribute :>> ${key} = ${JSON.stringify(value)};`,
+    }))));
 }
