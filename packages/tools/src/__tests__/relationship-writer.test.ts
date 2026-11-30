@@ -417,6 +417,24 @@ describe('a link with an end inside a definition', () => {
         expect(arm(readProjectFile(file))).toMatch(/allocation : RealizedBy allocate ctrl to armHw\.board;\n {4}\}/);
     });
 
+    it('writes a connection from an element of another package to a feature of a definition inside the definition', async () => {
+        // The Context page's link (an actor of a shared package to a system in the system of systems): pinned here,
+        // fixed since phase 10.
+        const link: RelationshipDefinitionDTO = {
+            name: 'link', sysmlName: 'Link', label: 'Link', layer: 'logical', sourceEnd: { name: 'a' }, targetEnd: { name: 'b' },
+        };
+        const two = 'package Shared {\n    part operator;\n}\npackage Sys {\n    connection def Link { end a; end b; }\n'
+            + '    part def Cell {\n        part arm;\n    }\n}\n';
+        writeProjectFile(file, two);
+        const on = (id: string, pkg: string, owner?: string, extra: Partial<MemoElement> = {}): MemoElement =>
+            ({ ...element(id, 'MemoPart', file, pkg), shortName: id.split('::').pop(), ...(owner ? { owner } : {}), ...extra });
+        const result = await writeRelationship(
+            request({ type: 'link', sourceId: 'Shared::operator', targetId: 'Sys::Cell::arm', owningFile: file }),
+            link, model([on('Shared::operator', 'Shared'), on('Sys::Cell', 'Sys', undefined, { isDefinition: true }), on('Sys::Cell::arm', 'Sys', 'Sys::Cell')]), options());
+        expect(result.error).toBeUndefined();
+        expect(readProjectFile(file)).toContain('        part arm;\n        connection operatorToArm : Link connect Shared::operator to arm;\n    }\n');
+    });
+
     it('refuses a link between two definitions\' parts, which no definition features, and writes nothing', async () => {
         writeProjectFile(file, source);
         const result = await writeRelationship(

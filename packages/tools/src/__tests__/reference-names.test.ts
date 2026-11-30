@@ -64,6 +64,12 @@ describe('referenceName: the shortest name that resolves where a statement is wr
         expect(referenceName(shadowing, 'Shared::operator', { at: 'Sys', source: onePackage })).toBe('Shared::operator');
     });
 
+    it('does not read an import inside a definition body, which reaches only that body', () => {
+        const inBody = 'package Sys {\n    part def Arm {\n        private import Shared::*;\n    }\n}\n';
+        expect(referenceName(model(), 'Shared::operator', { at: 'Sys', source: inBody })).toBe('Shared::operator');
+        expect(referenceName(model(), 'Shared::operator', { at: 'Sys', source: `// import Shared::*;\n${inBody}` })).toBe('Shared::operator');
+    });
+
     it('does not read an import from another package of the same file', () => {
         const twoPackages = `${onePackage}package Other {\n}\n`;
         expect(referenceName(model(), 'Shared::operator', { at: 'Sys', source: twoPackages })).toBe('Shared::operator');

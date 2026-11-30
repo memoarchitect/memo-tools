@@ -115,16 +115,16 @@ function importedPackage(model: Elements, target: { packages: Segment[]; chain: 
     const pkg = target.packages.at(-1)?.id;
     if (!pkg || !source || (source.match(/^\s*(?:(?:public|private)\s+)?package\b/gm) ?? []).length !== 1) return undefined;
     if (!scopes.some(scope => model.elements[scope]?.construct === 'package' || !model.elements[scope])) return undefined;
-    const quoted = pkg.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    return new RegExp(`\\bimport\\s+${quoted}::(?:\\*|${target.chain[0].name})\\s*;`).test(source) ? pkg : undefined;
+    const imports = packageImports(source);
+    return imports.includes(`${pkg}::*`) || imports.includes(`${pkg}::${target.chain[0].name}`) ? pkg : undefined;
 }
 
 /** Whether another package the file imports whole also has a member of the element's first name. */
 function ambiguous(model: Elements, target: { packages: Segment[]; chain: Segment[] }, scopes: readonly string[], source?: string): boolean {
     const own = target.packages.at(-1)?.id;
     const name = target.chain[0].name;
-    const others = [...(source ?? '').matchAll(/\bimport\s+([A-Za-z_]\w*(?:::[A-Za-z_]\w*)*)::\*\s*;/g)]
-        .map(match => match[1]).filter(pkg => pkg !== own && !scopes.includes(pkg));
+    const others = packageImports(source ?? '').filter(target => target.endsWith('::*'))
+        .map(target => target.slice(0, -3)).filter(pkg => pkg !== own && !scopes.includes(pkg));
     return others.some(pkg => Object.values(model.elements).some(element =>
         element.package === pkg && !element.owner && !element.parentAction && (element.shortName ?? shortNameOf(element.id)) === name));
 }
@@ -133,4 +133,21 @@ function ambiguous(model: Elements, target: { packages: Segment[]; chain: Segmen
 function spelled(segments: readonly Segment[], mode: ReferenceMode): string {
     return segments.map((segment, index) => index === 0 ? segment.name
         : `${mode === 'qualified' || segments[index - 1].namespace ? '::' : '.'}${segment.name}`).join('');
+}
+
+/**
+ * What the file's package imports: the targets of the `import` statements that are its own members (`P::*`, `P::x`).
+ * An import inside a definition or usage body reaches only that body, so it is not one of them.
+ */
+function packageImports(source: string): string[] {
+    const found: string[] = [];
+    let depth = 0;
+    const text = source.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g, match => ' '.repeat(match.length));
+    const pattern = /[{}]|\bimport\s+([A-Za-z_]\w*(?:::(?:[A-Za-z_]\w*|\*))*)\s*;/g;
+    for (const match of text.matchAll(pattern)) {
+        if (match[0] === '{') depth++;
+        else if (match[0] === '}') depth--;
+        else if (depth === 1) found.push(match[1]);
+    }
+    return found;
 }

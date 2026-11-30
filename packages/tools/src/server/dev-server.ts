@@ -1823,7 +1823,7 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
             const held = msg.type === 'element:update' ? currentModel()?.elements[msg.payload?.renamedFrom ?? id] : undefined;
             const request = msg.type === 'element:create' && msg.payload?.kind && options.kindDefinition
                 ? { ...msg.payload, kindDefinition: options.kindDefinition(msg.payload.kind) }
-                : held ? { ...msg.payload, current: { name: held.name, doc: held.doc, attributes: held.attributes } } : msg.payload;
+                : held ? { ...msg.payload, current: { name: held.name, kind: held.kind, direction: held.portSpec?.direction, conjugated: held.portSpec?.isConjugated, doc: held.doc, attributes: held.attributes } } : msg.payload;
             const result = await writeElement(await authoringContext(), request);
             let transactionId: string | undefined;
             if (result.success && !isPreviewing()) {

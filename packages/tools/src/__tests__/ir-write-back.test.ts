@@ -245,6 +245,34 @@ describe.runIf(compilerConfigured)('element write-back', () => {
         expect(readProjectFile('model/plant.sysml')).toBe(before.replace('note = "before"', 'note = "after"'));
     });
 
+    it('leaves a head that inherits its type, or a direction the model derives, exactly as written on a doc-only save', async () => {
+        const before = `package Plant {
+    port def Sig;
+    action f { action g; }
+    action s :> f.g {
+    }
+    part pump : Component {
+        port p : Sig;
+    }
+}
+`;
+        writeProjectFile('model/plant.sysml', before);
+        const index = await compile();
+        // The model reports a kind and a direction the source does not state; the save changes the doc alone.
+        for (const [id, construct, extra] of [['Plant::s', 'action', {}], ['Plant::pump::p', 'port', { direction: 'out' as const }]] as const) {
+            const held = { name: id.split('::').pop()!, kind: 'Inherited', ...extra, attributes: {} };
+            const result = await saveElementToFile(projectRoot, {
+                id, shortName: id.split('::').pop(), construct, file: 'model/plant.sysml', ...held, doc: 'Explained.',
+                current: { ...held, doc: '' }, irIdentity: index.byMemoElement[id],
+            }, index);
+            expect(result.error).toBeUndefined();
+        }
+        const written = readProjectFile('model/plant.sysml');
+        expect(written).toContain('\n    action s :> f.g {\n');
+        expect(written).toContain('\n        port p : Sig {\n');
+        expect(written.match(/doc \/\* Explained\. \*\//g)).toHaveLength(2);
+    });
+
     it('adds a new attribute after the identity annotation, as `attribute :>> x = …`', async () => {
         writeProjectFile('model/plant.sysml', `package Plant {
     part pump : Component {

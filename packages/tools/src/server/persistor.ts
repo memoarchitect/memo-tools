@@ -118,7 +118,7 @@ export interface ElementWriteRequest {
      * `0 [milli*s]`) is left as the author wrote it. Absent, a member is rewritten when its source text differs from
      * the value rendered.
      */
-    current?: { name?: string; doc?: string; attributes?: Record<string, string> };
+    current?: { name?: string; kind?: string; direction?: ElementWriteRequest['direction']; conjugated?: boolean; doc?: string; attributes?: Record<string, string> };
 }
 
 /** Advisory notes about a write that succeeded. */
@@ -511,17 +511,21 @@ function editedHead(head: string, name: string | undefined, declaring: string, e
     let text = head;
     if (name && declaring !== name) text = text.replace(new RegExp(`(^|[^\\w'])${escape(name)}(?![\\w'])`), `$1${declaring}`);
     if (element.isDefinition) return text;
+    // What the model held decides what changed: a kind the head inherits rather than states, or a direction the model
+    // derives, is not a change to write. Without it, the head's own text is the comparison.
+    const current = element.current;
+    const kindChanged = (stated: string | undefined) => Boolean(element.kind && typeName)
+        && (current ? current.kind !== undefined && current.kind !== element.kind : stated === undefined || shortNameOf(stated) !== element.kind);
     const typing = /(?<![:>]):(?![:>])(\s*)(~?)(\s*)([A-Za-z_]\w*(?:::[A-Za-z_]\w*)*)/.exec(text);
     if (typing) {
         const [whole, before, tilde, between, type] = typing;
-        const kindChanged = Boolean(element.kind && typeName) && shortNameOf(type) !== element.kind;
-        const conjugated = element.conjugated ?? Boolean(tilde);
-        const next = `:${before}${conjugated ? '~' : ''}${between}${kindChanged ? typeName : type}`;
+        const conjugated = element.conjugated === undefined || (current && current.conjugated === element.conjugated) ? Boolean(tilde) : element.conjugated;
+        const next = `:${before}${conjugated ? '~' : ''}${between}${kindChanged(type) ? typeName : type}`;
         if (next !== whole) text = text.slice(0, typing.index) + next + text.slice(typing.index + whole.length);
-    } else if (element.kind && typeName) {
+    } else if (kindChanged(undefined)) {
         text = text.replace(new RegExp(`(^|[^\\w'])(${escape(declaring)})(?![\\w'])`), `$1$2 : ${element.conjugated ? '~' : ''}${typeName}`);
     }
-    if (element.direction !== undefined) {
+    if (element.direction !== undefined && !(current && current.direction === element.direction)) {
         const direction = /^(in|out|inout)(\s+)/.exec(text);
         if (!direction) text = `${element.direction} ${text}`;
         else if (direction[1] !== element.direction) text = `${element.direction}${text.slice(direction[1].length)}`;
