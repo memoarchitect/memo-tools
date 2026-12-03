@@ -17,7 +17,10 @@ const COMPOSITION_TYPES = new Set(['composes', 'composedof', 'decomposedby', 'ag
 // ontology's to say (`isConnector` on the relation, read through the registry). Two edge types are connectors by
 // their SysML construct and have no definition to carry the flag: an `interface` usage
 // (`interface x : Icd connect a to b;`) and a `flow` usage. They are the language's, not the ontology's.
+// A `bind` (a binding connector) is the third: it joins a part's boundary port to an inner part's port, so it
+// connects the inner part, and nothing at the outer part's own level.
 const NATIVE_CONNECTOR_TYPES = new Set(['interface', 'flow']);
+const BINDING_TYPE = 'bind';
 
 /**
  * Warn on a structural part nested in another part when neither it nor a
@@ -82,11 +85,28 @@ export function validateArchitecture(
         }
     };
 
+    const isAncestor = (ancestor: string, id: string) => {
+        const seen = new Set<string>();
+        for (let current = parentOf.get(id); current && !seen.has(current); current = parentOf.get(current)) {
+            if (current === ancestor) return true;
+            seen.add(current);
+        }
+        return false;
+    };
+
     for (const rel of model.relationships) {
-        if (!NATIVE_CONNECTOR_TYPES.has(rel.type) && !relationshipRegistry?.isConnector(rel.type)) continue;
+        const binding = rel.type === BINDING_TYPE;
+        if (!binding && !NATIVE_CONNECTOR_TYPES.has(rel.type) && !relationshipRegistry?.isConnector(rel.type)) continue;
         const sourcePart = partOfEndpoint(rel.sourceId);
         const targetPart = partOfEndpoint(rel.targetId);
         if (!sourcePart || !targetPart || sourcePart === targetPart) continue;
+        if (binding && (isAncestor(sourcePart, targetPart) || isAncestor(targetPart, sourcePart))) {
+            // Delegation through the boundary: the inner part and the parts between are connected; the outer one is
+            // not, by this.
+            const [outer, inner] = isAncestor(sourcePart, targetPart) ? [sourcePart, targetPart] : [targetPart, sourcePart];
+            for (let current: string | undefined = inner; current && current !== outer; current = parentOf.get(current)) connected.add(current);
+            continue;
+        }
         markAncestors(sourcePart);
         markAncestors(targetPart);
     }

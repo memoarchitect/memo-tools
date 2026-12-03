@@ -32,7 +32,7 @@
 
 import type { KindRegistry } from '../model/kind-registry.js';
 import type { MemoModel } from '../model/semantic.js';
-import { derivesFrom } from '../model/workspace-membership.js';
+import { derivesFrom, workspaceHolds } from '../model/workspace-membership.js';
 import type { GuideStep } from '../stage2/guide-from-api.js';
 import type { Violation } from '../validator/types.js';
 
@@ -50,6 +50,8 @@ export interface OutputStatus {
 export interface RuleStatus {
     /** The rule def's name, as the step names it. */
     rule: string;
+    /** The rule's id, what its findings carry; absent when the rule is not in the resolved rule set. */
+    ruleId?: string;
     /** False when the rule is not in the resolved rule set: it cannot be satisfied. */
     known: boolean;
     /** Elements of the rule's subject kind in the workspace. */
@@ -89,6 +91,8 @@ export interface GuideRule {
     id: string;
     typeName?: string;
     appliesToKind: string;
+    /** The elements the rule judges, when the caller evaluated them (a rule with a subject condition). Absent: every element of its kind. */
+    subjects?: ReadonlySet<string>;
 }
 
 export interface GuideInput {
@@ -107,7 +111,8 @@ const LEVEL_OF_SCOPE = { sos: 'systemOfSystems', system: 'system' } as const;
 
 export function evaluateGuide(input: GuideInput): GuideEvaluation {
     const { model, kinds, workspace } = input;
-    const inScope = (id: string) => !workspace || workspace.subjects.has(id);
+    const holds = workspace ? workspaceHolds(model, workspace.subjects) : undefined;
+    const inScope = (id: string) => !holds || holds(id);
     const elements = [...model.elements.values()].filter(e => inScope(e.id));
     const conforms = (kind: string, root: string) => kind === root || (kinds !== undefined && derivesFrom(kinds, kind, root));
     const traced = (id: string) => [...(model.outgoing.get(id) ?? []), ...(model.incoming.get(id) ?? [])].some(r => r.type !== 'composes');
@@ -120,7 +125,8 @@ export function evaluateGuide(input: GuideInput): GuideEvaluation {
     const ruleStatus = (name: string): RuleStatus & { id?: string; appliesToKind?: string } => {
         const rule = input.rules.find(r => r.typeName === name);
         if (!rule) return { rule: name, known: false, subjects: 0, violations: 0 };
-        const subjects = elements.filter(e => conforms(e.kind, rule.appliesToKind)).length;
+        // A rule's own subjects may include edges, which are no element: count them by id.
+        const subjects = rule.subjects ? [...rule.subjects].filter(inScope).length : elements.filter(e => conforms(e.kind, rule.appliesToKind)).length;
         const violations = input.violations.filter(v => v.ruleId === rule.id && inScope(v.elementId)).length;
         return { rule: name, known: true, subjects, violations, id: rule.id, appliesToKind: rule.appliesToKind };
     };
@@ -145,8 +151,8 @@ export function evaluateGuide(input: GuideInput): GuideEvaluation {
                 : `no ${output.kind} yet`);
         }
         const rules: RuleStatus[] = step.doneWhen.map(name => {
-            const { id: _id, appliesToKind: _kind, ...rule } = ruleStatus(name);
-            return rule;
+            const { id, appliesToKind: _kind, ...rule } = ruleStatus(name);
+            return { ...rule, ...(id ? { ruleId: id } : {}) };
         });
         for (const rule of rules) {
             if (!rule.known) reasons.push(`the rule ${rule.rule} is not in the rule set`);
@@ -154,7 +160,8 @@ export function evaluateGuide(input: GuideInput): GuideEvaluation {
             else if (rule.violations > 0) reasons.push(`${rule.rule}: ${rule.violations} finding(s)`);
         }
         const links: LinkStatus[] = step.linkedWhen.map(name => {
-            const { id, appliesToKind, ...rule } = ruleStatus(name);
+            const { id, appliesToKind, ...status } = ruleStatus(name);
+            const rule = { ...status, ...(id ? { ruleId: id } : {}) };
             if (!rule.known) return { ...rule, state: 'unknown', waitingFor: [], unlinked: [] };
             if (rule.subjects === 0) return { ...rule, state: 'waiting', waitingFor: producers(appliesToKind!, step), unlinked: [] };
             if (rule.violations === 0) return { ...rule, state: 'linked', waitingFor: [], unlinked: [] };

@@ -3,6 +3,7 @@ import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { resolve, join, relative, dirname } from 'node:path';
 import { resolveContentPackageRoot } from '../model/paths.js';
 import { findSysmlFiles } from '../model/sysml-files.js';
+import { filesToCheck } from '../commands/toolchain.js';
 
 const CONTENT_ROOT = resolveContentPackageRoot();
 const ONTOLOGY_ROOT = resolve(CONTENT_ROOT, 'src');
@@ -145,22 +146,17 @@ describe('DD-4: Syside compatibility — structural invariants', () => {
     }
 
     function collectAllSysml(): { relPath: string; text: string; allPackages: string[]; leafPackages: string[]; imports: string[] }[] {
-        // An example's generated library (`memo_packages/<name>`, the anatomy it selects) is skipped by the
-        // walk by design, so it is named as a root: the example's import of it must resolve.
-        const exampleLibraries = existsSync(EXAMPLES_ROOT)
-            ? readdirSync(EXAMPLES_ROOT, { withFileTypes: true }).filter(e => e.isDirectory()).flatMap(e => {
-                const packages = join(EXAMPLES_ROOT, e.name, 'memo_packages');
-                return existsSync(packages)
-                    ? readdirSync(packages, { withFileTypes: true }).filter(l => l.isDirectory()).map(l => join(packages, l.name))
-                    : [];
-            })
-            : [];
-        const dirs = [ONTOLOGY_ROOT, EXTENSIONS_ROOT, EXAMPLES_ROOT, ...exampleLibraries];
+        // The examples are read as `memo toolchain check` reads them (`filesToCheck`): with the library each keeps
+        // in its own `memo_packages/` (the anatomy it selects), which the walk skips, and a library installed from
+        // another example checked once, as that example.
+        const files = [
+            ...[ONTOLOGY_ROOT, EXTENSIONS_ROOT].filter(dir => existsSync(dir)).flatMap(collectSysmlFiles),
+            ...(existsSync(EXAMPLES_ROOT) ? filesToCheck(EXAMPLES_ROOT) : []),
+        ];
         const entries: { relPath: string; text: string; allPackages: string[]; leafPackages: string[]; imports: string[] }[] = [];
         const root = CONTENT_ROOT;
-        for (const dir of dirs) {
-            if (!existsSync(dir)) continue;
-            for (const f of collectSysmlFiles(dir)) {
+        {
+            for (const f of files) {
                 const text = readFileSync(f, 'utf-8');
                 const relPath = relative(root, f);
                 const { all, leaves } = extractPackages(text);

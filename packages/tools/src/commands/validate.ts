@@ -507,6 +507,10 @@ export async function runValidation(
                 elementKind: v.elementKind,
                 elementName: v.elementName,
                 description: v.description,
+                ...(v.fix ? { fix: v.fix } : {}),
+                // What a fix writes: Yes / No the one attribute read, Create and link a relation the rule navigates.
+                ...(v.attributes?.length ? { attributes: v.attributes } : {}),
+                ...(v.relations?.length ? { relations: v.relations } : {}),
                 provenance: v.provenance,
             })),
             completeness: {

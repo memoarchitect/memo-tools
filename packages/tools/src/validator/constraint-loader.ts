@@ -16,8 +16,8 @@
 //   }
 // ──────────────────────────────────────────────────────────────────────────────
 
-import type { CompiledConstraint, ConstraintNode, RuleDomain, RuleObligation } from './constraint-eval.js';
-import { parseConstraintExpression } from './constraint-eval.js';
+import type { CompiledConstraint, ConstraintNode, RuleDomain, RuleFix, RuleObligation } from './constraint-eval.js';
+import { parseConstraintExpression, RULE_FIXES } from './constraint-eval.js';
 
 /** A rule that could not be loaded, or that conflicts with another rule. */
 export interface ConstraintDiagnostic {
@@ -129,8 +129,25 @@ export function compileRuleDefinition(parts: RuleDefinitionParts): CompiledConst
         ...(mapDomain(attrs['domain']) ? { domain: mapDomain(attrs['domain']) } : {}),
         ...(mapObligation(attrs['obligation']) ? { obligation: mapObligation(attrs['obligation']) } : {}),
         ...(parts.enforces && parts.enforces.length > 0 ? { enforces: parts.enforces } : {}),
+        ...(attrs['subjectCondition'] ? { subjectCondition: checkedCondition(id, attrs['subjectCondition']) } : {}),
+        ...(mapFix(id, attrs['fix']) ? { fix: mapFix(id, attrs['fix']) } : {}),
         ast,
     };
+}
+
+/** The rule's fix (`RuleFixKind::member` or the bare member); one the ontology does not name is an authoring error. */
+function mapFix(id: string, raw?: string): RuleFix | undefined {
+    if (!raw) return undefined;
+    const member = raw.includes('::') ? raw.slice(raw.lastIndexOf('::') + 2) : raw;
+    if (!(RULE_FIXES as readonly string[]).includes(member)) throw new Error(`Rule ${id} names fix '${raw}', which is no RuleFixKind.`);
+    return member as RuleFix;
+}
+
+function checkedCondition(id: string, source: string): string {
+    try { parseConstraintExpression(source); } catch (error) {
+        throw new Error(`Cannot compile subjectCondition for ${id} (${JSON.stringify(source)}): ${error instanceof Error ? error.message : String(error)}`);
+    }
+    return source;
 }
 
 function parseScope(scope: string): { kind: string; attribute?: string; value?: string } {

@@ -247,6 +247,8 @@ export function completeModel(input: CompleteModelInput): MemoModel {
         ...(registries?.relationshipRegistry && {
             declaredRelationTypes: new Set(
                 [...registries.relationshipRegistry.relTypeNames(), ...BUILDER_NATIVE_RELATION_TYPES].map(name => name.toLowerCase())),
+            traceRelationTypes: new Set(registries.relationshipRegistry.relTypeNames()
+                .filter(name => registries.relationshipRegistry!.isTrace(name)).map(name => name.toLowerCase())),
         }),
         outgoing,
         incoming,

@@ -34,6 +34,20 @@ describe('the files `memo toolchain check` hands the validator for a directory',
         ]);
     });
 
+    it('checks a library installed from a project the walk also holds once, as that project', () => {
+        const root = tree({
+            '.git/HEAD': '',
+            'examples/platform/memo.package.yaml': 'name: platform\ninclude: [model]\n',
+            'examples/platform/model/platform.sysml': 'package platform { part def Arm; }\n',
+            'examples/family/memo.package.yaml': 'name: family\ninclude: [model]\ndependencies:\n  platform: "^1.0.0"\n',
+            'examples/family/model/family.sysml': 'package family { private import platform::*; }\n',
+            'examples/family/memo_packages/platform/memo.package.yaml': 'name: platform\ninclude: [model]\n',
+            'examples/family/memo_packages/platform/model/platform.sysml': 'package platform { part def Arm; }\n',
+        });
+        const files = filesToCheck(join(root, 'examples')).map(file => file.slice(root.length + 1)).sort();
+        expect(files).toEqual(['examples/family/model/family.sysml', 'examples/platform/model/platform.sysml']);
+    });
+
     it('still leaves out memo_packages outside any project', () => {
         const root = tree({
             '.git/HEAD': '',

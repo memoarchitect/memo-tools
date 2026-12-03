@@ -612,21 +612,6 @@
   "validation": {
     "violations": [
       {
-        "rule": "CR-ONT-106",
-        "severity": "warning",
-        "elementId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem"
-      },
-      {
-        "rule": "CR-ONT-106",
-        "severity": "warning",
-        "elementId": "robot_cell_family_systems_navigation_navigation_system::NavigationSystem"
-      },
-      {
-        "rule": "CR-ONT-106",
-        "severity": "warning",
-        "elementId": "robot_cell_family_systems_perception_perception_system::PerceptionSystem"
-      },
-      {
         "rule": "CR-ONT-112",
         "severity": "warning",
         "elementId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::gripperDrive"
@@ -658,7 +643,7 @@
       }
     ],
     "counts": {
-      "warning": 9
+      "warning": 6
     }
   },
   "errors": [],

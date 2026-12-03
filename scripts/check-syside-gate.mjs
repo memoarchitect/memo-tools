@@ -8,9 +8,9 @@
 // so a compiler failure stops the same `pnpm test` invocation agents use.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { resolve } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 
 const toolsRoot = resolve(import.meta.dirname, '..');
 const memoRoot = resolve(toolsRoot, '../memo');
@@ -57,20 +57,29 @@ function check(project, roots) {
     }
 }
 
-// An example may ship a library of its own (`memo_packages/<name>`: the anatomy a project generates
-// from FMA). The file walk skips `memo_packages` by design, so the library is named here as a root;
-// without it the example's imports of it would be unresolved in this flat check.
-const exampleLibraries = readdirSync(resolve(memoRoot, 'examples'), { withFileTypes: true })
-    .filter(entry => entry.isDirectory())
-    .flatMap(entry => {
-        const packages = resolve(memoRoot, 'examples', entry.name, 'memo_packages');
-        return existsSync(packages)
-            ? readdirSync(packages, { withFileTypes: true })
-                .filter(library => library.isDirectory())
-                .map(library => `examples/${entry.name}/memo_packages/${library.name}`)
-            : [];
-    });
+// An example may keep a library in its own `memo_packages/` (the anatomy a project generates from FMA,
+// or another example installed: robot-cell-family's robot-platform). `memo toolchain check` reads it with
+// its project and checks an installed example once, as that example, so the copy must not differ from it.
+const sameTree = (a, b) => {
+    const list = dir => readdirSync(dir, { recursive: true, withFileTypes: true })
+        .filter(entry => entry.isFile())
+        .map(entry => relative(dir, join(entry.parentPath ?? entry.path, entry.name)))
+        .sort();
+    const [left, right] = [list(a), list(b)];
+    return left.length === right.length && left.every((file, index) => file === right[index]
+        && readFileSync(join(a, file)).equals(readFileSync(join(b, file))));
+};
+for (const entry of readdirSync(resolve(memoRoot, 'examples'), { withFileTypes: true })) {
+    const packages = resolve(memoRoot, 'examples', entry.name, 'memo_packages');
+    if (!entry.isDirectory() || !existsSync(packages)) continue;
+    for (const library of readdirSync(packages, { withFileTypes: true })) {
+        const example = resolve(memoRoot, 'examples', library.name);
+        if (!library.isDirectory() || !existsSync(example) || sameTree(resolve(packages, library.name), example)) continue;
+        console.error(`✖ examples/${entry.name}/memo_packages/${library.name} differs from examples/${library.name}, the example it installs: copy it again.`);
+        process.exit(1);
+    }
+}
 
-check(memoRoot, [...sourceRoots, ...exampleLibraries]);
+check(memoRoot, sourceRoots);
 
 console.log('✔ SysIDE gate: ontology, extensions and examples resolve cleanly.');

@@ -10,7 +10,7 @@
     "builderFindings": 0
   },
   "files": {
-    "../robot-platform/model/platform.sysml": {
+    "memo_packages/robot-platform/model/platform.sysml": {
       "elements": 1,
       "definitions": 1,
       "kinds": {
@@ -41,8 +41,8 @@
       "definitions": 0,
       "kinds": {
         "ActionUsage": 4,
-        "OperativeScenario": 1,
-        "OperationalWorkflow": 1
+        "OperationalWorkflow": 1,
+        "OperativeScenario": 1
       },
       "relationships": 19,
       "relationshipTypes": {
@@ -112,9 +112,9 @@
       "kinds": {
         "GraspEventPort": 1,
         "LogicalComponent": 2,
+        "OperationalUseCase": 1,
         "System": 1,
-        "SystemFunction": 1,
-        "OperationalUseCase": 1
+        "SystemFunction": 1
       },
       "relationships": 6,
       "relationshipTypes": {
@@ -134,11 +134,11 @@
       "kinds": {
         "GraspEventPort": 1,
         "LogicalComponent": 1,
+        "OperationalUseCase": 1,
         "PointCloudPort": 1,
         "SafetyRelayModule": 1,
         "System": 1,
-        "SystemFunction": 2,
-        "OperationalUseCase": 1
+        "SystemFunction": 2
       },
       "relationships": 7,
       "relationshipTypes": {
@@ -157,11 +157,11 @@
       "definitions": 1,
       "kinds": {
         "LogicalComponent": 1,
+        "OperationalUseCase": 1,
         "PointCloudPort": 1,
         "SafetyRelayModule": 1,
         "System": 1,
-        "SystemFunction": 1,
-        "OperationalUseCase": 1
+        "SystemFunction": 1
       },
       "relationships": 6,
       "relationshipTypes": {

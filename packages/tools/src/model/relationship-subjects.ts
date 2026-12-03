@@ -54,6 +54,23 @@ function subjectConstruct(
         : undefined;
 }
 
+/**
+ * An untyped `connect a to b` declares no kind, but it is still a connection usage, and a rule that holds
+ * connections to their typing has to be able to run on it: an untyped usage takes its SysML metaclass as its kind,
+ * as an untyped part or action does. Named or not: an untyped connection is what the rule is about, and it is
+ * named by its ends when it has no name of its own.
+ */
+const UNTYPED_CONNECTION_KIND = 'ConnectionUsage';
+
+function isUntypedConnection(relationship: MemoRelationship): boolean {
+    return relationship.type === 'connect' && !relationship.kind;
+}
+
+function endsName(model: MemoModel, relationship: MemoRelationship): string {
+    const name = (id: string) => model.elements.get(id)?.name ?? id;
+    return `${name(relationship.sourceId)} → ${name(relationship.targetId)}`;
+}
+
 /** A subject's display name, by the precedence an element's has. */
 function subjectName(relationship: MemoRelationship): string {
     const attributes = relationship.attributes ?? {};
@@ -62,12 +79,13 @@ function subjectName(relationship: MemoRelationship): string {
 
 /**
  * Read-only `MemoElement` views of every named relationship that declares a
- * domain kind.
+ * domain kind, and of every untyped `connect`, named or not.
  *
- * Anonymous edges are excluded: their id is a positional `rel-N` that
- * addresses nothing and shifts on the next edit, so a violation reported
- * against one would name a subject no reader could find. Untyped edges are
- * excluded because they declare no kind, and a kind is what a rule selects on.
+ * Other anonymous edges are excluded: their id is a positional `rel-N` that
+ * shifts on the next edit. An untyped connection is the exception because it is
+ * what a rule about untyped connections is about; it is named by its ends, and a
+ * client finds it by its relationship id in the same build. Other untyped edges
+ * are excluded because they declare no kind, and a kind is what a rule selects on.
  */
 export function relationshipSubjects(
     model: MemoModel,
@@ -75,18 +93,20 @@ export function relationshipSubjects(
 ): MemoElement[] {
     const subjects: MemoElement[] = [];
     for (const relationship of model.relationships) {
-        if (!relationship.named || !relationship.kind) continue;
-        const construct = subjectConstruct(relationship, registry);
+        const untyped = isUntypedConnection(relationship);
+        if (!untyped && (!relationship.named || !relationship.kind)) continue;
+        const construct = untyped ? 'connection' : subjectConstruct(relationship, registry);
         if (!construct) continue;
+        const kind = untyped ? UNTYPED_CONNECTION_KIND : relationship.kind!;
         subjects.push({
             id: relationship.id,
             ...(relationship.shortName ? { shortName: relationship.shortName } : {}),
             // Named as an element is: its `@MemoIdentity` label first, so a
             // finding reads the same whether its subject is a part or an edge.
-            name: subjectName(relationship),
-            kind: relationship.kind,
+            name: relationship.named ? subjectName(relationship) : endsName(model, relationship),
+            kind,
             construct,
-            layer: registry?.getKind(relationship.kind)?.layer ?? 'unknown',
+            layer: registry?.getKind(kind)?.layer ?? 'unknown',
             file: relationship.file,
             // The ends, under the names `linksOf` already gives them, so a
             // rule can ask what an edge connects the same way it asks what a

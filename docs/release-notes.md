@@ -4,6 +4,19 @@ Versioned under [semantic versioning](https://semver.org/). Before 1.0 a breakin
 
 ## Unreleased
 
+## 0.25.0
+
+- **Added.** The rule language reads `owningType` (the element that owns the current one), `typedUsages` (the usages a definition types) and `traced()` (everything reached over the ontology's trace relations, either way). A rule may declare a `subjectCondition`, and a finding carries its rule's `fix`, in `memo validate --format json` too.
+- **Fixed.** An untyped usage, or a usage typed only by its metaclass (`action`, `connection`, `interface`), is a subject of rules about that metaclass. An untyped `connect`, named or not, is a rule subject named by its ends.
+- **Fixed.** `memo validate --workspace` and the method guide judge a connection when both its ends are in the workspace; before, no workspace held a connection, so its findings never showed there.
+- **Fixed.** AR-IBD-001 counts a `bind` from an outer port to an inner part's port as that part's connection, and the parts between.
+- **Fixed.** Architect: each open item offers its rule's fix, and a rule with none offers to open the element. A layer lists the rules its method steps name and no rule another layer's steps name; any other rule shows where its subject's kind belongs, and a connection where its ends belong. Realization no longer repeats Implementation's software rules, CR-MED-022 shows on Logical, and the header counts items under rules.
+- **Fixed.** Architect: an untyped `connect` between two parts is offered Make precise.
+- **Fixed.** `memo toolchain check` on a folder of projects checks a library installed from one of them (in another's `memo_packages/`) once, as that project, instead of declaring its packages twice. The SysIDE gate fails if such a copy differs from the project it installs.
+- **Fixed.** `memo validate --format json` reports, on each finding, the attributes and relations its rule reads, which the Yes / No and Create and link fixes write.
+- **Added.** Architect: Realization's Edit page links a processing node to the board or assembly that hosts it (`hostedBy`), where Allocate to… for an unhosted node lands.
+- **Fixed.** Architect: a primary button on a read view (Allocate to…, Realize by…) was white on white.
+- **Changed.** Architect's deployment workbench links any software item to a deployment unit, not only a module.
 - **Fixed.** Writers name an element by the shortest name that resolves where the statement is written (`server/reference-names.ts`): an end, a `perform`, a subject, an actor's value, an `include` and a dependency's ends, in the relationship, operational and function writers alike. A use case wrote `subject :>> supportingSystem : <pkg>::System`, a workflow link `connect <pkg>::w to <pkg>::u`, and "Start the function tree" on an existing function `#memo_…::FunctionalRoot dependency from <pkg>::S to <pkg>::f;` inside the package that owns both; they are now `: System`, `connect w to u` and `#FunctionalRoot dependency from S to f;`. A name an enclosing namespace or the statement itself would capture stays qualified (`actor cellOperator = shared::cellOperator`), and a dependency's ends are qualified names (`f::g`), never chains.
 - **Fixed.** A link whose ends are features of two different definitions was written at package level, where it does not compile (SysML 2.0 §7.15.2; SysIDE accepted it). It is refused, saying why. The function writer's allocation and the operational writer's workflow link are placed by the relationship writer's `linkPlacement`, so every link is placed one way, and the function writer writes `allocate a to b;` like the others.
 - **Fixed.** A new element in a file that cannot see its kind's short name was written with a `private import` beside it, inside a part body too. No writer adds an import now: the kind is written by its qualified name there (`kindTypeName`, replacing `kindImportFor`).

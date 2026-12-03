@@ -508,6 +508,12 @@ export class RelationshipRegistry {
         return entry ? this.inherited(entry, 'isConnector') === true : false;
     }
 
+    /** Whether a relation type, by its edge name, is declared a trace, directly or by a supertype. */
+    isTrace(type: string): boolean {
+        const entry = this.relTypes.get(type);
+        return entry ? this.inherited(entry, 'isTrace') === true : false;
+    }
+
     /** Get all entries */
     entries(): RelationshipRegistryEntry[] {
         return Array.from(this.relTypes.values());

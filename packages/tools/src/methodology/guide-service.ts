@@ -11,7 +11,7 @@ import { modelToDTO, type MemoModel } from '../model/semantic.js';
 import { computeWorkspaceMembership, selectWorkspace, workspaceMembershipToDTO } from '../model/workspace-membership.js';
 import { readGuideSources, type GuideLayer, type GuideRoleView } from '../stage2/guide-from-api.js';
 import type { ApiModel } from '../stage2/api-model.js';
-import type { CompiledConstraint } from '../validator/constraint-eval.js';
+import { ruleSubjects, type CompiledConstraint } from '../validator/constraint-eval.js';
 import { validateModel } from '../validator/rule-engine.js';
 import { evaluateGuide, type GuideEvaluation } from './guide.js';
 
@@ -64,7 +64,10 @@ export function evaluateWorkspaceGuide(input: GuideServiceInput): GuideResult {
     const evaluation = evaluateGuide({
         steps: sources.steps, model, kinds: registries.kindRegistry, violations: validation.violations,
         workspace: workspace ? { subjects: workspace.subjects, scope: workspace.scope } : undefined,
-        rules: constraints.map(c => ({ id: c.id, typeName: c.typeName, appliesToKind: c.appliesToKind })),
+        rules: constraints.map(c => ({
+            id: c.id, typeName: c.typeName, appliesToKind: c.appliesToKind,
+            ...(c.subjectCondition ? { subjects: new Set(ruleSubjects(c, model, registries.kindRegistry).map(e => e.id)) } : {}),
+        })),
     });
     return { ...base, ...evaluation, workspace: workspace?.name, scope: workspace?.scope };
 }

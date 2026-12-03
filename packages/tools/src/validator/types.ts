@@ -22,6 +22,8 @@ export interface Violation {
     attributes?: string[];
     /** The relations the rule navigates from the subject (`verifiedBy`), so the finding can offer to make the link. */
     relations?: string[];
+    /** The action that clears the finding, as the rule names it (`RuleFixKind`). Absent: open the element. */
+    fix?: 'placeUnder' | 'allocateTo' | 'realizeBy' | 'makePrecise' | 'yesNo' | 'createAndLink';
     /** The declaration/classifier provenance of the violating element. */
     provenance?: SemanticElementProvenance;
     /**

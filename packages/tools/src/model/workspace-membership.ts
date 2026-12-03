@@ -124,6 +124,47 @@ export function derivesFrom(kinds: KindRegistry, kind: string, root: string): bo
     return false;
 }
 
+/** The type name an element was written with: a usage's `: Type`, a port's. */
+function writtenType(element: MemoElement): string | undefined {
+    return element.attributes.usageType ?? element.portSpec?.type;
+}
+
+/** The definition a short or qualified type name names, and every definition the short name could mean. */
+function definitionNamedIn(elements: MemoModel['elements'], type: string): { definition?: string; candidates: readonly string[] } {
+    const exact = elements.get(type);
+    if (exact?.isDefinition) return { definition: exact.id, candidates: [exact.id] };
+    const candidates = elements.idsNamed(type.split('::').pop()!).filter(id => elements.get(id)?.isDefinition);
+    return { definition: candidates.length === 1 ? candidates[0] : undefined, candidates };
+}
+
+/**
+ * The model definition a usage is typed by: the classifier the builder resolved when it is an element of the
+ * model, else the one definition its written type name names. Undefined for a definition, an untyped usage, a
+ * usage typed by an ontology kind, and an ambiguous name. Workspace membership and the rule evaluator both
+ * read typing through this.
+ */
+export function definitionOfUsage(model: MemoModel, element: MemoElement): string | undefined {
+    if (element.isDefinition) return undefined;
+    const classifier = element.provenance?.classifier?.qualifiedName;
+    if (classifier && model.elements.has(classifier)) return classifier;
+    const written = writtenType(element);
+    return written ? definitionNamedIn(model.elements, written).definition : undefined;
+}
+
+/**
+ * Whether a workspace holds an id: one of its elements, or an edge both of whose ends are. A relationship a rule
+ * judges (relationship-subjects.ts) is no element, so no workspace lists it; it is the workspace's when what it
+ * connects is. The rule engine and the guide both scope through this.
+ */
+export function workspaceHolds(model: MemoModel, subjects: ReadonlySet<string>): (id: string) => boolean {
+    const edges = new Map(model.relationships.map(relationship => [relationship.id, relationship]));
+    return id => {
+        if (subjects.has(id)) return true;
+        const edge = model.elements.has(id) ? undefined : edges.get(id);
+        return !!edge && subjects.has(edge.sourceId) && subjects.has(edge.targetId);
+    };
+}
+
 export function computeWorkspaceMembership(
     model: MemoModel,
     registries: BuilderRegistries,
@@ -138,15 +179,13 @@ export function computeWorkspaceMembership(
         derivesFrom(kinds, element.kind, SOS_KIND) ? 'sos'
             : derivesFrom(kinds, element.kind, SYSTEM_KIND) ? 'system' : undefined;
 
-    /** The definition a short or qualified type name names, if exactly one does. */
+    /** The definition a short or qualified type name names, if exactly one does; recorded when none or several do. */
     const definitionNamed = (owner: MemoElement, type: string): string | undefined => {
-        const exact = elements.get(type);
-        if (exact?.isDefinition) return exact.id;
-        const candidates = elements.idsNamed(type.split('::').pop()!).filter(id => elements.get(id)?.isDefinition);
-        if (candidates.length === 1) return candidates[0];
+        const { definition, candidates } = definitionNamedIn(elements, type);
+        if (definition) return definition;
         // An ontology kind is a type but not an element of the model: nothing to place.
         if (candidates.length === 0 && kinds.has(type)) return undefined;
-        unresolved.set(`${owner.id}|${type}`, { elementId: owner.id, type, candidates });
+        unresolved.set(`${owner.id}|${type}`, { elementId: owner.id, type, candidates: [...candidates] });
         return undefined;
     };
 
@@ -154,7 +193,7 @@ export function computeWorkspaceMembership(
     const typeOf = (element: MemoElement): string | undefined => {
         const classifier = element.provenance?.classifier?.qualifiedName;
         if (classifier && elements.has(classifier)) return classifier;
-        const written = element.attributes.usageType ?? element.portSpec?.type;
+        const written = writtenType(element);
         return written ? definitionNamed(element, written) : undefined;
     };
 

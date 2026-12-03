@@ -27,6 +27,12 @@ import { RECOMMENDED_COMPILER } from '../packages/tools/lib/toolchain/providers/
 // place, packages/tools/src/toolchain/providers/recommended.ts.
 process.env.MEMO_TOOLCHAIN_COMPILER ??= RECOMMENDED_COMPILER;
 
+// Re-frozen 2026-12-03 (phase 14, rules that agree with the UI): `gpca` adds eight CR-ONT-117 warnings (software
+// components that realize no logical component) and two CR-ONT-118 (`gpcaDeviceSensors`, `gpcaActuators`, hardware
+// that realizes none). `robot-cell-family` drops its three CR-ONT-106 warnings: each system is a constituent of the
+// system of systems and keeps its own package. `nested-architecture-dsm` drops five CR-ONT-112 on its subsystems: a
+// component made of components is realized through them, and each of them is still judged. Nothing else moved.
+
 // Re-frozen 2026-11-21 (Realization placement rules): `gpca` adds two CR-ONT-114 warnings, `systemStatus` and
 // `outputBus`, the two modules its firmware image is not built from. Nothing else moved.
 

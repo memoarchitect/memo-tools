@@ -23,6 +23,11 @@
 //     the ends had to be relaxed for ports, behaviours, and actors (ARCADIA plan
 //     Track A0). They are generic operators; which relation and which kind come
 //     from the ontology rule, never from a table here.
+//   - `traced()` — every element the current one reaches over the ontology's
+//     trace relations (`isTrace`), either way, transitively.
+//   - `owningType` — the element that owns the current one (a port's part), a
+//     collection of zero or one.
+//   - `typedUsages` — on a definition, the usages typed by it, a collection.
 //   - `sourceEnd` / `targetEnd` — the element standing at one end of the current
 //     subject when that subject is itself an EDGE: a named, typed flow or
 //     interface projected by relationship-subjects.ts. A collection of zero or
@@ -44,6 +49,7 @@ import type { Violation } from './types.js';
 import type { KindRegistry } from '../model/kind-registry.js';
 import { withSpecializationExtents } from '../model/kind-extents.js';
 import { withRelationshipSubjects } from '../model/relationship-subjects.js';
+import { definitionOfUsage } from '../model/workspace-membership.js';
 
 /** A constraint authored as a KerML-subset boolean expression over a subject element. */
 export interface NativeConstraint {
@@ -77,7 +83,18 @@ export interface NativeConstraint {
      * as the compiler resolved them. Empty or absent for a rule that traces to none.
      */
     enforces?: string[];
+    /**
+     * Which elements of the subject kind the rule is about, as a boolean expression over each one. An element it
+     * is false for is not a subject: the rule neither judges nor counts it.
+     */
+    subjectCondition?: string;
+    /** The action a finding offers to clear itself. Absent: open the element. */
+    fix?: RuleFix;
 }
+
+/** The actions a finding can offer, as the ontology's `RuleFixKind` names them. */
+export const RULE_FIXES = ['placeUnder', 'allocateTo', 'realizeBy', 'makePrecise', 'yesNo', 'createAndLink'] as const;
+export type RuleFix = typeof RULE_FIXES[number];
 
 export type RuleDomain = 'modelling' | 'medicalDevice' | 'organisation';
 
@@ -158,11 +175,16 @@ export function evaluateConstraintSubjects(
     // narrowing `elements` made every trace navigation return nothing, and
     // narrowing `elementsByKind` made `conformsTo` reject in-scope elements
     // whose kind bucket had been pruned. Both produced confident, wrong answers.
-    const all = subjectsForScope(meta.appliesToKind, evaluationModel);
+    // Which elements are subjects does not depend on what evidence a workspace keeps: a step stays a step when
+    // the function it subsets is another system's.
+    const all = ruleSubjectsIn(meta, extended);
     const subjects = inScope ? all.filter(e => e.id === '__model__' || inScope(e)) : all;
     const violations: Violation[] = [];
-    const fields = attributesRead(ast);
-    const relations = relationsRead(ast);
+    // A bare name the rule reads (`patientContact`, `verifiedBy`) is a relation when the model knows it as one, and
+    // an attribute otherwise, as `resolveSegments` reads it.
+    const bare = relationsRead(ast);
+    const relations = bare.filter(name => isRelType(evaluationModel, name));
+    const fields = [...new Set([...attributesRead(ast), ...bare.filter(name => !relations.includes(name) && !Object.hasOwn(STRUCTURAL, name))])];
 
     for (const element of subjects) {
         const ok = toBool(evalNode(ast, { root: element, current: element }, evaluationModel));
@@ -177,6 +199,7 @@ export function evaluateConstraintSubjects(
                 layer: element.layer,
                 ...(fields.length ? { attributes: fields } : {}),
                 ...(relations.length ? { relations } : {}),
+                ...(meta.fix ? { fix: meta.fix } : {}),
             });
         }
     }
@@ -193,6 +216,22 @@ function withoutForeignEvidence(model: MemoModel, foreign: ReadonlySet<string>):
     const filtered = (index: ReadonlyMap<string, MemoRelationship[]>) =>
         new Map([...index].map(([id, rels]) => [id, rels.filter(keep)] as const));
     return { ...model, outgoing: filtered(model.outgoing), incoming: filtered(model.incoming) };
+}
+
+/**
+ * The elements a rule judges: its scope's extent, less those its `subjectCondition` is false for. One function,
+ * so the validator and the Guide's subject count cannot disagree.
+ */
+export function ruleSubjects(meta: Pick<ConstraintMeta, 'appliesToKind' | 'subjectCondition'>, model: MemoModel, kindRegistry?: KindRegistry): MemoElement[] {
+    const withSubjects = withRelationshipSubjects(model, kindRegistry);
+    return ruleSubjectsIn(meta, kindRegistry ? withSpecializationExtents(withSubjects, kindRegistry) : withSubjects);
+}
+
+function ruleSubjectsIn(meta: Pick<ConstraintMeta, 'appliesToKind' | 'subjectCondition'>, model: MemoModel): MemoElement[] {
+    const all = subjectsForScope(meta.appliesToKind, model);
+    if (!meta.subjectCondition) return all;
+    const condition = parseConstraintExpression(meta.subjectCondition);
+    return all.filter(element => toBool(evalNode(condition, { root: element, current: element }, model)));
 }
 
 /** Resolve `Kind` or `Kind[attribute=value]` scope declarations. */
@@ -293,6 +332,12 @@ type Node =
      * rather than hanging.
      */
     | { kind: 'reach'; relationshipType: string; direction: 'upstream' | 'downstream' }
+    /**
+     * `traced()`: every element the current one reaches through the relations the ontology declares traces
+     * (`isTrace`), in either direction, transitively, the current element excluded. Which relations are traces is
+     * the ontology's to say; the model carries the set.
+     */
+    | { kind: 'traced' }
     /** True when two collections share at least one element, compared by id. */
     | { kind: 'intersects'; target: Node; other: Node }
     /**
@@ -476,6 +521,12 @@ export function parseConstraintExpression(src: string): Node {
             // `upstream(rel)` / `downstream(rel)` navigate the relation from
             // the CURRENT element in one direction, transitively. Same bare
             // identifier argument as `acyclic` and `sourcesOf`.
+            if (tok.v === 'traced' && tokens[i + 1]?.t === '(') {
+                next();
+                expect('(');
+                expect(')');
+                return { kind: 'traced' };
+            }
             if (tok.v === 'upstream' || tok.v === 'downstream') {
                 const direction = tok.v;
                 next();
@@ -548,6 +599,7 @@ function evalNode(node: Node, env: Env, model: MemoModel): Value {
         case 'edgeEnd': return edgeEnd(env.current, node.side, model);
         case 'conformsTo': return kindExtent(model, node.kindName).has(env.current.id);
         case 'reach': return reachable(env.current, node.relationshipType, node.direction, model);
+        case 'traced': return traced(env.current, model);
         case 'chain': return resolveSegments(evalNode(node.target, env, model), node.segments, model);
         case 'intersects': {
             const mine = new Set(asCollection(evalNode(node.target, env, model)).map(e => e.id));
@@ -716,6 +768,30 @@ function isRelType(model: MemoModel, seg: string, kindRegistry?: KindRegistry): 
     return model.declaredRelationTypes?.has(low) ?? false;
 }
 
+/**
+ * The element that owns the current one, as a collection of zero or one: a port's part, a nested part's parent.
+ * KerML's name for it, since `owner` is an attribute some kinds declare. Ownership is not a relationship in the
+ * model (a port declared in a part usage has no `composes` edge to it), so no relation reaches it.
+ */
+const OWNING_TYPE = 'owningType';
+/**
+ * The usages a definition types, as a collection: `part navigation : NavigationSystem` is one of
+ * `NavigationSystem`'s. Typing is not a relationship in the model either; it is read as workspace
+ * membership reads it (`definitionOfUsage`).
+ */
+const TYPED_USAGES = 'typedUsages';
+
+/** Navigation over ownership and typing, which the model carries as fields, not relationships. */
+const STRUCTURAL: Record<string, (element: MemoElement, model: MemoModel) => MemoElement[]> = {
+    [OWNING_TYPE]: (element, model) => {
+        const owner = element.owner ? model.elements.get(element.owner) : undefined;
+        return owner ? [owner] : [];
+    },
+    [TYPED_USAGES]: (element, model) => element.isDefinition
+        ? [...model.elements.values()].filter(e => definitionOfUsage(model, e) === element.id)
+        : [],
+};
+
 /** Resolve a feature chain starting from `start`. See navigation semantics in header. */
 function resolveFeature(start: MemoElement, segments: string[], model: MemoModel): Value {
     return resolveSegments(start, segments, model);
@@ -736,6 +812,8 @@ function resolveSegments(start: Value, segments: string[], model: MemoModel): Va
                 // primary answers, reachable from the root subject inside a
                 // quantifier over some other collection.
                 val = edgeEnd(val, seg === 'sourceEnd' ? 'source' : 'target', model);
+            } else if (Object.hasOwn(STRUCTURAL, seg)) {
+                val = STRUCTURAL[seg](val, model);
             } else if (isRelType(model, seg)) {
                 val = navigate(val, seg.toLowerCase(), model);
             } else if (TYPED_FIELDS.has(seg)) {
@@ -746,10 +824,10 @@ function resolveSegments(start: Value, segments: string[], model: MemoModel): Va
                 val = val.attributes[seg] ?? '';
             }
         } else if (Array.isArray(val)) {
-            if (!isRelType(model, seg)) {
+            if (!Object.hasOwn(STRUCTURAL, seg) && !isRelType(model, seg)) {
                 throw new Error(`Cannot resolve attribute '${seg}' on a collection; only relationship navigation chains across collections`);
             }
-            val = val.flatMap(e => navigate(e, seg.toLowerCase(), model));
+            val = val.flatMap(e => Object.hasOwn(STRUCTURAL, seg) ? STRUCTURAL[seg](e, model) : navigate(e, seg.toLowerCase(), model));
         } else {
             throw new Error(`Cannot navigate '${seg}' on a primitive value`);
         }
@@ -824,6 +902,30 @@ function reachable(
             if (!next) continue;
             out.push(next);
             queue.push(next);
+        }
+    }
+    return out;
+}
+
+/** The elements `subject` reaches over trace edges, either way, transitively; itself excluded. */
+function traced(subject: MemoElement, model: MemoModel): MemoElement[] {
+    const traces = model.traceRelationTypes;
+    if (!traces) throw new Error('traced() needs the ontology\'s relationship registry; the model was built without it');
+    const seen = new Set<string>([subject.id]);
+    const out: MemoElement[] = [];
+    const queue = [subject.id];
+    while (queue.length > 0) {
+        const here = queue.shift()!;
+        const edges = [...(model.outgoing.get(here) ?? []), ...(model.incoming.get(here) ?? [])];
+        for (const rel of edges) {
+            if (!traces.has(rel.type.toLowerCase())) continue;
+            const nextId = rel.sourceId === here ? rel.targetId : rel.sourceId;
+            if (seen.has(nextId)) continue;
+            seen.add(nextId);
+            const next = model.elements.get(nextId);
+            if (!next) continue;
+            out.push(next);
+            queue.push(nextId);
         }
     }
     return out;

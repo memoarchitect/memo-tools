@@ -9913,6 +9913,56 @@
         "elementId": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::systemStatus"
       },
       {
+        "rule": "CR-ONT-117",
+        "severity": "warning",
+        "elementId": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::alarm"
+      },
+      {
+        "rule": "CR-ONT-117",
+        "severity": "warning",
+        "elementId": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::config"
+      },
+      {
+        "rule": "CR-ONT-117",
+        "severity": "warning",
+        "elementId": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::infusionMgr"
+      },
+      {
+        "rule": "CR-ONT-117",
+        "severity": "warning",
+        "elementId": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::logging"
+      },
+      {
+        "rule": "CR-ONT-117",
+        "severity": "warning",
+        "elementId": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::outputBus"
+      },
+      {
+        "rule": "CR-ONT-117",
+        "severity": "warning",
+        "elementId": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::systemMonitor"
+      },
+      {
+        "rule": "CR-ONT-117",
+        "severity": "warning",
+        "elementId": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::systemStatus"
+      },
+      {
+        "rule": "CR-ONT-117",
+        "severity": "warning",
+        "elementId": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::tlm"
+      },
+      {
+        "rule": "CR-ONT-118",
+        "severity": "warning",
+        "elementId": "memo_examples_gpca_pump_gpca_architecture::gpcaDevice::gpcaActuators"
+      },
+      {
+        "rule": "CR-ONT-118",
+        "severity": "warning",
+        "elementId": "memo_examples_gpca_pump_gpca_architecture::gpcaDevice::gpcaDeviceSensors"
+      },
+      {
         "rule": "MC-001",
         "severity": "info",
         "elementId": "memo_examples_gpca_pump_gpca_interfaces::BolusFrequencySetting"
@@ -9955,7 +10005,7 @@
     ],
     "counts": {
       "info": 8,
-      "warning": 37
+      "warning": 47
     }
   },
   "errors": [],

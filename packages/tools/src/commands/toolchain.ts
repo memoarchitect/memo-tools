@@ -9,7 +9,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { existsSync, readdirSync, statSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join, resolve, sep } from 'node:path';
 import chalk from 'chalk';
 import { stringify as toYaml } from 'yaml';
 import { findConfigFile, loadProjectSettings } from '../model/config-loader.js';
@@ -24,6 +24,7 @@ import {
 } from '../toolchain/exceptions.js';
 import { findSysmlFiles, isIgnoredDirectory } from '../model/sysml-files.js';
 import { canonicalPath, ownProjectFiles } from '../model/native-project.js';
+import { readManifest } from '../model/package-manifest.js';
 import { PROVIDER_ROLES } from '../toolchain/registry.js';
 import { OPENSYSML_PROVIDER_ID } from '../toolchain/providers/opensysml-names.js';
 
@@ -120,21 +121,35 @@ export interface ToolchainCheckOptions extends Record<string, unknown> {
 export function filesToCheck(dir: string): string[] {
     const files = findSysmlFiles(dir);
     const seen = new Set(files.map(canonicalPath));
-    const visit = (current: string): void => {
-        if (['memo.package.yaml', 'memo.package.yml'].some(name => existsSync(join(current, name)))) {
-            for (const file of ownProjectFiles(current)) {
-                if (seen.has(file)) continue;
-                seen.add(file);
-                files.push(file);
-            }
-        }
+    const manifestOf = (root: string): string | undefined =>
+        ['memo.package.yaml', 'memo.package.yml'].map(name => join(root, name)).find(path => existsSync(path));
+    const projects: string[] = [];
+    const walk = (current: string): void => {
+        if (manifestOf(current)) projects.push(current);
         try {
             for (const entry of readdirSync(current, { withFileTypes: true })) {
-                if (entry.isDirectory() && !isIgnoredDirectory(entry.name)) visit(join(current, entry.name));
+                if (entry.isDirectory() && !isIgnoredDirectory(entry.name)) walk(join(current, entry.name));
             }
         } catch { /* unreadable directory: the walk skips it too */ }
     };
-    visit(dir);
+    walk(dir);
+    // A library installed from a project this walk already checks is that project: checked once, as itself, or
+    // its packages would be declared twice (robot-cell-family installs the robot-platform example).
+    const checkedNames = new Set(projects.map(root => readManifest(manifestOf(root)!).name).filter(Boolean));
+    const libraryOf = (file: string): string | undefined => {
+        const at = file.split(sep).lastIndexOf('memo_packages');
+        return at < 0 ? undefined : file.split(sep).slice(0, at + 2).join(sep);
+    };
+    for (const root of projects) {
+        for (const file of ownProjectFiles(root)) {
+            const library = libraryOf(file);
+            const libraryManifest = library ? manifestOf(library) : undefined;
+            if (libraryManifest && checkedNames.has(readManifest(libraryManifest).name)) continue;
+            if (seen.has(file)) continue;
+            seen.add(file);
+            files.push(file);
+        }
+    }
     return files;
 }
 

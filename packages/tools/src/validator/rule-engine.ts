@@ -18,6 +18,7 @@ import { validateArchitecture } from './architecture-validator.js';
 import { validateViews } from './view-validator.js';
 import type { KindRegistry } from '../model/kind-registry.js';
 import { BUILTIN_RULE_IDS } from './builtin-rules.js';
+import { workspaceHolds } from '../model/workspace-membership.js';
 
 /**
  * Full model validation: native constraints + structural checks.
@@ -92,9 +93,11 @@ export function validateModel(
     // A dependency's elements are another package's: the rules judge this model's own
     // content, and that package is validated where it is developed.
     const isDependency = (id: string) => model.elements.get(id)?.provenance?.declaration.origin === 'dependency';
+    // An edge a rule judges is the workspace's when both its ends are.
+    const holds = workspace ? workspaceHolds(model, workspace.subjects) : undefined;
     const inWorkspace = (violation: Violation) =>
         !isDependency(violation.elementId)
-        && (!workspace || violation.elementId === '__model__' || workspace.subjects.has(violation.elementId));
+        && (!holds || violation.elementId === '__model__' || holds(violation.elementId));
 
     const nativeViolations: Violation[] = [];
     let nativePassed = 0;
@@ -119,7 +122,7 @@ export function validateModel(
             element.provenance?.declaration.origin !== 'dependency';
         const subjectScope = workspace
             ? (element: import('../model/semantic.js').MemoElement) =>
-                own(element) && workspace.subjects.has(element.id) && (!methodologyScope || methodologyScope(element))
+                own(element) && holds!(element.id) && (!methodologyScope || methodologyScope(element))
             : (element: import('../model/semantic.js').MemoElement) => own(element) && (!methodologyScope || methodologyScope(element));
         const { violations, subjectCount } = evaluateConstraintSubjects(
             constraint, constraint.ast, model, kindRegistry, subjectScope, workspace?.foreign);
@@ -129,12 +132,15 @@ export function validateModel(
         nativeViolations.push(...violations);
     }
 
+    const fixByRule = new Map(nativeConstraints.flatMap(c => c.fix ? [[c.id, c.fix] as const] : []));
     const violations = [
         ...[...unresolvedViolations, ...behaviorViolations, ...architectureViolations, ...viewViolations, ...constraintViolations].filter(inWorkspace),
         ...nativeViolations,
     ]
         .map(violation => ({
             ...violation,
+            // A delegated rule's findings come from TypeScript; its fix is still the ontology's.
+            ...(fixByRule.get(violation.ruleId) ? { fix: fixByRule.get(violation.ruleId) } : {}),
             provenance: model.elements.get(violation.elementId)?.provenance,
             ruleProvenance: provenanceByRuleId.get(violation.ruleId),
         }));

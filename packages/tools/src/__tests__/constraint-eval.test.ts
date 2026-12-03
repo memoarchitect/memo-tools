@@ -442,7 +442,7 @@ describe('a relation end that is a named relationship', () => {
 // named edge, so `@MemoIdentity { label = … }` on an interface reads the same.
 describe('a finding on a named relationship', () => {
     const rule: NativeConstraint = {
-        id: 'CR-MED-050', appliesToKind: 'Interface', severity: 'warning',
+        id: 'EE-IF-DIR', appliesToKind: 'Interface', severity: 'warning',
         description: 'An interface states its direction.', expression: "direction != ''",
     };
     const feed = (attributes: Record<string, string>) => ({
@@ -457,5 +457,36 @@ describe('a finding on a named relationship', () => {
     it('falls back to the declared name', () => {
         const model = makeModel([el('a', 'Port'), el('b', 'Port')], [feed({})]);
         expect(evaluateNativeConstraint(rule, model).map(v => v.elementName)).toEqual(['ifFeed']);
+    });
+});
+
+// ─── A rule scoped to a usage metaclass, and a subject condition ──────────────
+
+describe('a usage metaclass and a subject condition', () => {
+    const registry = new KindRegistry();
+    registry.register({ name: 'SystemFunction', label: 'System function', layer: 'functional', sysmlConstruct: 'action def' });
+    registry.computeDerivedBy();
+    // Two typed steps of a function and the function itself; no untyped action usage at all.
+    const fn = el('fn', 'SystemFunction', { criticality: 'high' });
+    const steps = [el('step1', 'SystemFunction'), el('step2', 'SystemFunction')];
+    const model = makeModel([fn, ...steps], [rel('s1', 'subsets', 'step1', 'fn'), rel('s2', 'subsets', 'step2', 'fn')]);
+
+    it('reaches typed action usages through ActionUsage when no untyped one exists', () => {
+        const rule: NativeConstraint = {
+            id: 'STEP', description: 'n/a', appliesToKind: 'ActionUsage', severity: 'warning',
+            expression: 'verifiedBy->size() >= 1',
+        };
+        expect(evaluateNativeConstraint(rule, model, registry).map(v => v.elementId).sort()).toEqual(['fn', 'step1', 'step2']);
+    });
+
+    it('judges and counts only the elements its subject condition holds for', () => {
+        const rule: NativeConstraint = {
+            id: 'STEP', description: 'n/a', appliesToKind: 'ActionUsage', severity: 'warning',
+            subjectCondition: 'downstream(subsets)->exists(conformsTo(SystemFunction))',
+            expression: 'verifiedBy->size() >= 1', fix: 'createAndLink',
+        };
+        const violations = evaluateNativeConstraint(rule, model, registry);
+        expect(violations.map(v => v.elementId).sort()).toEqual(['step1', 'step2']);
+        expect(violations.every(v => v.fix === 'createAndLink')).toBe(true);
     });
 });

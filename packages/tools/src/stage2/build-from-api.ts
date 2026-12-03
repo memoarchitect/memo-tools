@@ -23,6 +23,7 @@ import { CONTROL_KIND_METACLASS } from '../model/activity-notation.js';
 import { completeModel, type BuilderRegistries } from '../model/complete-model.js';
 import type { MEMOConfig } from '../model/config.js';
 import { toModelType } from '../model/naming.js';
+import { USAGE_CONSTRUCTS } from '../model/usage-metaclasses.js';
 import { LANGUAGE_NATIVE_RELATIONS, REFINEMENT_METADATA, pascalToCamelCase } from '../model/relationship-registry.js';
 import { ElementIndex, qualifiedId } from '../model/element-index.js';
 import { multiplicityOf, RULE_MARKER, specializesByName } from './registries-from-api.js';
@@ -46,17 +47,6 @@ const DEFINITION_CONSTRUCTS: Record<string, MemoConstruct> = {
 };
 
 /** The usage metaclasses a package member becomes an element as, and its construct. */
-const USAGE_CONSTRUCTS: Record<string, MemoConstruct> = {
-    PartUsage: 'part',
-    RequirementUsage: 'requirement',
-    ItemUsage: 'item',
-    UseCaseUsage: 'use case',
-    VerificationCaseUsage: 'verification',
-    StateUsage: 'state',
-    PortUsage: 'port',
-    ViewUsage: 'view',
-    ConcernUsage: 'concern',
-};
 
 /** Standard metadata whose field name differs from the flat key MEMO reads. */
 const METADATA_KEY_ALIASES: Record<string, Record<string, string>> = {

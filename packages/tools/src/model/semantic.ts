@@ -332,6 +332,8 @@ export interface MemoModel {
      * rather than failing to resolve the name. Absent when the model was built without the ontology's registry.
      */
     declaredRelationTypes?: ReadonlySet<string>;
+    /** The relations the ontology declares traces (`isTrace`), lowercased. Absent without the registry. */
+    traceRelationTypes?: ReadonlySet<string>;
     /** Outgoing relationships from element id */
     outgoing: Map<string, MemoRelationship[]>;
     /** Incoming relationships to element id */
