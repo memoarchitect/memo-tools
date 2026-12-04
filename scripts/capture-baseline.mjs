@@ -27,6 +27,17 @@ import { RECOMMENDED_COMPILER } from '../packages/tools/lib/toolchain/providers/
 // place, packages/tools/src/toolchain/providers/recommended.ts.
 process.env.MEMO_TOOLCHAIN_COMPILER ??= RECOMMENDED_COMPILER;
 
+// Re-frozen 2026-12-04 (phase 16, the arm becomes the committed example), `robot-cell-family` only. Its manipulation
+// system is grown through the UI, every layer down to Realization plus assurance:
+// - elements: 47 → 141; relationships: 49 → 232.
+// - The only element removed is `motionController`, which became `armController`.
+// - Two CR-ONT-112 warnings go: `gripperDrive` (now realized) and `motionController`.
+// - Eight warnings are added, each explained in the example's README:
+//   - five AR-IBD-001: shoulder, elbow, brake, forceSensor, safetyController;
+//   - two CR-MED-032: the two verification cases, with no evidence yet;
+//   - one CR-ONT-107: the context's bare `workpiece` System usage.
+// Nothing else moved.
+
 // Re-frozen 2026-12-03 (phase 14, rules that agree with the UI): `gpca` adds eight CR-ONT-117 warnings (software
 // components that realize no logical component) and two CR-ONT-118 (`gpcaDeviceSensors`, `gpcaActuators`, hardware
 // that realizes none). `robot-cell-family` drops its three CR-ONT-106 warnings: each system is a constituent of the

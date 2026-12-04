@@ -50,16 +50,17 @@ describe.runIf(compilerConfigured && examplesPresent)('the Guide on a model (T10
             expect(result.error).toBeUndefined();
             expect(result.scope).toBe('sos');
             // E0's lab declares its systems, a clinical procedure and the workflow that realizes it; it has no
-            // functional chain (the chain is a workflow) and no hazard. Its interfaces exist, so the architecture step
-            // is done although the step before it is not: a step is judged by what it states, not by its place.
+            // functional chain (the chain is a workflow). Its interfaces exist, so the architecture step is done although
+            // the step before it is not: a step is judged by what it states, not by its place. The arm's hazards are
+            // scoped to its slot in the lab, so the lab's hazard step is done. Its context holds the workpiece as a bare
+            // `System` usage (board row "Context creates a bare System usage"), so the context step is open.
             expect(states(result)).toEqual({
-                SosContext: 'done', SosUsers: 'done', SosUseCases: 'done', SosOperational: 'done', SosFunctions: 'open',
-                SosArchitecture: 'done', SosHazards: 'open',
+                SosContext: 'open', SosUsers: 'done', SosUseCases: 'done', SosOperational: 'done', SosFunctions: 'open',
+                SosArchitecture: 'done', SosHazards: 'done',
             });
-            expect(result.next).toBe('memo_methodology_profiles::stepSosFunctions');
+            expect(result.steps.find(s => s.name === 'stepSosContext')!.reasons).toEqual(['SystemUsageHasDefinitionRule: 1 finding(s)']);
+            expect(result.next).toBe('memo_methodology_profiles::stepSosContext');
             expect(result.steps.find(s => s.name === 'stepSosFunctions')!.reasons).toEqual(['no FunctionalFlow yet']);
-            // No hazard yet: the risk team's own work. The mitigation link is judged on those hazards, so it waits on nobody else.
-            expect(result.steps.find(s => s.name === 'stepSosHazards')).toMatchObject({ reasons: ['no Hazard yet'], waiting: [] });
         }, 'robot-cell-family');
     }, 180_000);
 
@@ -69,8 +70,9 @@ describe.runIf(compilerConfigured && examplesPresent)('the Guide on a model (T10
             expect(navigation.scope).toBe('system');
             expect(navigation.steps.every(s => s.level === 'system')).toBe(true);
             expect(states(navigation)).toMatchObject({ SysOperational: 'done', SysFunctional: 'done', SysLogical: 'done' });
-            // The manipulator has no software of its own in E0, so its software step is open with nothing there.
-            expect(states(evaluate(project, 'ManipulatorSystem')).SysSoftware).toBe('open');
+            // Navigation has no software of its own in E0, so its software step is open with nothing there; the arm has.
+            expect(states(navigation).SysSoftware).toBe('open');
+            expect(states(evaluate(project, 'ManipulatorSystem')).SysSoftware).toBe('done');
         }, 'robot-cell-family');
     }, 180_000);
 

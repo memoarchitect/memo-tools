@@ -8,7 +8,7 @@
 //   c3  manipulation changes; navigation and perception change again, so c3 holds different text for them than c2 and c1
 //   c4  the release records of c1 to c3: the SoS version relLabV1 is c3 and pins navigation@c2,
 //       manipulation@c3 and perception@c1
-//   c5  `RobotPose` renamed in shared/ and in navigation (the working tree stays valid)
+//   c5  `RobotPose` renamed in shared/ and in the two systems that use it (the working tree stays valid)
 //   c6  further records, each a case the build must refuse or map back
 //   c7  a side branch off c1 (a note in the perception folder) merged in; c8 adds a record at the merge,
 //       whose two earlier releases of one item are not ordered against each other
@@ -99,6 +99,7 @@ export function createFamilyRepo(): FamilyRepo {
     const c4 = commit('c4 release records');
     edit('model/catalog/shared/shared.sysml', 'RobotPose', 'ToolPose');
     edit('model/catalog/systems/navigation/navigation_system.sysml', 'RobotPose', 'ToolPose');
+    edit('model/catalog/systems/manipulation/manipulation_system.sysml', 'RobotPose', 'ToolPose');
     const c5 = commit('c5 rename');
     const lab = 'RoboticCell';
     const extra = [

@@ -37,10 +37,18 @@ describe.runIf(compilerConfigured && examplesPresent)('workspace membership on E
             'RobotPose', 'PointCloud', 'PointCloudPort', 'SafetyRelayModule', 'cellOperator',
             'fnBuildMap', 'fnTagGrasp', 'ucAcquireMap',
         ].sort());
-        expect(membersOf(project, result, 'ManipulatorSystem')).toEqual([
-            'RoboticCell::manipulation', 'GraspEvent', 'GraspEventPort', 'ManipulatorSystem', 'ManipulatorSystem::motionController',
-            'ManipulatorSystem::gripperDrive', 'ManipulatorSystem::pGraspEventOut', 'cellOperator', 'fnExecuteGrasp', 'ucExecuteGrasp',
-        ].sort());
+        // The arm is grown down to Realization with its assurance (plan §16), so its workspace is listed by what it
+        // must hold from each layer, and by holding nothing of its neighbours.
+        const manipulator = membersOf(project, result, 'ManipulatorSystem');
+        expect(manipulator).toEqual(expect.arrayContaining([
+            'RoboticCell::manipulation', 'GraspEvent', 'GraspEventPort', 'RobotPose', 'ManipulatorSystem', 'cellOperator',
+            'ManipulatorSystem::armController', 'endEffector::gripperDrive', 'jointDrives::wrist', 'ManipulatorSystem::pGraspEventOut',
+            'fnExecuteGrasp', 'ucExecuteGrasp', 'armHardware', 'armSoftware', 'controllerCpu', 'armFirmwareImage',
+            'handlePartsSafely', 'stopOnCollision', 'movingArmStrikesAPerson', 'cellRiskMatrix', 'collisionStopTest', 'trajectory',
+        ]));
+        for (const foreign of ['NavigationSystem::mapEngine', 'PerceptionSystem::sensorHub', 'fnBuildMap', 'fnAcquirePointClouds', 'PointCloud']) {
+            expect(manipulator).not.toContain(foreign);
+        }
         expect(membersOf(project, result, 'PerceptionSystem')).toEqual([
             'RoboticCell::perception', 'PointCloud', 'PointCloudPort', 'SafetyRelayModule', 'PerceptionSystem',
             'PerceptionSystem::sensorHub', 'PerceptionSystem::safetyRelay', 'PerceptionSystem::pPointCloudOut',
@@ -56,6 +64,11 @@ describe.runIf(compilerConfigured && examplesPresent)('workspace membership on E
             'RoboticCell::perception', 'PerceptionToNavigationIcd', 'PerceptionToNavigationIcd::consumer',
             'PerceptionToNavigationIcd::provider', 'cellOperator', 'robotCell', 'cellTechnician', 'ucPerformPickAndPlace',
             'wfMapGuidedPick', 'wfMapGuidedPick::scMapGuidedPick', 'stepAcquire', 'stepBuildMap', 'stepGrasp', 'stepTag',
+            // What is scoped to the arm's slot in the lab is the lab's too, as that slot is.
+            'handlePartsSafely', 'stopOnCollision', 'keepControlTaskDeadlines', 'movingArmStrikesAPerson', 'collisionNotDetected',
+            'personInsideTheArmSReachWhileItMoves', 'crushOrImpactInjury', 'safeStopOnCollision', 'armStrikeInjuryRisk',
+            'cellRiskMatrix', 'collisionStopTest', 'trajectory', 'tamperedTrajectory', 'signedTrajectoryUpload',
+            'rejectUnsignedTrajectories', 'tamperedTrajectoryTest',
         ].sort());
     }, 120_000);
 
@@ -63,16 +76,18 @@ describe.runIf(compilerConfigured && examplesPresent)('workspace membership on E
         const project = await compiledExample('robot-cell-family');
         const result = membership(project);
         expect(result.shared.map(id => label(project, id)).sort()).toEqual([
-            'GraspEvent', 'GraspEventPort', 'PointCloud', 'PointCloudPort', 'SafetyRelayModule', 'cellOperator',
+            'GraspEvent', 'GraspEventPort', 'PointCloud', 'PointCloudPort', 'RobotPose', 'SafetyRelayModule', 'cellOperator',
         ]);
         // The lab reaches cellTechnician and the clinical use case's participants, and neither makes it shared.
         expect(result.shared.map(id => label(project, id))).not.toContain('cellTechnician');
         expect(result.unresolvedTypes).toEqual([]);
     }, 120_000);
 
-    it('has nothing Unassigned, and requires a system', async () => {
+    it('has nothing Unassigned but the bare workpiece, and requires a system', async () => {
         const result = membership(await compiledExample('robot-cell-family'));
-        expect(result.unassigned).toEqual([]);
+        // The context's `part workpiece : System` is a usage of no system definition, so no workspace holds it
+        // (board row "Context creates a bare System usage", CR-ONT-107).
+        expect(result.unassigned).toEqual(['robot_cell_family_sos::workpiece']);
         expect(result.missingSystem).toBe(false);
     }, 120_000);
 
@@ -102,11 +117,11 @@ describe.runIf(compilerConfigured && examplesPresent)('workspace membership on E
             }
         }`;
         await withExample({ 'model/catalog/shared/realized.sysml': source }, project => {
-            expect(project.model.relationships.filter(r => r.type === 'realizedBy').map(r => `${label(project, r.sourceId)} -> ${label(project, r.targetId)}`))
-                .toEqual(['DemoSystem::core -> workstation']);
+            expect(project.model.relationships.filter(r => r.type === 'realizedBy' && label(project, r.sourceId).startsWith('DemoSystem'))
+                .map(r => `${label(project, r.sourceId)} -> ${label(project, r.targetId)}`)).toEqual(['DemoSystem::core -> workstation']);
             const result = membership(project);
             expect(membersOf(project, result, 'DemoSystem')).toEqual(['DemoSystem', 'DemoSystem::core', 'workstation']);
-            expect(result.unassigned).toEqual([]);
+            expect(result.unassigned.map(id => label(project, id))).toEqual(['workpiece']);
         }, 'robot-cell-family');
     }, 120_000);
 
@@ -128,7 +143,7 @@ describe.runIf(compilerConfigured && examplesPresent)('workspace membership on E
         const orphan = 'package orphans { private import memo_architecture_logical_structure::*; part def StrayModule specializes LogicalComponent; }';
         await withExample({ 'model/catalog/shared/orphan.sysml': orphan }, project => {
             expect(membership(project).unassigned.map(id => label(project, id))).toContain('StrayModule');
-            expect(membership(project).unassigned).toHaveLength(1);
+            expect(membership(project).unassigned.map(id => label(project, id)).sort()).toEqual(['StrayModule', 'workpiece']);
         }, 'robot-cell-family');
     }, 120_000);
 

@@ -24,7 +24,7 @@ describe.runIf(compilerConfigured && examplesPresent)('variation and variants in
             const flag = (name: string) => project.model.elements.get(idOf(project, name))!.attributes.isVariation;
             expect(flag('outputStage')).toBe('true');
             expect(flag('euOutput')).toBeUndefined();
-            expect(flag('motionController')).toBeUndefined();
+            expect(flag('armController')).toBeUndefined();
         });
     }, 120_000);
 

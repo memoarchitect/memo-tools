@@ -52,7 +52,7 @@ describe.runIf(compilerConfigured && examplesPresent)('what a change reaches (T1
         try {
             const report = await compute('main');
             expect(report.changed.elements.map(e => `${e.via}: ${e.name}`)).toEqual(['changed: fnExecuteGrasp']);
-            expect(names(report)).toEqual(expect.arrayContaining(['reqMotionLimits', 'vcMotionLimits', 'motionController']));
+            expect(names(report)).toEqual(expect.arrayContaining(['reqMotionLimits', 'vcMotionLimits', 'armController']));
             // Requirements and tests are separate groups, from the ontology's layers and not from a list of kinds.
             const layerOf = (name: string) => Object.entries(report.reached).find(([, items]) => items.some(i => i.name === name))![0];
             expect(layerOf('reqMotionLimits')).not.toBe(layerOf('vcMotionLimits'));
@@ -111,6 +111,11 @@ describe.runIf(compilerConfigured && examplesPresent)('what a change reaches (T1
     it('reopens a step the change leaves not done: a done verification step loses its test', async () => {
         const text = readFileSync(join(repo.root, TRACE), 'utf8');
         writeFileSync(join(repo.root, TRACE), text.slice(0, text.indexOf('    verification vcMotionLimits')) + '}\n');
+        // The arm's own cases go too, with the links that scope them, so the system is left with no test at all.
+        const manipulation = readFileSync(join(repo.root, MANIPULATION), 'utf8');
+        writeFileSync(join(repo.root, MANIPULATION), manipulation.replace(/\n    verification \w+ : VerificationCase \{[\s\S]*?\n    \}/g, ''));
+        const sos = 'model/catalog/sos/sos.sysml';
+        writeFileSync(join(repo.root, sos), readFileSync(join(repo.root, sos), 'utf8').replace(/\n.*: ScopedTo connect \w+Test to manipulation;/g, ''));
         try {
             const report = await compute('main');
             expect(report.changed.elements.map(e => `${e.via}: ${e.name}`)).toContain('removed: vcMotionLimits');
@@ -119,14 +124,14 @@ describe.runIf(compilerConfigured && examplesPresent)('what a change reaches (T1
     }, 240_000);
 
     it('lists a deleted connection with its two ends, which a drawing cannot mark', async () => {
-        edit(MANIPULATION, `        connection : LogicalConnector connect motionController to gripperDrive {
+        edit(MANIPULATION, `        connection : LogicalConnector connect armController to endEffector.gripperDrive {
             attribute :>> contentKind = FlowContentKind::command;
             attribute :>> direction = DirectionKind::output;
         }
 `, '');
         try {
             const report = await compute();
-            expect(report.removedLinks.map(link => `${link.type}: ${link.source.name} -> ${link.target.name}`)).toEqual(['logicalConnector: Motion Controller -> Gripper Drive']);
+            expect(report.removedLinks.map(link => `${link.type}: ${link.source.name} -> ${link.target.name}`)).toEqual(['logicalConnector: Arm Controller -> Gripper Drive']);
             expect(report.changedLinks).toEqual([]);
         } finally { reset(); }
         expect((await compute()).removedLinks).toEqual([]);

@@ -185,7 +185,420 @@
         "package": "robot_cell_family_sos"
       },
       {
+        "id": "robot_cell_family_sos::workpiece",
+        "kind": "System",
+        "construct": "part",
+        "layer": "logical",
+        "package": "robot_cell_family_sos"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::armFirmwareImage",
+        "kind": "SoftwareDeploymentUnit",
+        "construct": "part",
+        "layer": "realization",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::armHardware",
+        "kind": "PhysicalAssembly",
+        "construct": "part",
+        "layer": "implementation",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::armHardware::controllerBoard",
+        "kind": "ElectronicComponent",
+        "construct": "part",
+        "layer": "implementation",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::armHardware::controllerBoard::elbowDriveLinkOut",
+        "kind": "ServoDrivePort",
+        "construct": "port",
+        "layer": "realization",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::armHardware::controllerBoard::forceSensingOut",
+        "kind": "ForceSignalPort",
+        "construct": "port",
+        "layer": "realization",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::armHardware::controllerBoard::shoulderDriveLinkOut",
+        "kind": "ServoDrivePort",
+        "construct": "port",
+        "layer": "realization",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::armHardware::controllerBoard::wristDriveLinkOut",
+        "kind": "ServoDrivePort",
+        "construct": "port",
+        "layer": "realization",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::armHardware::elbowServo",
+        "kind": "Actuator",
+        "construct": "part",
+        "layer": "implementation",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::armHardware::elbowServo::elbowDriveLinkIn",
+        "kind": "ServoDrivePort",
+        "construct": "port",
+        "layer": "realization",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::armHardware::gripperAssembly",
+        "kind": "PhysicalSubassembly",
+        "construct": "part",
+        "layer": "implementation",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::armHardware::gripperAssembly::forceSensingIn",
+        "kind": "ForceSignalPort",
+        "construct": "port",
+        "layer": "realization",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::armHardware::gripperAssembly::forceTorqueSensor",
+        "kind": "Sensor",
+        "construct": "part",
+        "layer": "implementation",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::armHardware::gripperAssembly::forceTorqueSensor::forceSensingIn",
+        "kind": "ForceSignalPort",
+        "construct": "port",
+        "layer": "realization",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::armHardware::shoulderServo",
+        "kind": "Actuator",
+        "construct": "part",
+        "layer": "implementation",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::armHardware::shoulderServo::shoulderDriveLinkIn",
+        "kind": "ServoDrivePort",
+        "construct": "port",
+        "layer": "realization",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::armHardware::wristCable",
+        "kind": "Cable",
+        "construct": "part",
+        "layer": "implementation",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::armHardware::wristServo",
+        "kind": "Actuator",
+        "construct": "part",
+        "layer": "implementation",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::armHardware::wristServo::holdingBrake",
+        "kind": "Actuator",
+        "construct": "part",
+        "layer": "implementation",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::armHardware::wristServo::wristDriveLinkIn",
+        "kind": "ServoDrivePort",
+        "construct": "port",
+        "layer": "realization",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::armSoftware",
+        "kind": "SoftwareSystem",
+        "construct": "part",
+        "layer": "implementation",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::armSoftware::gripperService",
+        "kind": "SoftwareComponent",
+        "construct": "part",
+        "layer": "implementation",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::armSoftware::rtos",
+        "kind": "SOUPSoftwareModule",
+        "construct": "part",
+        "layer": "implementation",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::armSoftware::safetyMonitor",
+        "kind": "SoftwareComponent",
+        "construct": "part",
+        "layer": "implementation",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::armSoftware::servoLoop",
+        "kind": "SoftwareComponent",
+        "construct": "part",
+        "layer": "implementation",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::armSoftware::trajectoryPlanner",
+        "kind": "SoftwareComponent",
+        "construct": "part",
+        "layer": "implementation",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::armStrikeInjuryRisk",
+        "kind": "Risk",
+        "construct": "part",
+        "layer": "safety_risk",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::cellRiskMatrix",
+        "kind": "RiskMatrix",
+        "construct": "part",
+        "layer": "safety_risk",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::CollisionAlert",
+        "kind": "InterfaceItem",
+        "construct": "item",
+        "layer": "logical",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::collisionNotDetected",
+        "kind": "HazardCause",
+        "construct": "item",
+        "layer": "safety_risk",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::collisionStopTest",
+        "kind": "VerificationCase",
+        "construct": "verification",
+        "layer": "verification_validation",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::controllerCpu",
+        "kind": "ProcessingNode",
+        "construct": "part",
+        "layer": "realization",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::crushOrImpactInjury",
+        "kind": "Harm",
+        "construct": "item",
+        "layer": "safety_risk",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
         "id": "robot_cell_family_systems_manipulation_manipulation_system::fnExecuteGrasp",
+        "kind": "SystemFunction",
+        "construct": "action",
+        "layer": "functional",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::ForceSensingLink",
+        "kind": "PhysicalInterface",
+        "construct": "interface",
+        "layer": "realization",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::ForceSensingLink::sourcePort",
+        "kind": "ForceSignalPort",
+        "construct": "port",
+        "layer": "realization",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::ForceSensingLink::targetPort",
+        "kind": "ForceSignalPort",
+        "construct": "port",
+        "layer": "realization",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::ForceSignalPort",
+        "kind": "PhysicalPort",
+        "construct": "port",
+        "layer": "realization",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::handlePartsSafely",
+        "kind": "Need",
+        "construct": "requirement",
+        "layer": "requirements",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::JointCommand",
+        "kind": "InterfaceItem",
+        "construct": "item",
+        "layer": "logical",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::keepControlTaskDeadlines",
+        "kind": "Requirement",
+        "construct": "requirement",
+        "layer": "requirements",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces",
+        "kind": "SystemFunction",
+        "construct": "action",
+        "layer": "functional",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::closeTheGripper",
+        "kind": "SystemFunction",
+        "construct": "action",
+        "layer": "functional",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::collisionToSafeStop",
+        "kind": "FunctionalFlow",
+        "construct": "action",
+        "layer": "functional",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::collisionToSafeStop::step1",
+        "kind": "SystemFunction",
+        "construct": "action",
+        "layer": "functional",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::collisionToSafeStop::step2",
+        "kind": "SystemFunction",
+        "construct": "action",
+        "layer": "functional",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::detectACollision",
+        "kind": "SystemFunction",
+        "construct": "action",
+        "layer": "functional",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::driveTheJoints",
+        "kind": "SystemFunction",
+        "construct": "action",
+        "layer": "functional",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::pickCycle",
+        "kind": "FunctionalFlow",
+        "construct": "action",
+        "layer": "functional",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::pickCycle::step1",
+        "kind": "SystemFunction",
+        "construct": "action",
+        "layer": "functional",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::pickCycle::step2",
+        "kind": "SystemFunction",
+        "construct": "action",
+        "layer": "functional",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::pickCycle::step3",
+        "kind": "SystemFunction",
+        "construct": "action",
+        "layer": "functional",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::pickCycle::step4",
+        "kind": "SystemFunction",
+        "construct": "action",
+        "layer": "functional",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::pickCycle::step5",
+        "kind": "SystemFunction",
+        "construct": "action",
+        "layer": "functional",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::pickCycle::step6",
+        "kind": "SystemFunction",
+        "construct": "action",
+        "layer": "functional",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::planTrajectory",
+        "kind": "SystemFunction",
+        "construct": "action",
+        "layer": "functional",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::reportTheGrasp",
+        "kind": "SystemFunction",
+        "construct": "action",
+        "layer": "functional",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::senseGripForce",
+        "kind": "SystemFunction",
+        "construct": "action",
+        "layer": "functional",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::senseJointPosition",
+        "kind": "SystemFunction",
+        "construct": "action",
+        "layer": "functional",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::stopSafely",
         "kind": "SystemFunction",
         "construct": "action",
         "layer": "functional",
@@ -199,16 +612,86 @@
         "package": "robot_cell_family_systems_manipulation_manipulation_system"
       },
       {
-        "id": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::gripperDrive",
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::armController",
         "kind": "LogicalComponent",
         "construct": "part",
         "layer": "logical",
         "package": "robot_cell_family_systems_manipulation_manipulation_system"
       },
       {
-        "id": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::motionController",
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::armController::jointCommandLinkOut",
+        "kind": "LogicalPort",
+        "construct": "port",
+        "layer": "logical",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::endEffector",
+        "kind": "Subsystem",
+        "construct": "part",
+        "layer": "logical",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::endEffector::forceSensor",
         "kind": "LogicalComponent",
         "construct": "part",
+        "layer": "logical",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::endEffector::gripperDrive",
+        "kind": "LogicalComponent",
+        "construct": "part",
+        "layer": "logical",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::jointDrives",
+        "kind": "Subsystem",
+        "construct": "part",
+        "layer": "logical",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::jointDrives::brake",
+        "kind": "LogicalComponent",
+        "construct": "part",
+        "layer": "logical",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::jointDrives::elbow",
+        "kind": "LogicalComponent",
+        "construct": "part",
+        "layer": "logical",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::jointDrives::jointCommandLinkIn",
+        "kind": "LogicalPort",
+        "construct": "port",
+        "layer": "logical",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::jointDrives::shoulder",
+        "kind": "LogicalComponent",
+        "construct": "part",
+        "layer": "logical",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::jointDrives::wrist",
+        "kind": "LogicalComponent",
+        "construct": "part",
+        "layer": "logical",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::jointDrives::wrist::jointCommandLinkIn",
+        "kind": "LogicalPort",
+        "construct": "port",
         "layer": "logical",
         "package": "robot_cell_family_systems_manipulation_manipulation_system"
       },
@@ -217,6 +700,181 @@
         "kind": "GraspEventPort",
         "construct": "port",
         "layer": "logical",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::safetyController",
+        "kind": "LogicalComponent",
+        "construct": "part",
+        "layer": "logical",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::movingArmStrikesAPerson",
+        "kind": "Hazard",
+        "construct": "item",
+        "layer": "safety_risk",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::personInsideTheArmSReachWhileItMoves",
+        "kind": "HazardousSituation",
+        "construct": "item",
+        "layer": "safety_risk",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceAWorkpiece",
+        "kind": "OperationalUseCase",
+        "construct": "use case",
+        "layer": "operational",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceCycle",
+        "kind": "OperationalWorkflow",
+        "construct": "part",
+        "layer": "operational",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceCycle::nominalPickAndPlace",
+        "kind": "OperativeScenario",
+        "construct": "action",
+        "layer": "operational",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceCycle::nominalPickAndPlace::approach",
+        "kind": "OperativeAction",
+        "construct": "action",
+        "layer": "operational",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceCycle::nominalPickAndPlace::grasp",
+        "kind": "OperativeAction",
+        "construct": "action",
+        "layer": "operational",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceCycle::nominalPickAndPlace::move",
+        "kind": "OperativeAction",
+        "construct": "action",
+        "layer": "operational",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceCycle::nominalPickAndPlace::release",
+        "kind": "OperativeAction",
+        "construct": "action",
+        "layer": "operational",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceCycle::nominalPickAndPlace::teach",
+        "kind": "OperativeAction",
+        "construct": "action",
+        "layer": "operational",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceCycle::respondToAFault",
+        "kind": "OperativeScenario",
+        "construct": "action",
+        "layer": "operational",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceCycle::respondToAFault::reportTheFault",
+        "kind": "OperativeAction",
+        "construct": "action",
+        "layer": "operational",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceCycle::respondToAFault::stopSafely",
+        "kind": "OperativeAction",
+        "construct": "action",
+        "layer": "operational",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::rejectUnsignedTrajectories",
+        "kind": "SecurityRequirement",
+        "construct": "requirement",
+        "layer": "cybersecurity",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::safeStopOnCollision",
+        "kind": "RiskControlMeasure",
+        "construct": "part",
+        "layer": "safety_risk",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::ServoDriveLink",
+        "kind": "PhysicalInterface",
+        "construct": "interface",
+        "layer": "realization",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::ServoDriveLink::sourcePort",
+        "kind": "ServoDrivePort",
+        "construct": "port",
+        "layer": "realization",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::ServoDriveLink::targetPort",
+        "kind": "ServoDrivePort",
+        "construct": "port",
+        "layer": "realization",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::ServoDrivePort",
+        "kind": "PhysicalPort",
+        "construct": "port",
+        "layer": "realization",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::signedTrajectoryUpload",
+        "kind": "CyberMitigation",
+        "construct": "part",
+        "layer": "cybersecurity",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::stopOnCollision",
+        "kind": "Requirement",
+        "construct": "requirement",
+        "layer": "requirements",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::tamperedTrajectory",
+        "kind": "Threat",
+        "construct": "part",
+        "layer": "cybersecurity",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::tamperedTrajectoryTest",
+        "kind": "VerificationCase",
+        "construct": "verification",
+        "layer": "verification_validation",
+        "package": "robot_cell_family_systems_manipulation_manipulation_system"
+      },
+      {
+        "id": "robot_cell_family_systems_manipulation_manipulation_system::trajectory",
+        "kind": "CybersecurityAsset",
+        "construct": "part",
+        "layer": "cybersecurity",
         "package": "robot_cell_family_systems_manipulation_manipulation_system"
       },
       {
@@ -336,7 +994,47 @@
       {
         "type": "allocatedTo",
         "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::fnExecuteGrasp",
-        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::motionController"
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::armController"
+      },
+      {
+        "type": "allocatedTo",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::closeTheGripper",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::endEffector::gripperDrive"
+      },
+      {
+        "type": "allocatedTo",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::detectACollision",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::safetyController"
+      },
+      {
+        "type": "allocatedTo",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::driveTheJoints",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::jointDrives"
+      },
+      {
+        "type": "allocatedTo",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::planTrajectory",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::armController"
+      },
+      {
+        "type": "allocatedTo",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::reportTheGrasp",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::armController"
+      },
+      {
+        "type": "allocatedTo",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::senseGripForce",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::endEffector::forceSensor"
+      },
+      {
+        "type": "allocatedTo",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::senseJointPosition",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::jointDrives"
+      },
+      {
+        "type": "allocatedTo",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::stopSafely",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::safetyController"
       },
       {
         "type": "allocatedTo",
@@ -352,6 +1050,46 @@
         "type": "allocatedTo",
         "sourceId": "robot_cell_family_systems_perception_perception_system::fnAcquirePointClouds",
         "targetId": "robot_cell_family_systems_perception_perception_system::PerceptionSystem::sensorHub"
+      },
+      {
+        "type": "assessedAgainst",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::armStrikeInjuryRisk",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::cellRiskMatrix"
+      },
+      {
+        "type": "bind",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::armHardware::gripperAssembly::forceSensingIn",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::armHardware::gripperAssembly::forceTorqueSensor::forceSensingIn"
+      },
+      {
+        "type": "bind",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::jointDrives::jointCommandLinkIn",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::jointDrives::wrist::jointCommandLinkIn"
+      },
+      {
+        "type": "buildsInto",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::armSoftware::gripperService",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::armFirmwareImage"
+      },
+      {
+        "type": "buildsInto",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::armSoftware::rtos",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::armFirmwareImage"
+      },
+      {
+        "type": "buildsInto",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::armSoftware::safetyMonitor",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::armFirmwareImage"
+      },
+      {
+        "type": "buildsInto",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::armSoftware::servoLoop",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::armFirmwareImage"
+      },
+      {
+        "type": "buildsInto",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::armSoftware::trajectoryPlanner",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::armFirmwareImage"
       },
       {
         "type": "composes",
@@ -395,13 +1133,253 @@
       },
       {
         "type": "composes",
-        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem",
-        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::gripperDrive"
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::armHardware::gripperAssembly",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::armHardware::gripperAssembly::forceTorqueSensor"
+      },
+      {
+        "type": "composes",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::armHardware::wristServo",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::armHardware::wristServo::holdingBrake"
+      },
+      {
+        "type": "composes",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::armHardware",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::armHardware::controllerBoard"
+      },
+      {
+        "type": "composes",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::armHardware",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::armHardware::elbowServo"
+      },
+      {
+        "type": "composes",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::armHardware",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::armHardware::gripperAssembly"
+      },
+      {
+        "type": "composes",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::armHardware",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::armHardware::shoulderServo"
+      },
+      {
+        "type": "composes",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::armHardware",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::armHardware::wristCable"
+      },
+      {
+        "type": "composes",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::armHardware",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::armHardware::wristServo"
+      },
+      {
+        "type": "composes",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::armSoftware",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::armSoftware::gripperService"
+      },
+      {
+        "type": "composes",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::armSoftware",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::armSoftware::rtos"
+      },
+      {
+        "type": "composes",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::armSoftware",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::armSoftware::safetyMonitor"
+      },
+      {
+        "type": "composes",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::armSoftware",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::armSoftware::servoLoop"
+      },
+      {
+        "type": "composes",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::armSoftware",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::armSoftware::trajectoryPlanner"
+      },
+      {
+        "type": "composes",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::collisionToSafeStop",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::collisionToSafeStop::step1"
+      },
+      {
+        "type": "composes",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::collisionToSafeStop",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::collisionToSafeStop::step2"
+      },
+      {
+        "type": "composes",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::pickCycle",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::pickCycle::step1"
+      },
+      {
+        "type": "composes",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::pickCycle",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::pickCycle::step2"
+      },
+      {
+        "type": "composes",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::pickCycle",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::pickCycle::step3"
+      },
+      {
+        "type": "composes",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::pickCycle",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::pickCycle::step4"
+      },
+      {
+        "type": "composes",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::pickCycle",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::pickCycle::step5"
+      },
+      {
+        "type": "composes",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::pickCycle",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::pickCycle::step6"
+      },
+      {
+        "type": "composes",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::closeTheGripper"
+      },
+      {
+        "type": "composes",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::collisionToSafeStop"
+      },
+      {
+        "type": "composes",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::detectACollision"
+      },
+      {
+        "type": "composes",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::driveTheJoints"
+      },
+      {
+        "type": "composes",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::pickCycle"
+      },
+      {
+        "type": "composes",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::planTrajectory"
+      },
+      {
+        "type": "composes",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::reportTheGrasp"
+      },
+      {
+        "type": "composes",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::senseGripForce"
+      },
+      {
+        "type": "composes",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::senseJointPosition"
+      },
+      {
+        "type": "composes",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::stopSafely"
+      },
+      {
+        "type": "composes",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::endEffector",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::endEffector::forceSensor"
+      },
+      {
+        "type": "composes",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::endEffector",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::endEffector::gripperDrive"
+      },
+      {
+        "type": "composes",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::jointDrives",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::jointDrives::brake"
+      },
+      {
+        "type": "composes",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::jointDrives",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::jointDrives::elbow"
+      },
+      {
+        "type": "composes",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::jointDrives",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::jointDrives::shoulder"
+      },
+      {
+        "type": "composes",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::jointDrives",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::jointDrives::wrist"
       },
       {
         "type": "composes",
         "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem",
-        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::motionController"
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::armController"
+      },
+      {
+        "type": "composes",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::endEffector"
+      },
+      {
+        "type": "composes",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::jointDrives"
+      },
+      {
+        "type": "composes",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::safetyController"
+      },
+      {
+        "type": "composes",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceCycle::nominalPickAndPlace",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceCycle::nominalPickAndPlace::approach"
+      },
+      {
+        "type": "composes",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceCycle::nominalPickAndPlace",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceCycle::nominalPickAndPlace::grasp"
+      },
+      {
+        "type": "composes",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceCycle::nominalPickAndPlace",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceCycle::nominalPickAndPlace::move"
+      },
+      {
+        "type": "composes",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceCycle::nominalPickAndPlace",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceCycle::nominalPickAndPlace::release"
+      },
+      {
+        "type": "composes",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceCycle::nominalPickAndPlace",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceCycle::nominalPickAndPlace::teach"
+      },
+      {
+        "type": "composes",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceCycle::respondToAFault",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceCycle::respondToAFault::reportTheFault"
+      },
+      {
+        "type": "composes",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceCycle::respondToAFault",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceCycle::respondToAFault::stopSafely"
+      },
+      {
+        "type": "composes",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceCycle",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceCycle::nominalPickAndPlace"
+      },
+      {
+        "type": "composes",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceCycle",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceCycle::respondToAFault"
       },
       {
         "type": "composes",
@@ -424,6 +1402,41 @@
         "targetId": "robot_cell_family_systems_perception_perception_system::PerceptionSystem::sensorHub"
       },
       {
+        "type": "deploysTo",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::armFirmwareImage",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::controllerCpu"
+      },
+      {
+        "type": "derivesCyberRequirement",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::tamperedTrajectory",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::rejectUnsignedTrajectories"
+      },
+      {
+        "type": "derivesFrom",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::handlePartsSafely",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::rejectUnsignedTrajectories"
+      },
+      {
+        "type": "derivesFrom",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::handlePartsSafely",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::stopOnCollision"
+      },
+      {
+        "type": "derivesFrom",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::movingArmStrikesAPerson",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::stopOnCollision"
+      },
+      {
+        "type": "derivesFrom",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::stopOnCollision",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::keepControlTaskDeadlines"
+      },
+      {
+        "type": "estimatedFor",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::armStrikeInjuryRisk",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::crushOrImpactInjury"
+      },
+      {
         "type": "flow",
         "sourceId": "robot_cell_family_sos_chains::wfMapGuidedPick::scMapGuidedPick::stepAcquire",
         "targetId": "robot_cell_family_sos_chains::wfMapGuidedPick::scMapGuidedPick::stepBuildMap"
@@ -434,9 +1447,39 @@
         "targetId": "robot_cell_family_sos_chains::wfMapGuidedPick::scMapGuidedPick::stepTag"
       },
       {
+        "type": "flow",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::collisionToSafeStop::step1",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::collisionToSafeStop::step2"
+      },
+      {
+        "type": "flow",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::pickCycle::step1",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::pickCycle::step2"
+      },
+      {
+        "type": "flow",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::pickCycle::step3",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::pickCycle::step4"
+      },
+      {
+        "type": "flow",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::pickCycle::step5",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::pickCycle::step6"
+      },
+      {
+        "type": "functionalRoot",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces"
+      },
+      {
         "type": "hasSubject",
         "sourceId": "robot_cell_family_sos_use_cases::ucPerformPickAndPlace",
         "targetId": "robot_cell_family_sos::robotCell"
+      },
+      {
+        "type": "hasSubject",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceAWorkpiece",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem"
       },
       {
         "type": "hasSubject",
@@ -454,6 +1497,16 @@
         "targetId": "robot_cell_family_systems_perception_perception_system::PerceptionSystem"
       },
       {
+        "type": "heldBy",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::handlePartsSafely",
+        "targetId": "robot_cell_family_shared::cellOperator"
+      },
+      {
+        "type": "hostedBy",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::controllerCpu",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::armHardware::controllerBoard"
+      },
+      {
         "type": "includesStep",
         "sourceId": "robot_cell_family_sos_use_cases::ucPerformPickAndPlace",
         "targetId": "robot_cell_family_systems_manipulation_manipulation_system::ucExecuteGrasp"
@@ -469,6 +1522,21 @@
         "targetId": "robot_cell_family_systems_perception_perception_system::ucRecordRun"
       },
       {
+        "type": "interactsInContext",
+        "sourceId": "robot_cell_family_shared::cellOperator",
+        "targetId": "robot_cell_family_sos::RoboticCell::manipulation"
+      },
+      {
+        "type": "interactsInContext",
+        "sourceId": "robot_cell_family_sos::RoboticCell::perception",
+        "targetId": "robot_cell_family_sos::RoboticCell::manipulation"
+      },
+      {
+        "type": "interactsInContext",
+        "sourceId": "robot_cell_family_sos::workpiece",
+        "targetId": "robot_cell_family_sos::RoboticCell::manipulation"
+      },
+      {
         "type": "interface",
         "sourceId": "robot_cell_family_sos::RoboticCell::manipulation",
         "targetId": "robot_cell_family_sos::RoboticCell::navigation"
@@ -479,9 +1547,39 @@
         "targetId": "robot_cell_family_sos::RoboticCell::navigation"
       },
       {
+        "type": "interface",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::armHardware::controllerBoard::elbowDriveLinkOut",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::armHardware::elbowServo::elbowDriveLinkIn"
+      },
+      {
+        "type": "interface",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::armHardware::controllerBoard::forceSensingOut",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::armHardware::gripperAssembly::forceSensingIn"
+      },
+      {
+        "type": "interface",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::armHardware::controllerBoard::shoulderDriveLinkOut",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::armHardware::shoulderServo::shoulderDriveLinkIn"
+      },
+      {
+        "type": "interface",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::armHardware::controllerBoard::wristDriveLinkOut",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::armHardware::wristServo::wristDriveLinkIn"
+      },
+      {
+        "type": "interface",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::armController::jointCommandLinkOut",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::jointDrives::jointCommandLinkIn"
+      },
+      {
         "type": "logicalConnector",
-        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::motionController",
-        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::gripperDrive"
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::armController",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::endEffector::gripperDrive"
+      },
+      {
+        "type": "logicalConnector",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::jointDrives",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::endEffector"
       },
       {
         "type": "logicalConnector",
@@ -494,9 +1592,24 @@
         "targetId": "robot_cell_family_systems_perception_perception_system::PerceptionSystem::sensorHub"
       },
       {
+        "type": "mitigates",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::safeStopOnCollision",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::movingArmStrikesAPerson"
+      },
+      {
+        "type": "mitigates",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::signedTrajectoryUpload",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::movingArmStrikesAPerson"
+      },
+      {
         "type": "participatesIn",
         "sourceId": "robot_cell_family_shared::cellOperator",
         "targetId": "robot_cell_family_sos_use_cases::ucPerformPickAndPlace"
+      },
+      {
+        "type": "participatesIn",
+        "sourceId": "robot_cell_family_shared::cellOperator",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceAWorkpiece"
       },
       {
         "type": "participatesIn",
@@ -539,9 +1652,294 @@
         "targetId": "robot_cell_family_systems_perception_perception_system::fnAcquirePointClouds"
       },
       {
+        "type": "performs",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::collisionToSafeStop",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::collisionToSafeStop::step1"
+      },
+      {
+        "type": "performs",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::collisionToSafeStop",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::collisionToSafeStop::step2"
+      },
+      {
+        "type": "performs",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::pickCycle",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::pickCycle::step1"
+      },
+      {
+        "type": "performs",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::pickCycle",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::pickCycle::step2"
+      },
+      {
+        "type": "performs",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::pickCycle",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::pickCycle::step3"
+      },
+      {
+        "type": "performs",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::pickCycle",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::pickCycle::step4"
+      },
+      {
+        "type": "performs",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::pickCycle",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::pickCycle::step5"
+      },
+      {
+        "type": "performs",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::pickCycle",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::pickCycle::step6"
+      },
+      {
+        "type": "performs",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceCycle::nominalPickAndPlace::approach"
+      },
+      {
+        "type": "performs",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceCycle::nominalPickAndPlace::grasp"
+      },
+      {
+        "type": "performs",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceCycle::nominalPickAndPlace::move"
+      },
+      {
+        "type": "performs",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceCycle::nominalPickAndPlace::release"
+      },
+      {
+        "type": "performs",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceCycle::respondToAFault::reportTheFault"
+      },
+      {
+        "type": "performs",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceCycle::respondToAFault::stopSafely"
+      },
+      {
+        "type": "performs",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceCycle::nominalPickAndPlace::approach",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::driveTheJoints"
+      },
+      {
+        "type": "performs",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceCycle::nominalPickAndPlace::grasp",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::closeTheGripper"
+      },
+      {
+        "type": "performs",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceCycle::nominalPickAndPlace::move",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::driveTheJoints"
+      },
+      {
+        "type": "performs",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceCycle::nominalPickAndPlace::release",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::reportTheGrasp"
+      },
+      {
+        "type": "performs",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceCycle::respondToAFault::reportTheFault",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::detectACollision"
+      },
+      {
+        "type": "performs",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceCycle::respondToAFault::stopSafely",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::stopSafely"
+      },
+      {
+        "type": "realizedBy",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::armController",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::armHardware::controllerBoard"
+      },
+      {
+        "type": "realizedBy",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::armController",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::armSoftware::rtos"
+      },
+      {
+        "type": "realizedBy",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::armController",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::armSoftware::trajectoryPlanner"
+      },
+      {
+        "type": "realizedBy",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::endEffector::forceSensor",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::armHardware::gripperAssembly::forceTorqueSensor"
+      },
+      {
+        "type": "realizedBy",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::endEffector::gripperDrive",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::armHardware::gripperAssembly"
+      },
+      {
+        "type": "realizedBy",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::endEffector::gripperDrive",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::armSoftware::gripperService"
+      },
+      {
+        "type": "realizedBy",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::jointDrives::brake",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::armHardware::wristServo::holdingBrake"
+      },
+      {
+        "type": "realizedBy",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::jointDrives::elbow",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::armHardware::elbowServo"
+      },
+      {
+        "type": "realizedBy",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::jointDrives::elbow",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::armSoftware::servoLoop"
+      },
+      {
+        "type": "realizedBy",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::jointDrives::shoulder",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::armHardware::shoulderServo"
+      },
+      {
+        "type": "realizedBy",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::jointDrives::shoulder",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::armSoftware::servoLoop"
+      },
+      {
+        "type": "realizedBy",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::jointDrives::wrist",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::armHardware::wristCable"
+      },
+      {
+        "type": "realizedBy",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::jointDrives::wrist",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::armHardware::wristServo"
+      },
+      {
+        "type": "realizedBy",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::jointDrives::wrist",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::armSoftware::servoLoop"
+      },
+      {
+        "type": "realizedBy",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::safetyController",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::armSoftware::safetyMonitor"
+      },
+      {
+        "type": "realizedBy",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::armHardware"
+      },
+      {
+        "type": "realizedBy",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::armSoftware"
+      },
+      {
         "type": "realizesUseCase",
         "sourceId": "robot_cell_family_sos_chains::wfMapGuidedPick",
         "targetId": "robot_cell_family_sos_use_cases::ucPerformPickAndPlace"
+      },
+      {
+        "type": "realizesUseCase",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceCycle",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceAWorkpiece"
+      },
+      {
+        "type": "satisfiedBy",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::keepControlTaskDeadlines",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::armSoftware::rtos"
+      },
+      {
+        "type": "satisfiedBy",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::rejectUnsignedTrajectories",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::armSoftware::trajectoryPlanner"
+      },
+      {
+        "type": "satisfiedBy",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::stopOnCollision",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::safetyController"
+      },
+      {
+        "type": "scopedTo",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::armStrikeInjuryRisk",
+        "targetId": "robot_cell_family_sos::RoboticCell::manipulation"
+      },
+      {
+        "type": "scopedTo",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::cellRiskMatrix",
+        "targetId": "robot_cell_family_sos::RoboticCell::manipulation"
+      },
+      {
+        "type": "scopedTo",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::collisionNotDetected",
+        "targetId": "robot_cell_family_sos::RoboticCell::manipulation"
+      },
+      {
+        "type": "scopedTo",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::collisionStopTest",
+        "targetId": "robot_cell_family_sos::RoboticCell::manipulation"
+      },
+      {
+        "type": "scopedTo",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::crushOrImpactInjury",
+        "targetId": "robot_cell_family_sos::RoboticCell::manipulation"
+      },
+      {
+        "type": "scopedTo",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::handlePartsSafely",
+        "targetId": "robot_cell_family_sos::RoboticCell::manipulation"
+      },
+      {
+        "type": "scopedTo",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::keepControlTaskDeadlines",
+        "targetId": "robot_cell_family_sos::RoboticCell::manipulation"
+      },
+      {
+        "type": "scopedTo",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::movingArmStrikesAPerson",
+        "targetId": "robot_cell_family_sos::RoboticCell::manipulation"
+      },
+      {
+        "type": "scopedTo",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::personInsideTheArmSReachWhileItMoves",
+        "targetId": "robot_cell_family_sos::RoboticCell::manipulation"
+      },
+      {
+        "type": "scopedTo",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::rejectUnsignedTrajectories",
+        "targetId": "robot_cell_family_sos::RoboticCell::manipulation"
+      },
+      {
+        "type": "scopedTo",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::safeStopOnCollision",
+        "targetId": "robot_cell_family_sos::RoboticCell::manipulation"
+      },
+      {
+        "type": "scopedTo",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::signedTrajectoryUpload",
+        "targetId": "robot_cell_family_sos::RoboticCell::manipulation"
+      },
+      {
+        "type": "scopedTo",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::stopOnCollision",
+        "targetId": "robot_cell_family_sos::RoboticCell::manipulation"
+      },
+      {
+        "type": "scopedTo",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::tamperedTrajectory",
+        "targetId": "robot_cell_family_sos::RoboticCell::manipulation"
+      },
+      {
+        "type": "scopedTo",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::tamperedTrajectoryTest",
+        "targetId": "robot_cell_family_sos::RoboticCell::manipulation"
+      },
+      {
+        "type": "scopedTo",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::trajectory",
+        "targetId": "robot_cell_family_sos::RoboticCell::manipulation"
       },
       {
         "type": "subsets",
@@ -564,6 +1962,46 @@
         "targetId": "robot_cell_family_systems_navigation_navigation_system::fnTagGrasp"
       },
       {
+        "type": "subsets",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::collisionToSafeStop::step1",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::detectACollision"
+      },
+      {
+        "type": "subsets",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::collisionToSafeStop::step2",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::stopSafely"
+      },
+      {
+        "type": "subsets",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::pickCycle::step1",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::planTrajectory"
+      },
+      {
+        "type": "subsets",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::pickCycle::step2",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::driveTheJoints"
+      },
+      {
+        "type": "subsets",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::pickCycle::step3",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::senseJointPosition"
+      },
+      {
+        "type": "subsets",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::pickCycle::step4",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::closeTheGripper"
+      },
+      {
+        "type": "subsets",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::pickCycle::step5",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::senseGripForce"
+      },
+      {
+        "type": "subsets",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::pickCycle::step6",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::reportTheGrasp"
+      },
+      {
         "type": "succession",
         "sourceId": "robot_cell_family_sos_chains::wfMapGuidedPick::scMapGuidedPick::stepAcquire",
         "targetId": "robot_cell_family_sos_chains::wfMapGuidedPick::scMapGuidedPick::stepBuildMap"
@@ -577,49 +2015,252 @@
         "type": "succession",
         "sourceId": "robot_cell_family_sos_chains::wfMapGuidedPick::scMapGuidedPick::stepGrasp",
         "targetId": "robot_cell_family_sos_chains::wfMapGuidedPick::scMapGuidedPick::stepTag"
+      },
+      {
+        "type": "succession",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::collisionToSafeStop__start",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::collisionToSafeStop::step1"
+      },
+      {
+        "type": "succession",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::collisionToSafeStop::step1",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::collisionToSafeStop::step2"
+      },
+      {
+        "type": "succession",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::collisionToSafeStop::step2",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::collisionToSafeStop__done"
+      },
+      {
+        "type": "succession",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::pickCycle__start",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::pickCycle::step1"
+      },
+      {
+        "type": "succession",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::pickCycle::step1",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::pickCycle::step2"
+      },
+      {
+        "type": "succession",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::pickCycle::step2",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::pickCycle::step3"
+      },
+      {
+        "type": "succession",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::pickCycle::step3",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::pickCycle::step4"
+      },
+      {
+        "type": "succession",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::pickCycle::step4",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::pickCycle::step5"
+      },
+      {
+        "type": "succession",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::pickCycle::step5",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::pickCycle::step6"
+      },
+      {
+        "type": "succession",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::pickCycle::step6",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::manipulateWorkpieces::pickCycle__done"
+      },
+      {
+        "type": "succession",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceCycle::nominalPickAndPlace__start",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceCycle::nominalPickAndPlace::teach"
+      },
+      {
+        "type": "succession",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceCycle::nominalPickAndPlace::approach",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceCycle::nominalPickAndPlace::grasp"
+      },
+      {
+        "type": "succession",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceCycle::nominalPickAndPlace::grasp",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceCycle::nominalPickAndPlace::move"
+      },
+      {
+        "type": "succession",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceCycle::nominalPickAndPlace::move",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceCycle::nominalPickAndPlace::release"
+      },
+      {
+        "type": "succession",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceCycle::nominalPickAndPlace::release",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceCycle::nominalPickAndPlace__done"
+      },
+      {
+        "type": "succession",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceCycle::nominalPickAndPlace::teach",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceCycle::nominalPickAndPlace::approach"
+      },
+      {
+        "type": "succession",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceCycle::respondToAFault__start",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceCycle::respondToAFault::stopSafely"
+      },
+      {
+        "type": "succession",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceCycle::respondToAFault::reportTheFault",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceCycle::respondToAFault__done"
+      },
+      {
+        "type": "succession",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceCycle::respondToAFault::stopSafely",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::pickAndPlaceCycle::respondToAFault::reportTheFault"
+      },
+      {
+        "type": "threatenedBy",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::trajectory",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::tamperedTrajectory"
+      },
+      {
+        "type": "tracesRisk",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::collisionNotDetected",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::movingArmStrikesAPerson"
+      },
+      {
+        "type": "tracesRisk",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::movingArmStrikesAPerson",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::personInsideTheArmSReachWhileItMoves"
+      },
+      {
+        "type": "tracesRisk",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::personInsideTheArmSReachWhileItMoves",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::crushOrImpactInjury"
+      },
+      {
+        "type": "verifiedBy",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::rejectUnsignedTrajectories",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::tamperedTrajectoryTest"
+      },
+      {
+        "type": "verifiedBy",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::safeStopOnCollision",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::collisionStopTest"
+      },
+      {
+        "type": "verifiedBy",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::signedTrajectoryUpload",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::tamperedTrajectoryTest"
+      },
+      {
+        "type": "verifiedBy",
+        "sourceId": "robot_cell_family_systems_manipulation_manipulation_system::stopOnCollision",
+        "targetId": "robot_cell_family_systems_manipulation_manipulation_system::collisionStopTest"
       }
     ],
     "kindCounts": {
       "ActionUsage": 4,
+      "Actuator": 4,
+      "Cable": 1,
+      "CyberMitigation": 1,
+      "CybersecurityAsset": 1,
+      "ElectronicComponent": 1,
+      "ForceSignalPort": 5,
+      "FunctionalFlow": 2,
       "GraspEventPort": 4,
+      "Harm": 1,
+      "Hazard": 1,
+      "HazardCause": 1,
+      "HazardousSituation": 1,
       "Interface": 2,
-      "InterfaceItem": 3,
-      "LogicalComponent": 5,
-      "LogicalPort": 2,
+      "InterfaceItem": 5,
+      "LogicalComponent": 11,
+      "LogicalPort": 5,
       "ManipulatorSystem": 1,
       "ModelMethodBinding": 1,
       "NavigationSystem": 1,
-      "OperationalUseCase": 4,
-      "OperationalWorkflow": 1,
-      "OperativeScenario": 1,
+      "Need": 1,
+      "OperationalUseCase": 5,
+      "OperationalWorkflow": 2,
+      "OperativeAction": 7,
+      "OperativeScenario": 3,
       "PerceptionSystem": 1,
+      "PhysicalAssembly": 1,
+      "PhysicalInterface": 2,
+      "PhysicalPort": 2,
+      "PhysicalSubassembly": 1,
       "PointCloudPort": 4,
+      "ProcessingNode": 1,
+      "Requirement": 2,
+      "Risk": 1,
+      "RiskControlMeasure": 1,
+      "RiskMatrix": 1,
       "RoboticCell": 1,
       "SafetyRelayModule": 2,
-      "System": 3,
-      "SystemFunction": 4,
+      "SecurityRequirement": 1,
+      "Sensor": 1,
+      "ServoDrivePort": 8,
+      "SoftwareComponent": 4,
+      "SoftwareDeploymentUnit": 1,
+      "SoftwareSystem": 1,
+      "SOUPSoftwareModule": 1,
+      "Subsystem": 2,
+      "System": 4,
+      "SystemFunction": 21,
       "SystemOfSystems": 1,
-      "User": 2
+      "Threat": 1,
+      "User": 2,
+      "VerificationCase": 2
     },
     "layerCounts": {
-      "functional": 4,
-      "logical": 30,
+      "cybersecurity": 4,
+      "functional": 23,
+      "implementation": 15,
+      "logical": 44,
       "methodology": 1,
-      "operational": 12
+      "operational": 23,
+      "realization": 19,
+      "requirements": 3,
+      "safety_risk": 7,
+      "verification_validation": 2
     },
     "diagrams": []
   },
   "validation": {
     "violations": [
       {
-        "rule": "CR-ONT-112",
+        "rule": "AR-IBD-001",
         "severity": "warning",
-        "elementId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::gripperDrive"
+        "elementId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::endEffector::forceSensor"
       },
       {
-        "rule": "CR-ONT-112",
+        "rule": "AR-IBD-001",
         "severity": "warning",
-        "elementId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::motionController"
+        "elementId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::jointDrives::brake"
+      },
+      {
+        "rule": "AR-IBD-001",
+        "severity": "warning",
+        "elementId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::jointDrives::elbow"
+      },
+      {
+        "rule": "AR-IBD-001",
+        "severity": "warning",
+        "elementId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::jointDrives::shoulder"
+      },
+      {
+        "rule": "AR-IBD-001",
+        "severity": "warning",
+        "elementId": "robot_cell_family_systems_manipulation_manipulation_system::ManipulatorSystem::safetyController"
+      },
+      {
+        "rule": "CR-MED-032",
+        "severity": "warning",
+        "elementId": "robot_cell_family_systems_manipulation_manipulation_system::collisionStopTest"
+      },
+      {
+        "rule": "CR-MED-032",
+        "severity": "warning",
+        "elementId": "robot_cell_family_systems_manipulation_manipulation_system::tamperedTrajectoryTest"
+      },
+      {
+        "rule": "CR-ONT-107",
+        "severity": "warning",
+        "elementId": "robot_cell_family_sos::workpiece"
       },
       {
         "rule": "CR-ONT-112",
@@ -643,12 +2284,12 @@
       }
     ],
     "counts": {
-      "warning": 6
+      "warning": 12
     }
   },
   "errors": [],
   "summary": {
-    "elements": 47,
+    "elements": 141,
     "completeness": 100
   }
 }

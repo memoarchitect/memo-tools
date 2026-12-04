@@ -45,7 +45,9 @@ export function validateWithFixture(name: string, fixture: string, flags: string
     }
 }
 
-/** The short names of the elements a rule flags, sorted. */
-export function flaggedBy(report: RuleReport, ruleId: string): string[] {
-    return report.violations.filter(v => v.ruleId === ruleId).map(v => v.elementId.split('::').pop()!).sort();
+/** The short names of the elements a rule flags, sorted; only those under `pkg` when it is given. */
+export function flaggedBy(report: RuleReport, ruleId: string, pkg?: string): string[] {
+    return report.violations
+        .filter(v => v.ruleId === ruleId && (pkg === undefined || v.elementId.startsWith(`${pkg}::`)))
+        .map(v => v.elementId.split('::').pop()!).sort();
 }

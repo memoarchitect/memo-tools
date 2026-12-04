@@ -28,7 +28,7 @@ export const FIRMWARE = `package robot_cell_family_manipulation_firmware {
     }
     part manipulationFirmware : MotionControllerFirmware;
     part manipulationSystem : ManipulatorSystem;
-    allocation firmwareRealizesController : RealizedBy allocate manipulationSystem.motionController to manipulationFirmware;
+    allocation firmwareRealizesController : RealizedBy allocate manipulationSystem.armController to manipulationFirmware;
 }
 `;
 
