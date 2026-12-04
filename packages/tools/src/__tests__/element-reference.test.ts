@@ -23,6 +23,17 @@ describe('rewriteReferences', () => {
         expect(result).toMatchObject({ count: 2, unwritable: 0 });
     });
 
+    it('follows a feature path through the element\'s own owners, so a part moved twice is re-pointed again', async () => {
+        const { rewriteReferences } = await import('../serializer/element-reference.js');
+        const id = 'pkg::Arm::effector::sensor::drive';
+        const text = 'connection : C connect controller to effector.sensor.drive; connect x to pkg::Arm::effector.sensor.drive.portIn;';
+        const result = rewriteReferences(text, id, 'effector.drive');
+        expect(result.text).toBe('connection : C connect controller to effector.drive; connect x to effector.drive.portIn;');
+        expect(result).toMatchObject({ count: 2, unwritable: 0 });
+        // A path through anything else reaches another feature of that name.
+        expect(rewriteReferences('connect a to other.sensor.drive;', id, 'effector.drive').count).toBe(0);
+    });
+
     it('leaves a name qualified by another namespace, and counts a reference it cannot write', async () => {
         const { rewriteReferences } = await import('../serializer/element-reference.js');
         expect(rewriteReferences('allocate x to elsewhere::sensor;', 'pkg::sensor', 'p.sensor').count).toBe(0);
