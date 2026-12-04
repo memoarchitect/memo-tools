@@ -4,6 +4,8 @@ Versioned under [semantic versioning](https://semver.org/). Before 1.0 a breakin
 
 ## Unreleased
 
+- **Added.** The change impact report lists each removed relationship with its two ends (`removedLinks`), which a drawing can no longer mark. Architect: change marks read Added, Changed, Affected and Holds a change; the Realization read view draws, filters, marks and exports like the other read views; saving a used definition asks only for an attribute its usages inherit, listing each user as a link; a downloaded diagram carries only the styles it uses.
+
 ## 0.25.0
 
 - **Added.** The rule language reads `owningType` (the element that owns the current one), `typedUsages` (the usages a definition types) and `traced()` (everything reached over the ontology's trace relations, either way). A rule may declare a `subjectCondition`, and a finding carries its rule's `fix`, in `memo validate --format json` too.

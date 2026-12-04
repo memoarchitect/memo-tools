@@ -60,6 +60,8 @@ export interface ImpactReport {
     changed: { added: number; removed: number; changed: number; addedLinks: number; removedLinks: number; changedLinks: number; elements: ImpactItem[] };
     /** The links of the working model that were added or changed, by id, so a drawing can mark them. */
     changedLinks: { id: string; change: 'added' | 'changed' }[];
+    /** The links of the base model that are gone, with their ends as the base had them, so a drawing can list them. */
+    removedLinks: { id: string; type: string; source: { id: string; name: string }; target: { id: string; name: string } }[];
     /** Whether the change breaks anyone on either side of an item, port or interface. */
     contract: ContractReport;
     /** What the change reaches, by the layer each element is in. */
@@ -146,6 +148,8 @@ export async function computeChangeImpact(options: {
 
     // The systems that hold what changed or was reached; head membership for what is in the head, base for what was removed.
     const nameOf = (id: string) => head.model.elements.get(id)?.shortName ?? base.model.elements.get(id)?.shortName ?? id;
+    /** What a reader calls an element of the base model: its label, else its declared name. */
+    const labelOf = (id: string) => base.model.elements.get(id)?.name ?? nameOf(id);
     const systems = new Map<string, { id: string; name: string; scope: 'sos' | 'system' }>();
     const place = (membership: typeof headMembership, id: string) => {
         for (const root of [...(membership.systems.get(id) ?? []), ...(membership.sos.get(id) ?? [])]) {
@@ -211,6 +215,10 @@ export async function computeChangeImpact(options: {
             ...diff.addedRels.map(r => ({ id: r.id, change: 'added' as const })),
             ...diff.changedRels.map(({ relationship: r }) => ({ id: r.id, change: 'changed' as const })),
         ],
+        removedLinks: diff.removedRels.map(r => ({
+            id: r.id, type: r.type,
+            source: { id: r.sourceId, name: labelOf(r.sourceId) }, target: { id: r.targetId, name: labelOf(r.targetId) },
+        })),
         reached: byLayer, systems: [...systems.values()].sort((a, b) => a.name.localeCompare(b.name)), releases, devices, reopened,
         limits: [
             'A rename shows as a removal and an addition: an element is known by its qualified name.',

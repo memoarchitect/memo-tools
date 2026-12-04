@@ -118,6 +118,20 @@ describe.runIf(compilerConfigured && examplesPresent)('what a change reaches (T1
         } finally { reset(); }
     }, 240_000);
 
+    it('lists a deleted connection with its two ends, which a drawing cannot mark', async () => {
+        edit(MANIPULATION, `        connection : LogicalConnector connect motionController to gripperDrive {
+            attribute :>> contentKind = FlowContentKind::command;
+            attribute :>> direction = DirectionKind::output;
+        }
+`, '');
+        try {
+            const report = await compute();
+            expect(report.removedLinks.map(link => `${link.type}: ${link.source.name} -> ${link.target.name}`)).toEqual(['logicalConnector: Motion Controller -> Gripper Drive']);
+            expect(report.changedLinks).toEqual([]);
+        } finally { reset(); }
+        expect((await compute()).removedLinks).toEqual([]);
+    }, 240_000);
+
     it('refuses a target it cannot resolve', async () => {
         await expect(compute('no-such-ref')).rejects.toThrow(/not a commit or a ref/);
     }, 240_000);
