@@ -35,7 +35,7 @@ import { SYSML_IR_VERSION } from '../../model/sysml-ir.js';
 import { stage2FromHandoff } from '../../stage2/stage2-from-handoff.js';
 import { ApiModel, STAGE1_FORMAT, type ApiElement, type ApiIndexEntry, type Stage1Output } from '../../stage2/api-model.js';
 import type { Diagnostic } from '../diagnostic.js';
-import { CONVERT_COMPACT, KEPT_DERIVED_PROPERTIES, parseApiJson } from './opensysml-compact.js';
+import { CONVERT_COMPACT, KEPT_DERIVED_PROPERTIES, convertedElements, parseApiJson } from './opensysml-compact.js';
 import { SYSMLC_IR_VERSION } from '../protocol.js';
 import type {
     Availability,
@@ -536,7 +536,7 @@ export async function shipOpenSysMLLibrary(config: MEMOConfig, libraryDirs: read
         }
         const converted = await connection.rpc.convert({ source: { case: 'modelHash', value: parsed.modelHash }, toFormat: 'api-json' });
         if (converted.error) throw new Error(`OpenSysML could not convert the libraries: ${converted.error}`);
-        const handoff = openSysMLHandoff(JSON.parse(converted.content) as ApiElement[], {
+        const handoff = openSysMLHandoff(convertedElements(converted), {
             projectDir: resolve(libraryDirs[0] ?? '.'), libraryDirs, providerVersion: version,
             source: path => (existsSync(path) ? readFileSync(path) : undefined),
         });
@@ -631,8 +631,11 @@ async function runStage1(
                 });
                 return undefined;
             }
-            content = converted.content;
-            return parseApiJson(converted.content);
+            const elements = convertedElements(converted);
+            // The store re-reads this text, so a table beside the array goes in with it.
+            content = converted.libraryReferences?.length || converted.content.includes('"sysx:mappingValues"')
+                ? JSON.stringify(elements) : converted.content;
+            return elements;
         };
 
         if (!connection.info?.has?.(CONVERT_DOCUMENTS) || libraryFiles.length === 0) {

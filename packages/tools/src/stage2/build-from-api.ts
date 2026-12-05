@@ -1211,6 +1211,9 @@ class ElementBuilder {
      * `decide d; if g then b; else c;` is the same thing with the source left
      * out (GuardedTargetSuccession, DefaultTargetSuccession, kebnf:1177, 1181):
      * it is the occurrence declared before, and `else` is the branch `[else]`.
+     * A compiler may leave that source out or write it in as the decision; either
+     * way an unguarded transition out of a decision is the `else`, since a state's
+     * transition never starts at one.
      */
     private guardedSuccession(node: ApiElement, packageName: string, parentActionId: string): void {
         const context = { packageName, ownerId: parentActionId };
@@ -1228,8 +1231,9 @@ class ElementBuilder {
         const guard = guardMembership
             ? this.expressionText(((guardMembership.ownedRelatedElement as { '@id': string }[] | undefined) ?? [])[0]?.['@id'])
             : undefined;
+        const isElse = !sourceFeature || sourceFeature['@type'] === 'DecisionNode';
         this.relationships.push({ id: this.nextId(), type: 'succession', sourceId,
-            sourceEnd: guard !== undefined ? `[${guard}]` : sourceFeature ? '' : '[else]', targetId: target.id, targetEnd: '', file: this.file(node) });
+            sourceEnd: guard !== undefined ? `[${guard}]` : isElse ? '[else]' : '', targetId: target.id, targetEnd: '', file: this.file(node) });
     }
 
     /** An expression as readable text, as MEMO labels a guard: `validUser == true`. */

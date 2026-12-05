@@ -54,6 +54,7 @@ describe('the layers a command sees', () => {
         delete process.env[USER_COMPILER_ENV];
     };
     const lowering = (dir: string): string => resolveToolchain(loadProjectSettings(dir), defaultRegistry).lowering;
+    const validator = (dir: string): string => resolveToolchain(loadProjectSettings(dir), defaultRegistry).validator;
 
     it('a project that names nothing runs under the user\'s compiler', () => {
         user('toolchain:\n  compiler: syside\n');
@@ -61,7 +62,8 @@ describe('the layers a command sees', () => {
     });
     it('names nothing anywhere: the default compiler runs', () => {
         user('toolchain: {}\n');
-        expect(lowering(project(''))).toBe(DEFAULT_COMPILER);
+        expect(lowering(project(''))).toBe('opensysml');
+        expect(validator(project(''))).toBe(DEFAULT_COMPILER);
     });
     it('a project names its compiler, and that is what runs when the user says nothing', () => {
         user('toolchain: {}\n');

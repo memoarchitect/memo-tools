@@ -1,6 +1,6 @@
 // ─── OpenSysML's compact api-json, read as the element array ─────────────────
 import { describe, expect, it } from 'vitest';
-import { expandCompactApiJson, parseApiJson } from '../toolchain/providers/opensysml-compact.js';
+import { convertedElements, expandCompactApiJson, parseApiJson } from '../toolchain/providers/opensysml-compact.js';
 
 const compact = {
     format: 'api-json-compact/1',
@@ -41,5 +41,34 @@ describe('the compact api-json document', () => {
         const array = [{ '@type': 'Namespace', '@id': 'P' }];
         expect(parseApiJson(JSON.stringify(array))).toEqual(array);
         expect(parseApiJson(JSON.stringify(compact))).toHaveLength(3);
+    });
+});
+
+describe('the standard library elements a conversion references', () => {
+    const subclassification = { '@type': 'Subclassification', '@id': 'M__R_sc0', general: { '@id': 'fe40' } };
+
+    it('reads the table beside the array as the ownerless library elements an older service wrote in it', () => {
+        const elements = convertedElements({
+            content: JSON.stringify([subclassification]),
+            libraryReferences: [{ id: 'fe40', qualifiedName: 'ISQMechanics::VolumeFlowRateValue', type: 'AttributeDefinition' }],
+        });
+        expect(elements).toEqual([subclassification, {
+            '@type': 'AttributeDefinition', '@id': 'fe40', qualifiedName: 'ISQMechanics::VolumeFlowRateValue', isLibraryElement: true,
+        }]);
+    });
+
+    it('keeps an element the array already holds, and reads an array with no table unchanged', () => {
+        const stub = { '@type': 'AttributeDefinition', '@id': 'fe40', qualifiedName: 'ISQMechanics::VolumeFlowRateValue', isLibraryElement: true, declaredName: 'VolumeFlowRateValue' };
+        const content = JSON.stringify([subclassification, stub]);
+        expect(convertedElements({ content, libraryReferences: [{ id: 'fe40', qualifiedName: 'X', type: 'Type' }] })).toEqual([subclassification, stub]);
+        expect(convertedElements({ content })).toEqual([subclassification, stub]);
+    });
+
+    it('reads a reference the service left unresolved by name, and keeps one it resolved', () => {
+        const unresolved = { '@type': 'Membership', '@id': 'm1', 'sysx:mappingValues': { memberElement: ['plannedSuccessProbability'] } };
+        const resolved = { '@type': 'Membership', '@id': 'm2', memberElement: { '@id': 'x' }, 'sysx:mappingValues': { memberElement: ['x'] } };
+        const [first, second] = convertedElements({ content: JSON.stringify([unresolved, resolved]) });
+        expect(first.memberElement).toEqual({ '@ref': 'plannedSuccessProbability' });
+        expect(second.memberElement).toEqual({ '@id': 'x' });
     });
 });

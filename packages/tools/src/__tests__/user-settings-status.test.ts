@@ -50,7 +50,7 @@ describe('changing the compiler setting', () => {
         });
 
         it('refuses a compiler no provider is registered as, and writes nothing', () => {
-            expect(() => applyUserSetting('compiler', 'nope', defaultRegistry)).toThrow(/syside, opensysml/);
+            expect(() => applyUserSetting('compiler', 'nope', defaultRegistry)).toThrow(/syside, syside-free, opensysml/);
             expect(existsSync(userSettingsPath())).toBe(false);
         });
 
@@ -101,7 +101,7 @@ describe('changing the compiler setting', () => {
         });
 
         it('refuses a compiler no provider is registered as', () => {
-            expect(() => applyProjectSetting(project, 'compiler', 'nope', defaultRegistry)).toThrow(/syside, opensysml/);
+            expect(() => applyProjectSetting(project, 'compiler', 'nope', defaultRegistry)).toThrow(/syside, syside-free, opensysml/);
         });
 
         it('removes the compiler it named', () => {

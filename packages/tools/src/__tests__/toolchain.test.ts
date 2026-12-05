@@ -15,7 +15,7 @@ import { createDefaultRegistry } from '../toolchain/default-registry.js';
 import { resolveToolchain, ToolchainNotConfiguredError } from '../toolchain/effective.js';
 import { DEFAULT_COMPILER } from '../toolchain/providers/default-compiler.js';
 import { compileServesValidator, runPackager, runValidator } from '../toolchain/operations.js';
-import { buildSysideInvocation } from '../toolchain/providers/syside.js';
+import { buildSysideInvocation, SYSIDE_FREE } from '../toolchain/providers/syside.js';
 import { buildSysandInvocation } from '../toolchain/providers/sysand.js';
 
 const tempDirs: string[] = [];
@@ -38,9 +38,10 @@ describe('role resolution', () => {
         const effective = resolveToolchain(config(), registry);
         expect(effective.selections).toEqual([
             { role: 'validator', provider: DEFAULT_COMPILER, source: 'default' },
-            { role: 'lowering', provider: DEFAULT_COMPILER, source: 'default' },
+            { role: 'lowering', provider: 'opensysml', source: 'default' },
         ]);
-        expect(effective.lowering).toBe(DEFAULT_COMPILER);
+        expect(DEFAULT_COMPILER).toBe('syside-free');
+        expect(effective.lowering).toBe('opensysml');
         expect(() => effective.packager).toThrow(/Set toolchain\.packager/);
     });
 
@@ -61,6 +62,23 @@ describe('role resolution', () => {
         expect(effective.lowering).toBe('syside');
         expect(effective.selections.find(s => s.role === 'lowering')?.source).toBe('compiler');
         expect(effective.deprecations).toEqual([]);
+    });
+
+    it('pairs SysIDE Free, which cannot lower, with the lowering it names', () => {
+        const registry = createDefaultRegistry();
+        const effective = resolveToolchain(config({ compiler: 'syside-free' }), registry);
+        expect(effective.validator).toBe('syside-free');
+        expect(effective.lowering).toBe('opensysml');
+        expect(effective.selections.find(s => s.role === 'lowering')?.source).toBe('compiler');
+        expect(effective.deprecations).toEqual([]);
+        // Two providers, so the compile's check does not stand in for the validator's.
+        expect(compileServesValidator(config({ compiler: 'syside-free' }), registry)).toBe(false);
+    });
+
+    it('offers the three compilers, each with the name a panel shows', () => {
+        const leaf = createDefaultRegistry().schema().find(l => l.path === 'compiler');
+        expect(leaf?.values).toEqual(['syside', 'syside-free', 'opensysml']);
+        expect(leaf?.valueLabels).toEqual({ 'syside': 'SysIDE Pro', 'syside-free': 'SysIDE Free', 'opensysml': 'OpenSysML' });
     });
 
     it('leaves a role unset when the compiler cannot fill it, and says so', () => {
@@ -154,6 +172,21 @@ describe('provider invocations', () => {
         }), '0.10.3')).toMatchObject({
             args: ['check', '--colour', 'no', '--diagnose', 'all', '/project'],
         });
+    });
+
+    it('runs SysIDE Free from its own executable and settings, never the Pro ones', () => {
+        const proSettings = context({ compiler: 'syside-free', syside: { executable: '/pro/syside', diagnose: 'none' } });
+        if (SYSIDE_FREE.defaultExecutable) {
+            const invocation = buildSysideInvocation(proSettings, '0.11.3', SYSIDE_FREE);
+            expect(invocation.provider).toBe('syside-free');
+            expect(invocation.command).toBe(SYSIDE_FREE.defaultExecutable);
+            expect(invocation.args).toEqual(['check', '--colour', 'no', '--diagnose', 'all', '--warnings-as-errors', '/project']);
+        } else {
+            // No install location of its own: `syside` on PATH may be Pro, so the setting must say.
+            expect(() => buildSysideInvocation(proSettings, '0.11.3', SYSIDE_FREE)).toThrow(/syside-free\.executable/);
+        }
+        expect(buildSysideInvocation(context({ 'syside-free': { executable: '/opt/syside/syside' } }), '0.11.3', SYSIDE_FREE).command)
+            .toBe('/opt/syside/syside');
     });
 
     it('builds a configured sysand invocation', () => {

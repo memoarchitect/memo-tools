@@ -162,6 +162,8 @@ export interface ToolchainSchemaLeaf {
     type: 'string' | 'boolean' | 'enum';
     /** Legal values for `enum`, or for a `string` leaf with a known roster. */
     values?: readonly string[];
+    /** How a panel names each value, where it is not the value itself. */
+    valueLabels?: Readonly<Record<string, string>>;
     description: string;
     /** Provider that owns this leaf; absent for role-selection leaves. */
     provider?: string;
@@ -248,8 +250,17 @@ export interface CompileModelResult {
 export interface ProviderDescriptor<R extends ProviderRunResult = ProviderRunResult> {
     /** Plain string. Never widened into a union type anywhere. */
     id: string;
+    /** How a panel names it, when not by its id (`SysIDE Free`). */
+    label?: string;
     role: ProviderRole;
     capabilities: readonly Capability[];
+    /**
+     * A validator that has no lowering of its own names the one a compiler
+     * setting naming it is paired with, so choosing it as the compiler fills
+     * both roles. Its own check stays the validator; the paired lowering builds
+     * the model and runs its own check too.
+     */
+    lowering?: string;
     /** Config leaves this provider understands, relative to `toolchain`. */
     settingsSchema?: readonly ToolchainSchemaLeaf[];
     probe(context: ProviderContext): Availability;
@@ -371,10 +382,13 @@ export class ProviderRegistry {
             // are the compiler setting spelled out, so they are for the unusual case.
             ...(role === 'package' ? {} : { scope: 'shared' as const, advanced: true }),
         }));
+        const labels = Object.fromEntries(
+            this.descriptors('validator').filter(d => d.label).map(d => [d.id, d.label as string]));
         leaves.push({
             path: COMPILER_SETTING,
             type: 'enum',
             values: this.ids('validator'),
+            ...(Object.keys(labels).length > 0 ? { valueLabels: labels } : {}),
             description:
                 'The stage 1 SysML compiler: sets toolchain.validator and toolchain.lowering together.',
             scope: 'shared',

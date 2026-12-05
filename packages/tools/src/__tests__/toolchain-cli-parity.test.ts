@@ -9,6 +9,7 @@ import { createDefaultRegistry } from '../toolchain/default-registry.js';
 import {
     ToolchainOptionError,
     applyToolchainCliOptions,
+    toolchainOptionFlag,
     toolchainOptionName,
     toolchainOverridesFromCliOptions,
     withToolchainOverrides,
@@ -37,7 +38,7 @@ describe('generated --toolchain.* options', () => {
         applyToolchainCliOptions(command, registry);
         const optionNames = command.options.map(option => option.name());
         expect([...optionNames].sort())
-            .toEqual([...schema.map(toolchainOptionName)].sort());
+            .toEqual([...schema.map(leaf => toolchainOptionFlag(leaf).split(' ')[0].slice(2))].sort());
     });
 
     it('has a leaf for every registered role and for toolchain.compiler', () => {
@@ -57,7 +58,7 @@ describe('generated --toolchain.* options', () => {
 
     // One generated case per leaf.
     for (const leaf of schema) {
-        const flag = `--${toolchainOptionName(leaf)}`;
+        const flag = toolchainOptionFlag(leaf).split(' ')[0];
         const value = sampleValue(leaf);
 
         it(`${flag} parses and lands at toolchain.${leaf.path}`, () => {

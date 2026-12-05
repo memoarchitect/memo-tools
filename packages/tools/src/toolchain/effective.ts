@@ -95,12 +95,15 @@ export function resolveToolchain(
         // to the two roles that split out of it and never to packaging — and
         // only where the registry says that provider can fill the role.
         const offered = role === 'package' ? undefined : alias;
-        const aliased = offered !== undefined && registry.has(role, offered) ? offered : undefined;
+        const aliased = offered === undefined ? undefined
+            : registry.has(role, offered) ? offered
+            : pairedLowering(role, offered, registry);
         if (offered !== undefined && aliased === undefined && explicit === undefined) {
             aliasCannotFill.push(role);
         }
-        const fallback = !namesCompiler && COMPILED_ROLES.includes(role) && registry.has(role, DEFAULT_COMPILER)
-            ? DEFAULT_COMPILER : undefined;
+        const fallback = namesCompiler || !COMPILED_ROLES.includes(role) ? undefined
+            : registry.has(role, DEFAULT_COMPILER) ? DEFAULT_COMPILER
+            : pairedLowering(role, DEFAULT_COMPILER, registry);
         const provider = explicit ?? aliased ?? fallback;
         if (!provider) continue;
         if (!registry.has(role, provider)) {
@@ -132,6 +135,13 @@ export function resolveToolchain(
         selections,
         deprecations,
     };
+}
+
+/** The lowering a validator without one names for its compiler setting (`syside-free` → `opensysml`). */
+function pairedLowering(role: ProviderRole, alias: string, registry: ProviderRegistry): string | undefined {
+    if (role !== 'lowering' || !registry.has('validator', alias)) return undefined;
+    const paired = registry.descriptor('validator', alias).lowering;
+    return paired !== undefined && registry.has('lowering', paired) ? paired : undefined;
 }
 
 function readString(toolchain: ToolchainConfig, key: string): string | undefined {

@@ -50,11 +50,11 @@ describe('memo toolchain probe', () => {
         const packager = probe.roles.find(r => r.role === 'package')!;
         expect(packager.availability).toMatchObject({ available: true, transport: 'in-process' });
         expect(packager.source).not.toBe('unset');
-        // Nothing names a compiler, so the default fills the compiler roles.
-        for (const role of probe.roles.filter(r => r.role !== 'package')) {
-            expect(role.source).toBe('default');
-            expect(role.provider).toBe('opensysml');
-        }
+        // Nothing names a compiler, so the default fills the compiler roles: SysIDE Free checks, OpenSysML lowers.
+        const compiled = probe.roles.filter(r => r.role !== 'package');
+        expect(compiled.map(r => [r.role, r.source, r.provider])).toEqual([
+            ['validator', 'default', 'syside-free'], ['lowering', 'default', 'opensysml'],
+        ]);
     });
 
     it('reports a packager nobody names as not configured, saying what to set', () => {

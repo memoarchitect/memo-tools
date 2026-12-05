@@ -1,7 +1,52 @@
 # Install and Configure SysIDE
 
-SysIDE is Sensmetry's SysML v2 compiler. A project that sets
-`toolchain.compiler: syside` uses it for both roles MEMO needs a compiler for:
+SysIDE is Sensmetry's SysML v2 compiler. MEMO supports two editions of it, and each is a
+choice of `toolchain.compiler`:
+
+| Compiler | Edition | Validator | Lowering (builds the model) |
+| --- | --- | --- | --- |
+| `syside` | SysIDE Pro: the licensed CLI and Python API | `syside check` | SysIDE's Python API |
+| `syside-free` | SysIDE Free: the executable the free Syside Editor installs | `syside check` | [OpenSysML](opensysml.md) |
+
+The rest of this page is about SysIDE Pro, after [SysIDE Free](#syside-free).
+
+## SysIDE Free
+
+The free Syside Editor (a VS Code extension) runs a standalone `syside` executable that
+Sensmetry publishes with each Editor release. Its `check` validates a project, less strictly
+than Pro 1.0 (on one wrong type reference, 0.11.3 reports the reference and 1.0.0 five more), without a licence key of yours: it fetches a free licence from Sensmetry's licence server, so it needs network access. It has no Python API, so it cannot build the model.
+`compiler: syside-free` therefore checks with SysIDE and builds the model with
+OpenSysML, which `npm install` already provides. A model must be accepted by both.
+
+Install it on macOS from the disk image the Editor downloads (a Sensmetry-signed,
+notarized `Syside.app`), and drag it to Applications:
+
+```bash
+curl -LO https://gitlab.com/api/v4/projects/69960816/packages/generic/syside/0.11.3/syside-0.11.3-arm64-osx.dmg
+```
+
+MEMO runs `/Applications/Syside.app/Contents/MacOS/syside` on macOS. Elsewhere it has no
+place of its own (`syside` on `PATH` may be Pro), so name it (Sensmetry publishes
+`linux-glibc.tar.xz` and `windows.zip` builds at the same address). Installing the Editor in
+VS Code fetches the same executable. Name a location for yourself:
+
+```bash
+memo-architect config set compiler syside-free
+memo-architect config set syside-free.executable /path/to/syside
+```
+
+Its settings are Pro's, under `toolchain.syside-free` (`executable`, `configFile`,
+`warningsAsErrors`, `diagnose`). MEMO is tested against SysIDE Free **0.11.3**, whose
+`diagnose: all` is clean on MEMO's own sources.
+
+Sensmetry's terms decide how the free edition may be used; the Editor's help labels
+`check` a Modeler feature. Read [its terms](https://sensmetry.com/terms) before
+relying on it in CI.
+
+## SysIDE Pro
+
+A project that sets `toolchain.compiler: syside` uses SysIDE Pro for both roles MEMO
+needs a compiler for:
 
 | Role | What MEMO runs | Needs |
 | --- | --- |---|

@@ -115,7 +115,11 @@ export interface OpenSysMLConnection {
             /** With `compact`: derived properties are left out except `keepDerived`. */
             omitDerived?: boolean;
             keepDerived?: string[];
-        }): Promise<{ content: string; error?: string; diagnostics: ServiceDiagnostic[] }>;
+        }): Promise<{
+            content: string; error?: string; diagnostics: ServiceDiagnostic[];
+            /** The standard library elements referenced, outside the array; needs `convert_library_references`. */
+            libraryReferences?: { id: string; qualifiedName: string; type: string }[];
+        }>;
     };
     /** Starts an edit of a parsed model: its collected `operations` are applied by `applyEdits`. */
     edit?(modelHash: string): { rename(target: string, newName: string): unknown; readonly operations: readonly unknown[] };
@@ -244,6 +248,7 @@ async function check(context: ProviderContext): Promise<ProviderRunResult> {
 
 export const openSysMLValidatorDescriptor: ValidatorDescriptor = {
     id: OPENSYSML_PROVIDER_ID,
+    label: OPENSYSML_DISPLAY_NAME,
     role: 'validator',
     capabilities: ['check'],
     settingsSchema: SETTINGS_SCHEMA,

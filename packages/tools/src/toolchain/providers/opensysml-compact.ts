@@ -79,3 +79,49 @@ function handled(value: unknown, ids: readonly string[]): unknown {
 export function parseApiJson(text: string): ApiElement[] {
     return text.trimStart().startsWith('{') ? expandCompactApiJson(text) : JSON.parse(text) as ApiElement[];
 }
+
+/** A standard library element the converted model references, as the service names it outside the element array. */
+export interface LibraryReference {
+    id: string;
+    qualifiedName: string;
+    /** The metaclass, as `@type` spells it. */
+    type: string;
+}
+
+/**
+ * The elements of a conversion. A service with `convert_library_references`
+ * names the standard library elements the model references in a table beside
+ * the array rather than in it; each becomes the element the handoff reads such
+ * a reference from (`isLibraryElement`, `qualifiedName`, no owner). One the
+ * array already holds is kept as written.
+ *
+ * A reference the service could not resolve is left out of its property and its
+ * name written under `sysx:mappingValues`; it becomes `{ "@ref": "<name>" }`, the
+ * unresolved reference the handoff reads (a chain onto a calculation's result is
+ * one). A property the service did resolve is kept as written.
+ */
+export function convertedElements(converted: { content: string; libraryReferences?: readonly LibraryReference[] }): ApiElement[] {
+    const elements = parseApiJson(converted.content);
+    for (const element of elements) {
+        const unresolved = element['sysx:mappingValues'] as Record<string, unknown> | undefined;
+        for (const [property, names] of Object.entries(unresolved ?? {})) {
+            if (element[property] != null || !Array.isArray(names) || names.length === 0) continue;
+            const refs = names.map(name => ({ '@ref': String(name) }));
+            (element as Record<string, unknown>)[property] = refs.length === 1 ? refs[0] : refs;
+        }
+    }
+    const references = converted.libraryReferences ?? [];
+    if (references.length === 0) return elements;
+    const present = new Set(elements.map(element => element['@id']));
+    for (const reference of references) {
+        if (present.has(reference.id)) continue;
+        present.add(reference.id);
+        elements.push({
+            '@type': reference.type,
+            '@id': reference.id,
+            ...(reference.qualifiedName ? { qualifiedName: reference.qualifiedName } : {}),
+            isLibraryElement: true,
+        } as ApiElement);
+    }
+    return elements;
+}

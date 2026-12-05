@@ -17,6 +17,12 @@ import type { ProviderRegistry, ToolchainSchemaLeaf } from './registry.js';
 
 /** `toolchain.<provider>.<leaf>` — the option name and the settings path. */
 export function toolchainOptionName(leaf: ToolchainSchemaLeaf): string {
+    // Commander camel-cases a hyphen in a flag (`syside-free` reads as `sysideFree`).
+    return `toolchain.${leaf.path}`.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
+}
+
+/** The flag itself, spelled as the setting is: `toolchain.syside-free.executable`. */
+function toolchainFlagName(leaf: ToolchainSchemaLeaf): string {
     return `toolchain.${leaf.path}`;
 }
 
@@ -25,7 +31,7 @@ export function toolchainOptionFlag(leaf: ToolchainSchemaLeaf): string {
     const placeholder = leaf.type === 'boolean' ? '<true|false>'
         : leaf.type === 'enum' ? `<${(leaf.values ?? []).join('|') || 'value'}>`
             : '<value>';
-    return `--${toolchainOptionName(leaf)} ${placeholder}`;
+    return `--${toolchainFlagName(leaf)} ${placeholder}`;
 }
 
 function optionDescription(leaf: ToolchainSchemaLeaf): string {
@@ -63,13 +69,13 @@ function coerce(leaf: ToolchainSchemaLeaf, raw: string): string | boolean {
         if (raw === 'true') return true;
         if (raw === 'false') return false;
         throw new ToolchainOptionError(
-            `--${toolchainOptionName(leaf)} expects true or false, got "${raw}".`);
+            `--${toolchainFlagName(leaf)} expects true or false, got "${raw}".`);
     }
     if (leaf.type === 'enum' && leaf.values && !leaf.values.includes(raw)) {
         // A role leaf's values are the registered providers, so this message is
         // the live roster and not a copy of one.
         throw new ToolchainOptionError(
-            `--${toolchainOptionName(leaf)} expects one of ${leaf.values.join(', ')}, got "${raw}".`);
+            `--${toolchainFlagName(leaf)} expects one of ${leaf.values.join(', ')}, got "${raw}".`);
     }
     return raw;
 }

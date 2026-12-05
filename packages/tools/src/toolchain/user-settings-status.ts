@@ -125,7 +125,12 @@ export function applyProjectSetting(
 /** What a browser or a command shows: the user's settings and the choices each may take. */
 export interface UserToolchainStatus {
     file: string;
-    settings: (UserSettingReport & { description: string; type: ToolchainSchemaLeaf['type']; values?: readonly string[] })[];
+    settings: (UserSettingReport & {
+        description: string;
+        type: ToolchainSchemaLeaf['type'];
+        values?: readonly string[];
+        valueLabels?: Readonly<Record<string, string>>;
+    })[];
     /** True when the environment variable decides the compiler, so a saved choice is not what runs. */
     compilerFromEnvironment: boolean;
 }
@@ -138,7 +143,8 @@ export function userToolchainStatus(
         file: userSettingsPath(env),
         settings: userSettingReports(registry, commandLine, env, project).map(report => {
             const leaf = leaves.get(report.path)!;
-            return { ...report, description: leaf.description, type: leaf.type, ...(leaf.values ? { values: leaf.values } : {}) };
+            return { ...report, description: leaf.description, type: leaf.type, ...(leaf.values ? { values: leaf.values } : {}),
+                ...(leaf.valueLabels ? { valueLabels: leaf.valueLabels } : {}) };
         }),
         compilerFromEnvironment: Boolean(env[USER_COMPILER_ENV]?.trim()),
     };
