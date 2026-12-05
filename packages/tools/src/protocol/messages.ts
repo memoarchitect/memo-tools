@@ -1662,8 +1662,11 @@ export interface UserPreferencesDTO {
     recentElements?: string[];
     /** The method layers this person hid from the sidebar, by the layer's declared name (`layerRisk`). */
     hiddenLayers?: string[];
-    /** The sidebar groups this person folded: a method axis (`architecture`, `assurance`), `extensions` or a navigation section. */
-    foldedGroups?: string[];
+    /**
+     * The sidebar groups this person opened: a method axis (`architecture`, `assurance`), `guided-pathways` or a navigation
+     * section. Every other group is folded: nothing opens on its own.
+     */
+    openGroups?: string[];
 }
 
 /** What a favorite points at: the model's own id for it, never one Architect makes up. */

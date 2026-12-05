@@ -60,7 +60,7 @@ export function loadUserPreferences(projectRoot: string): UserPreferencesDTO {
     const own = clean({
         role: parsed.role, workspace: parsed.workspace, explorerSplit: parsed.explorerSplit, features: parsed.features,
         featuresOff: parsed.featuresOff, packageFolders: parsed.packageFolders, pathways: parsed.pathways, lastStep: parsed.lastStep, favorites: parsed.favorites, recentViews: parsed.recentViews, recentElements: parsed.recentElements,
-        hiddenLayers: parsed.hiddenLayers, foldedGroups: parsed.foldedGroups,
+        hiddenLayers: parsed.hiddenLayers, openGroups: parsed.openGroups,
     });
     const merged: UserPreferencesDTO = { ...defaults, ...own };
     // Explicit "none" choices are dropped by clean(); a user key that is present still overrides the project.
@@ -85,9 +85,9 @@ function clean(raw: Record<string, unknown>): UserPreferencesDTO {
     if (raw.packageFolders === false) out.packageFolders = false;
     // Pathways is on unless the person switched it off, so only `false` is kept.
     if (raw.pathways === false) out.pathways = false;
-    // The feature ids switched on, the default ones switched off, and the sidebar's hidden layers and folded groups:
+    // The feature ids switched on, the default ones switched off, and the sidebar's hidden layers and open groups:
     // lists of non-empty strings, each once, in the order given.
-    for (const key of ['features', 'featuresOff', 'hiddenLayers', 'foldedGroups'] as const) {
+    for (const key of ['features', 'featuresOff', 'hiddenLayers', 'openGroups'] as const) {
         const list = raw[key];
         if (!Array.isArray(list)) continue;
         const ids = [...new Set(list.filter((id): id is string => typeof id === 'string' && id.trim() !== '').map(id => id.trim()))];
