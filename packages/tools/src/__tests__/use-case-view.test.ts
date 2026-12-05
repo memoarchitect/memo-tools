@@ -101,22 +101,31 @@ describe('the use-case list view', () => {
         ].map(element => [element.id, element])),
         relationships: [edge('realizesUseCase', 'mineFlow', 'mineCase')],
         diagrams: [{ id: 'seq', name: 'seq', viewpointId: 'v', diagramType: 'sd', elementIds: [], auto: false, scenarioIds: ['nominal'] }],
-        registries: { kinds: [{ name: 'UseCase' }, { name: 'ClinicalUseCase', superType: 'UseCase' }, { name: 'OperationalUseCase', superType: 'UseCase' },
+        registries: { kinds: [{ name: 'UseCase', label: 'Use case' }, { name: 'ClinicalUseCase', label: 'Clinical use case', superType: 'UseCase' }, { name: 'OperationalUseCase', label: 'Operational use case', superType: 'UseCase' },
             { name: 'Workflow' }, { name: 'OperationalWorkflow', superType: 'Workflow' }, { name: 'OperativeScenario' }], relationships: [] },
         workspaceMembership: { workspaces: [{ root: 'SYS', scope: 'system', name: 'The system' }, { root: 'OTHER', scope: 'system', name: 'Other' }], definitionOf: {}, unassigned: [],
             membership: { mineCase: ['SYS'], mineFlow: ['SYS'], alt: ['SYS'], nominal: ['SYS'], otherCase: ['OTHER'] } },
     } as unknown as MemoModelDTO;
 
-    it("lists clinical work and the chosen system's own, each with its workflows, scenarios nominal first, and their views", () => {
-        const rows = useCaseListView(model, { workspace: 'SYS' });
-        expect(rows.map(row => [row.group.label, row.useCase.id, row.firstInGroup])).toEqual([['Clinical', 'clinCase', true], ['The system', 'mineCase', true]]);
-        const [flow] = rows[1].workflows;
+    it('folds the use cases into one folder per kind the ontology declares under UseCase, named by its label without the parent\'s word', () => {
+        const folders = useCaseListView(model, { workspace: 'SYS' });
+        expect(folders.map(folder => [folder.label, folder.count, folder.folders.length])).toEqual([['Clinical', 1, 0], ['Operational', 1, 0]]);
+        expect(folders[1].rows.map(row => row.useCase.id)).toEqual(['mineCase']);
+    });
+    it('gives each row its workflows, scenarios nominal first, and their views', () => {
+        const [row] = useCaseListView(model, { workspace: 'SYS' })[1].rows;
+        const [flow] = row.workflows;
         expect(flow.workflow.id).toBe('mineFlow');
         expect(flow.scenarios.map(({ scenario, views }) => [scenario.id, views.map(view => view.id)])).toEqual([['nominal', ['seq']], ['alt', []]]);
-        expect(rows[1].scenarioCount).toBe(2);
+        expect(row.scenarioCount).toBe(2);
     });
-    it('keeps a use case whose scenario matches the search, with its group label', () => {
-        const rows = useCaseListView(model, { workspace: 'SYS', search: 'nomin' });
-        expect(rows.map(row => [row.useCase.id, row.firstInGroup])).toEqual([['mineCase', true]]);
+    it('splits a folder by the system that holds its cases only when no system is chosen', () => {
+        const [, operational] = useCaseListView(model, { workspace: null });
+        expect(operational.rows).toEqual([]);
+        expect(operational.folders.map(folder => [folder.label, folder.rows.map(row => row.useCase.id)])).toEqual([['Other', ['otherCase']], ['The system', ['mineCase']]]);
+    });
+    it('keeps a use case whose scenario matches the search and drops the folders left empty', () => {
+        const folders = useCaseListView(model, { workspace: 'SYS', search: 'nomin' });
+        expect(folders.map(folder => [folder.label, folder.rows.map(row => row.useCase.id)])).toEqual([['Operational', ['mineCase']]]);
     });
 });

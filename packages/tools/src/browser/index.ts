@@ -74,6 +74,6 @@ export { canonicalFunctionId, exchangeItem, exchangeItemDefinitions, functionalC
 export { operationalCatalog, operationalChildren, operationalConforms, operationalTree, operationalWorkLevel, includedUseCases, workflowCases, wouldIncludeCycle } from '../model/operational-work.js';
 export type { OperationalTree, OperationalTreeKinds, OperationalWriteContext, OperationalWorkLevel } from '../model/operational-work.js';
 export { groupUseCases, useCaseListView } from '../model/use-case-view.js';
-export type { UseCaseEntry, UseCaseGroup, UseCaseListRow } from '../model/use-case-view.js';
+export type { UseCaseEntry, UseCaseFolder, UseCaseGroup, UseCaseListRow } from '../model/use-case-view.js';
 export { enumLiteralOf, enumLiteralValue, kindAttributes, type OfferedAttribute } from '../model/kind-attributes.js';
 export { textualName } from '../stage2/sysml-names.js';

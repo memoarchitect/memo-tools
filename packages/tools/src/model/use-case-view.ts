@@ -98,35 +98,51 @@ export function groupUseCases(
 export interface UseCaseListRow {
     useCase: MemoElement;
     depth: number;
+    /** The folder the row is drawn in. */
     group: { id: string; label: string | undefined };
-    /** True on the first row of its group: the group's label is drawn above it. */
+    /** True on the first row of its folder. */
     firstInGroup: boolean;
     workflows: { workflow: MemoElement; scenarios: { scenario: MemoElement; views: DiagramDTO[] }[] }[];
     /** Scenarios under the use case, across its workflows. */
     scenarioCount: number;
 }
 
+/** A folder of the list: one kind of use case the ontology declares, or the system that holds some of them. */
+export interface UseCaseFolder {
+    id: string;
+    /** The ontology's word for what the folder holds ("Clinical use case"), or the system's name. */
+    label: string;
+    /** The use cases in the folder and its sub-folders. */
+    count: number;
+    rows: UseCaseListRow[];
+    folders: UseCaseFolder[];
+}
+
+const USE_CASE = 'UseCase';
+
 /**
- * The use cases to list for `workspace` (null: the whole model), grouped and nested, each with its workflows and
- * their scenarios, nominal first. `search` keeps a use case when it, a workflow or a scenario matches by name or kind.
- * `levelLabel` is the method's word for a level (Guided Pathways' task labels).
+ * The use cases to list for `workspace` (null: the whole model), in folders the ontology gives: one per kind of use
+ * case it declares directly under UseCase (Clinical use case, Operational use case, and any an extension adds), named
+ * by the kind's label, in the ontology's order. In a folder a use case nests under the one that includes it. With no
+ * system chosen, a folder splits by the system that holds its cases; with one chosen, it does not repeat it. Each row
+ * carries its workflows and their scenarios, nominal first, with their views. `search` keeps a use case when it, a
+ * workflow or a scenario matches by name or kind, and drops a folder left empty.
  */
-export function useCaseListView(model: MemoModelDTO, options: {
-    workspace: string | null; search?: string; levelLabel?: (level: OperationalLevel) => string;
-}): UseCaseListRow[] {
-    const { workspace, search = '', levelLabel } = options;
+export function useCaseListView(model: MemoModelDTO, options: { workspace: string | null; search?: string }): UseCaseFolder[] {
+    const { workspace, search = '' } = options;
     const tree = operationalTree(model, { level: 'operational', workspace });
+    const kinds = model.registries?.kinds ?? [];
     const inScope = (id: string) => operationalWorkLevel(model, id) === 'clinical'
         || !workspace || !!model.workspaceMembership?.membership[id]?.includes(workspace);
-    const ids = operationalCatalog(model, 'UseCase').map(element => element.id).filter(inScope);
-    const groups = groupUseCases(ids, model.relationships.filter(edge => edge.type === 'includesStep'),
-        model.workspaceMembership, id => model.elements[id]?.name ?? id, id => model.operationalLevels?.[id] ?? operationalWorkLevel(model, id), levelLabel);
+    const ids = operationalCatalog(model, USE_CASE).map(element => element.id).filter(inScope);
     const query = search.trim().toLowerCase();
     const matches = (element: MemoElement) => !query || element.name.toLowerCase().includes(query) || element.kind.toLowerCase().includes(query);
-    const ofKind = (ids: readonly string[], kind: string) => ids.filter(id => operationalConforms(model, id, kind)).map(id => model.elements[id]);
-    const rows: UseCaseListRow[] = [];
-    for (const group of groups) {
-        for (const entry of group.entries) {
+    const ofKind = (list: readonly string[], kind: string) => list.filter(id => operationalConforms(model, id, kind)).map(id => model.elements[id]);
+    const nameOf = (id: string) => model.elements[id]?.name ?? id;
+
+    const rowsOf = (entries: readonly UseCaseEntry[], group: { id: string; label: string | undefined }): UseCaseListRow[] => {
+        const rows: UseCaseListRow[] = [];
+        for (const entry of entries) {
             const useCase = model.elements[entry.id];
             if (!useCase) continue;
             const workflows = ofKind(tree.children.get(useCase.id) ?? [], 'Workflow').map(workflow => ({
@@ -137,13 +153,49 @@ export function useCaseListView(model: MemoModelDTO, options: {
                     views: (model.diagrams ?? []).filter(diagram => diagram.scenarioIds?.includes(scenario.id)),
                 })),
             }));
-            const row: UseCaseListRow = {
-                useCase, depth: entry.depth, group: { id: group.id, label: group.label }, firstInGroup: false, workflows,
-                scenarioCount: workflows.reduce((total, { scenarios }) => total + scenarios.length, 0),
-            };
-            if (matches(useCase) || workflows.some(({ workflow, scenarios }) => matches(workflow) || scenarios.some(({ scenario }) => matches(scenario)))) rows.push(row);
+            if (!(matches(useCase) || workflows.some(({ workflow, scenarios }) => matches(workflow) || scenarios.some(({ scenario }) => matches(scenario))))) continue;
+            rows.push({ useCase, depth: entry.depth, group, firstInGroup: rows.length === 0, workflows,
+                scenarioCount: workflows.reduce((total, { scenarios }) => total + scenarios.length, 0) });
         }
+        return rows;
+    };
+    const countOf = (folder: Omit<UseCaseFolder, 'count'>): number => folder.rows.length + folder.folders.reduce((total, sub) => total + countOf(sub), 0);
+    const folderOf = (id: string, label: string, members: readonly string[]): UseCaseFolder | undefined => {
+        const inside = new Set(members);
+        const includes = model.relationships.filter(edge => edge.type === 'includesStep' && inside.has(edge.sourceId) && inside.has(edge.targetId));
+        // A chosen system is not repeated as a folder: its cases are listed straight in the kind's folder.
+        const groups = groupUseCases(members, includes, workspace ? undefined : model.workspaceMembership, nameOf);
+        const split = groups.length > 1 || groups.some(group => group.label);
+        const folder = split
+            ? { id, label, rows: [], folders: groups.flatMap(group => {
+                const rows = rowsOf(group.entries, { id: `${id}/${group.id}`, label: group.label });
+                return rows.length ? [{ id: `${id}/${group.id}`, label: group.label ?? label, rows, folders: [], count: rows.length }] : [];
+            }) }
+            : { id, label, rows: rowsOf(groups[0]?.entries ?? [], { id, label }), folders: [] };
+        const count = countOf(folder);
+        return count > 0 ? { ...folder, count } : undefined;
+    };
+
+    // The kinds the ontology declares directly under UseCase, in its order; a case none of them takes keeps UseCase's.
+    const folderKinds = kinds.filter(kind => kind.superType === USE_CASE);
+    // The list is of use cases already: a folder drops the parent's word ("Clinical use case" → "Clinical").
+    const parentLabel = (kinds.find(kind => kind.name === USE_CASE)?.label || USE_CASE.replace(/(?<=[a-z])(?=[A-Z])/g, ' ')).toLowerCase();
+    const short = (label: string) => {
+        const lower = label.toLowerCase();
+        const cut = lower.endsWith(` ${parentLabel}`) ? label.slice(0, -parentLabel.length - 1).trim() : label;
+        return cut || label;
+    };
+    const placed = new Set<string>();
+    const folders: UseCaseFolder[] = [];
+    for (const kind of folderKinds) {
+        const members = ids.filter(id => !placed.has(id) && operationalConforms(model, id, kind.name));
+        members.forEach(id => placed.add(id));
+        const folder = folderOf(`kind:${kind.name}`, short(kind.label || kind.name), members);
+        if (folder) folders.push(folder);
     }
-    // A search can drop a group's first row: the label goes on the first row left.
-    return rows.map((row, index) => ({ ...row, firstInGroup: index === 0 || rows[index - 1].group.id !== row.group.id }));
+    const rest = ids.filter(id => !placed.has(id));
+    const restLabel = kinds.find(kind => kind.name === USE_CASE)?.label || USE_CASE;
+    const restFolder = folderOf(`kind:${USE_CASE}`, restLabel, rest);
+    if (restFolder) folders.push(restFolder);
+    return folders;
 }
