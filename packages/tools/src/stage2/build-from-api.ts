@@ -349,9 +349,12 @@ class ElementBuilder {
         if (usage.isVariation === true) attributes.isVariation = 'true';
         // A `ref` usage names something held elsewhere and owns nothing (a virtual system's members). The language
         // derives `isReference` as `not isComposite`. SysIDE writes `isComposite: true` on an owned part and leaves the
-        // flag out on a `ref part` (measured), so a part usage without it is a reference.
+        // flag out on a `ref part` (measured), so a part usage without it is a reference. A variant leaves it out too,
+        // but it is held through its variation's VariantMembership, not referred to.
+        const membership = (usage.owningRelationship as { '@id': string } | undefined)?.['@id'];
+        const variant = membership ? this.api.element(membership)?.['@type'] === 'VariantMembership' : false;
         if (usage.isReference === true || usage.isComposite === false
-            || (construct === 'part' && usage['@type'] === 'PartUsage' && usage.isComposite !== true)) attributes.isReference = 'true';
+            || (construct === 'part' && usage['@type'] === 'PartUsage' && usage.isComposite !== true && !variant)) attributes.isReference = 'true';
         if (construct === 'view') Object.assign(attributes, this.exposes(usage));
         Object.assign(attributes, this.viewMetadata(usage));
 
