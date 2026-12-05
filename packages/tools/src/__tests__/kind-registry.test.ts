@@ -148,6 +148,20 @@ describe('KindRegistry', () => {
         expect(record.B.sysmlConstruct).toBe('requirement def');
     });
 
+    it('gives a subtype the extension of the nearest supertype that has one', () => {
+        const registry = new KindRegistry();
+        const ros = { name: 'ros', label: 'ROS 2' };
+        registry.register({ name: 'SoftwarePort', label: 'Software port', layer: 'logical', sysmlConstruct: 'port def' });
+        registry.register({ name: 'RosPublisher', label: 'ROS publisher', layer: 'logical', sysmlConstruct: 'port def', superType: 'SoftwarePort', extension: ros });
+        registry.register({ name: 'PumpRosPublisher', label: 'A', layer: 'logical', sysmlConstruct: 'port def', superType: 'p::RosPublisher' });
+        registry.register({ name: 'PumpEdgePublisher', label: 'B', layer: 'logical', sysmlConstruct: 'port def', superType: 'PumpRosPublisher' });
+
+        const dto = new Map(registry.toDefinitionDTOs().map(kind => [kind.name, kind]));
+        expect(dto.get('PumpEdgePublisher')?.extension).toEqual(ros);
+        expect(dto.get('PumpRosPublisher')?.extension).toEqual(ros);
+        expect(dto.get('SoftwarePort')?.extension).toBeUndefined();
+    });
+
     it('lists kind names', () => {
         const registry = new KindRegistry();
         registry.register({ name: 'X', label: 'X', layer: 'l', sysmlConstruct: 'part def' });

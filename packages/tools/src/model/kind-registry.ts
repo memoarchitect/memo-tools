@@ -395,6 +395,21 @@ export class KindRegistry {
         return undefined;
     }
 
+    /**
+     * The extension a kind belongs to: its own, else the nearest supertype's along the primary
+     * specialization chain. A project's `PumpEdgePublisher specializes PumpRosPublisher specializes
+     * RosPublisher` is a ROS 2 kind, though only `RosPublisher` is declared in the extension.
+     */
+    extensionOf(name: string): { name: string; label: string } | undefined {
+        const seen = new Set<string>();
+        for (let current = this.kinds.get(name); current && !seen.has(current.name);
+            current = current.superType ? this.kinds.get(current.superType.split('::').pop()!) : undefined) {
+            seen.add(current.name);
+            if (current.extension) return current.extension;
+        }
+        return undefined;
+    }
+
     toDefinitionDTOs(): KindDefinitionDTO[] {
         return Array.from(this.kinds.values()).map(entry => ({
             name: entry.name,
@@ -406,7 +421,7 @@ export class KindRegistry {
             isAbstract: entry.isAbstract,
             namespace: entry.namespace,
             origin: entry.origin ?? 'ontology',
-            ...(entry.extension ? { extension: entry.extension } : {}),
+            ...(this.extensionOf(entry.name) ? { extension: this.extensionOf(entry.name) } : {}),
             ...(this.colorOf(entry.name) ? { color: this.colorOf(entry.name) } : {}),
             ...(entry.attributes?.length ? { attributes: entry.attributes } : {}),
         }));
