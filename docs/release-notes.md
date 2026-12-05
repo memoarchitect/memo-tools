@@ -4,9 +4,8 @@ Versioned under [semantic versioning](https://semver.org/). Before 1.0 a breakin
 
 ## Unreleased
 
-- **Changed.** The default compiler, used when no project, user setting, environment variable or flag names one, is SysIDE Free (`syside-free`), not OpenSysML: it checks the model and OpenSysML builds it. Off macOS, set `toolchain.syside-free.executable`. With a SysIDE licence, name `syside` (SysIDE Pro), which is much faster.
+- **Changed.** The default compiler, used when no project, user setting, environment variable or flag names one, is SysIDE Pro (`syside`) where it is installed, and OpenSysML otherwise. Architect's Compiler control names the two SysIDE Pro and OpenSysML.
 - **Changed.** OpenSysML 0.13.0, from 0.10.0. Since 0.11.0 the service names the standard-library elements a model references beside the API JSON rather than in it; MEMO reads them there, so quantity kinds, `start`/`done` successions and realizations that reference the library resolve as before. A decision's `else` branch keeps its `[else]` label, now that the service writes the decision in as its source, and a feature the service leaves unresolved by name (a chain onto a calculation's result, as in `ScenarioSuccess`) is read again, so the roll-up calculations give the same numbers as before.
-- **Added.** A third compiler choice, `syside-free`: SysIDE Free, the executable the free Syside Editor installs (on macOS `/Applications/Syside.app`), checks the model, and OpenSysML builds it. `syside` is SysIDE Pro. Architect's Compiler control names the three SysIDE Pro, SysIDE Free and OpenSysML.
 - **Added.** The change impact report lists each removed relationship with its two ends (`removedLinks`), which a drawing can no longer mark. Architect: change marks read Added, Changed, Affected and Holds a change; the Realization read view draws, filters, marks and exports like the other read views; saving a used definition asks only for an attribute its usages inherit, listing each user as a link; a downloaded diagram carries only the styles it uses.
 
 ## 0.25.0

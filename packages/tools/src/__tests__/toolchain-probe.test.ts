@@ -9,6 +9,7 @@ import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:f
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { defaultCompiler } from '../toolchain/effective.js';
 import { createDefaultRegistry } from '../toolchain/default-registry.js';
 import { formatProbeLine, effectiveConfigReport, probeToolchain } from '../toolchain/operations.js';
 import { whichExecutable } from '../toolchain/process.js';
@@ -50,11 +51,11 @@ describe('memo toolchain probe', () => {
         const packager = probe.roles.find(r => r.role === 'package')!;
         expect(packager.availability).toMatchObject({ available: true, transport: 'in-process' });
         expect(packager.source).not.toBe('unset');
-        // Nothing names a compiler, so the default fills the compiler roles: SysIDE Free checks, OpenSysML lowers.
-        const compiled = probe.roles.filter(r => r.role !== 'package');
-        expect(compiled.map(r => [r.role, r.source, r.provider])).toEqual([
-            ['validator', 'default', 'syside-free'], ['lowering', 'default', 'opensysml'],
-        ]);
+        // Nothing names a compiler, so the default fills the compiler roles.
+        for (const role of probe.roles.filter(r => r.role !== 'package')) {
+            expect(role.source).toBe('default');
+            expect(role.provider).toBe(defaultCompiler(undefined, registry));
+        }
     });
 
     it('reports a packager nobody names as not configured, saying what to set', () => {

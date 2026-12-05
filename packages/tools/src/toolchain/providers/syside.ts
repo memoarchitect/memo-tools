@@ -1,11 +1,5 @@
 // ─── Adapter: Syside CLI ─────────────────────────────────────────────────────
 //
-// Two editions, one adapter. SysIDE Pro (`syside`) is the licensed CLI that
-// ships with SysIDE's Python API, so it also lowers (`syside-lowering.ts`).
-// SysIDE Free (`syside-free`) is the executable the free Syside Editor installs
-// (on macOS, `/Applications/Syside.app`): the same `check`, no Python API, so
-// the model is built by the edition's `lowering` (OpenSysML).
-//
 // The best validator available today: full semantic validation, 151 stable
 // rule codes, absolute paths and full ranges. It cannot emit IR (`syside` 0.10 and 1.0
 // exposes only check/format/rule/viz/table), so it fills the validator role and
@@ -19,7 +13,6 @@
 
 import { captureToolInvocation, probeVersion, resolveExecutable, resolveProjectPath, whichExecutable } from '../process.js';
 import type { Diagnostic, DiagnosticSeverity } from '../diagnostic.js';
-import { MissingToolError } from '../registry.js';
 import type {
     Availability,
     ProviderContext,
@@ -30,42 +23,8 @@ import type {
 } from '../registry.js';
 import { providerSettings } from '../effective.js';
 
-import { OPENSYSML_PROVIDER_ID } from './opensysml-names.js';
-
-/** The one place this string is written: SysIDE Pro. */
+/** The one place this string is written. */
 export const SYSIDE_PROVIDER_ID = 'syside';
-/** SysIDE Free, the executable the free Syside Editor installs. */
-export const SYSIDE_FREE_PROVIDER_ID = 'syside-free';
-
-/** What differs between the editions; everything else is the one adapter below. */
-export interface SysideEdition {
-    id: string;
-    label: string;
-    /**
-     * The executable when `toolchain.<id>.executable` is unset. None where the
-     * edition has no install location of its own: `syside` on PATH may be the
-     * other edition, so the setting must say.
-     */
-    defaultExecutable?: string;
-    /** The lowering a compiler setting naming this edition pairs it with, when it cannot lower itself. */
-    lowering?: string;
-}
-
-export const SYSIDE_PRO: SysideEdition = {
-    id: SYSIDE_PROVIDER_ID,
-    label: 'SysIDE Pro',
-    defaultExecutable: 'syside',
-};
-
-/** Where the free edition's disk image installs it; elsewhere it has no fixed place. */
-const FREE_APP_EXECUTABLE = '/Applications/Syside.app/Contents/MacOS/syside';
-
-export const SYSIDE_FREE: SysideEdition = {
-    id: SYSIDE_FREE_PROVIDER_ID,
-    label: 'SysIDE Free',
-    ...(process.platform === 'darwin' ? { defaultExecutable: FREE_APP_EXECUTABLE } : {}),
-    lowering: OPENSYSML_PROVIDER_ID,
-};
 
 export interface SysideToolConfig {
     /** Executable name or path. Defaults to `syside` on PATH. */
@@ -80,48 +39,38 @@ export interface SysideToolConfig {
 
 const DIAGNOSE_SCOPES = ['all', 'external', 'project', 'none'] as const;
 
-function settingsSchema(edition: SysideEdition): readonly ToolchainSchemaLeaf[] {
-    const id = edition.id;
-    return [
-        {
-            path: `${id}.executable`,
-            type: 'string',
-            scope: 'user',
-            advanced: true,
-            description: edition.defaultExecutable === undefined
-                ? 'Executable path. Required on this platform.'
-                : `Executable name or path. Defaults to \`${edition.defaultExecutable}\`${edition.defaultExecutable.includes('/') ? '' : ' on PATH'}.`,
-        },
-        {
-            path: `${id}.configFile`,
-            type: 'string',
-            description: `Path to a syside.toml, relative to the project directory.`,
-        },
-        {
-            path: `${id}.warningsAsErrors`,
-            type: 'boolean',
-            description: 'Treat warnings as errors. Defaults to true.',
-        },
-        {
-            path: `${id}.diagnose`,
-            type: 'enum',
-            values: DIAGNOSE_SCOPES,
-            description: 'Validation scope. Defaults to all, and to project for SysIDE 1.0 and later, whose `all` also fails its own bundled standard library.',
-        },
-    ];
+const SETTINGS_SCHEMA: readonly ToolchainSchemaLeaf[] = [
+    {
+        path: `${SYSIDE_PROVIDER_ID}.executable`,
+        type: 'string',
+        scope: 'user',
+        advanced: true,
+        description: `Executable name or path. Defaults to \`${SYSIDE_PROVIDER_ID}\` on PATH.`,
+    },
+    {
+        path: `${SYSIDE_PROVIDER_ID}.configFile`,
+        type: 'string',
+        description: `Path to a ${SYSIDE_PROVIDER_ID}.toml, relative to the project directory.`,
+    },
+    {
+        path: `${SYSIDE_PROVIDER_ID}.warningsAsErrors`,
+        type: 'boolean',
+        description: 'Treat warnings as errors. Defaults to true.',
+    },
+    {
+        path: `${SYSIDE_PROVIDER_ID}.diagnose`,
+        type: 'enum',
+        values: DIAGNOSE_SCOPES,
+        description: 'Validation scope. Defaults to all, and to project for SysIDE 1.0 and later, whose `all` also fails its own bundled standard library.',
+    },
+];
+
+function settings(context: ProviderContext): SysideToolConfig {
+    return providerSettings<SysideToolConfig>(context.config, SYSIDE_PROVIDER_ID) ?? {};
 }
 
-function settings(context: ProviderContext, edition: SysideEdition): SysideToolConfig {
-    return providerSettings<SysideToolConfig>(context.config, edition.id) ?? {};
-}
-
-function command(context: ProviderContext, edition: SysideEdition): string {
-    const configured = settings(context, edition).executable;
-    if (configured === undefined && edition.defaultExecutable === undefined) {
-        throw new MissingToolError(edition.id, 'syside',
-            `${edition.label} has no install location on ${process.platform}; set toolchain.${edition.id}.executable to its path`);
-    }
-    return resolveExecutable(configured, edition.defaultExecutable ?? '', context.projectDir);
+function command(context: ProviderContext): string {
+    return resolveExecutable(settings(context).executable, SYSIDE_PROVIDER_ID, context.projectDir);
 }
 
 /**
@@ -140,10 +89,9 @@ export function defaultDiagnoseScope(version: string | undefined): 'all' | 'proj
 /** `version` is the installed SysIDE's, read from the executable when not given. */
 export function buildSysideInvocation(
     context: ProviderContext,
-    version: string | undefined = cachedVersion(command(context, SYSIDE_PRO)),
-    edition: SysideEdition = SYSIDE_PRO,
+    version: string | undefined = cachedVersion(command(context)),
 ): ToolInvocation {
-    const tool = settings(context, edition);
+    const tool = settings(context);
     const scope = tool.diagnose ?? defaultDiagnoseScope(version);
     const args = ['check', '--colour', 'no', '--diagnose', scope];
     if (tool.configFile) args.push('--config', resolveProjectPath(tool.configFile, context.projectDir));
@@ -158,7 +106,7 @@ export function buildSysideInvocation(
     // what makes a conformance count comparable across providers.
     if (context.files && context.files.length > 0) args.push(...[...context.files].sort());
     else args.push(context.projectDir);
-    return { command: command(context, edition), args, provider: edition.id };
+    return { command: command(context), args, provider: SYSIDE_PROVIDER_ID };
 }
 
 /**
@@ -212,7 +160,7 @@ function toSeverity(raw: string): DiagnosticSeverity {
     }
 }
 
-export function parseSysideDiagnostics(output: string, version?: string, provider: string = SYSIDE_PROVIDER_ID): Diagnostic[] {
+export function parseSysideDiagnostics(output: string, version?: string): Diagnostic[] {
     const diagnostics: Diagnostic[] = [];
     const lines = output.split('\n');
     for (let i = 0; i < lines.length; i += 1) {
@@ -233,7 +181,7 @@ export function parseSysideDiagnostics(output: string, version?: string, provide
         }
         diagnostics.push({
             domain: 'sysml',
-            provider,
+            provider: SYSIDE_PROVIDER_ID,
             providerVersion: version,
             severity: toSeverity(severity),
             message,
@@ -245,28 +193,20 @@ export function parseSysideDiagnostics(output: string, version?: string, provide
     return diagnostics;
 }
 
-function sysideValidator(edition: SysideEdition): ValidatorDescriptor {
-    return {
-    id: edition.id,
+export const sysideValidatorDescriptor: ValidatorDescriptor = {
+    id: SYSIDE_PROVIDER_ID,
+    label: 'SysIDE Pro',
     role: 'validator',
     // No `emit-ir`: neither `syside` 0.10 nor 1.0 has an AST, semantic-model or IR export.
     capabilities: ['check', 'format'],
-    label: edition.label,
-    ...(edition.lowering ? { lowering: edition.lowering } : {}),
-    settingsSchema: settingsSchema(edition),
+    settingsSchema: SETTINGS_SCHEMA,
     probe(context: ProviderContext): Availability {
-        let named: string;
-        try {
-            named = command(context, edition);
-        } catch (error) {
-            return { available: false, transport: 'process', detail: error instanceof Error ? error.message : String(error) };
-        }
-        const executable = whichExecutable(named);
+        const executable = whichExecutable(command(context));
         if (!executable) {
             return {
                 available: false,
                 transport: 'process',
-                detail: `"${command(context, edition)}" was not found on PATH.`,
+                detail: `"${command(context)}" was not found on PATH.`,
             };
         }
         return {
@@ -278,15 +218,15 @@ function sysideValidator(edition: SysideEdition): ValidatorDescriptor {
     },
     create(context: ProviderContext) {
         return {
-            id: edition.id,
+            id: SYSIDE_PROVIDER_ID,
             role: 'validator' as const,
             transport: 'process' as const,
-            invocation: () => buildSysideInvocation(context, cachedVersion(command(context, edition)), edition),
+            invocation: () => buildSysideInvocation(context),
             async run(): Promise<ProviderRunResult> {
-                const invocation = buildSysideInvocation(context, cachedVersion(command(context, edition)), edition);
+                const invocation = buildSysideInvocation(context);
                 const result = captureToolInvocation(invocation, context.projectDir);
                 const version = cachedVersion(invocation.command);
-                const diagnostics = parseSysideDiagnostics(`${result.stdout}\n${result.stderr}`, version, edition.id);
+                const diagnostics = parseSysideDiagnostics(`${result.stdout}\n${result.stderr}`, version);
                 // A non-zero exit that parsed into nothing is a refusal we do
                 // not understand — a licence check, an unreadable path. Report
                 // it rather than record a rejection with no stated reason.
@@ -294,16 +234,16 @@ function sysideValidator(edition: SysideEdition): ValidatorDescriptor {
                     const detail = `${result.stderr}\n${result.stdout}`.trim();
                     diagnostics.push({
                         domain: 'sysml',
-                        provider: edition.id,
+                        provider: SYSIDE_PROVIDER_ID,
                         providerVersion: version,
                         severity: 'error',
                         message:
-                            `${edition.id} exited with status ${result.status ?? 'unknown'} `
+                            `${SYSIDE_PROVIDER_ID} exited with status ${result.status ?? 'unknown'} `
                             + `and reported no diagnostics.${detail ? ` Output: ${detail}` : ''}`,
                     });
                 }
                 return {
-                    provider: edition.id,
+                    provider: SYSIDE_PROVIDER_ID,
                     providerVersion: version,
                     transport: 'process',
                     accepted: result.status === 0,
@@ -314,7 +254,3 @@ function sysideValidator(edition: SysideEdition): ValidatorDescriptor {
         };
     },
 };
-}
-
-export const sysideValidatorDescriptor: ValidatorDescriptor = sysideValidator(SYSIDE_PRO);
-export const sysideFreeValidatorDescriptor: ValidatorDescriptor = sysideValidator(SYSIDE_FREE);

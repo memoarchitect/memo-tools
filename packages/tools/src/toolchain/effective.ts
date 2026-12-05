@@ -12,10 +12,11 @@ import {
     COMPILER_SETTING,
     PROVIDER_ROLES,
     ROLE_SETTING,
+    type ProviderContext,
     type ProviderRegistry,
     type ProviderRole,
 } from './registry.js';
-import { DEFAULT_COMPILER } from './providers/default-compiler.js';
+import { DEFAULT_COMPILERS } from './providers/default-compiler.js';
 
 /** The roles the compiler setting fills, so the default applies to them and never to packaging. */
 const COMPILED_ROLES: readonly ProviderRole[] = ['validator', 'lowering'];
@@ -30,7 +31,7 @@ export interface RoleSelection {
 export interface EffectiveToolchain {
     /**
      * The provider of each role, as the settings name it. The validator and the
-     * lowering default to `DEFAULT_COMPILER`; reading a packager the settings
+     * lowering default to the first of `DEFAULT_COMPILERS` that is there; reading a packager the settings
      * leave unset throws `ToolchainNotConfiguredError`.
      */
     readonly validator: string;
@@ -66,8 +67,8 @@ export class ToolchainNotConfiguredError extends Error {
 /**
  * Resolve every role from the settings.
  *
- * Precedence is the role's own key, then `toolchain.compiler`, then
- * `DEFAULT_COMPILER` for the roles it fills. Packaging has no default: a
+ * Precedence is the role's own key, then `toolchain.compiler`, then the
+ * default compiler (`defaultCompiler`) for the roles it fills. Packaging has no default: a
  * packager nobody names is unconfigured, and reading it is an error.
  *
  * The alias fills both roles that split out of it — but only where the named
@@ -95,15 +96,13 @@ export function resolveToolchain(
         // to the two roles that split out of it and never to packaging — and
         // only where the registry says that provider can fill the role.
         const offered = role === 'package' ? undefined : alias;
-        const aliased = offered === undefined ? undefined
-            : registry.has(role, offered) ? offered
-            : pairedLowering(role, offered, registry);
+        const aliased = offered !== undefined && registry.has(role, offered) ? offered : undefined;
         if (offered !== undefined && aliased === undefined && explicit === undefined) {
             aliasCannotFill.push(role);
         }
-        const fallback = namesCompiler || !COMPILED_ROLES.includes(role) ? undefined
-            : registry.has(role, DEFAULT_COMPILER) ? DEFAULT_COMPILER
-            : pairedLowering(role, DEFAULT_COMPILER, registry);
+        const fallbackCompiler = namesCompiler ? undefined : defaultCompiler(config, registry);
+        const fallback = fallbackCompiler !== undefined && COMPILED_ROLES.includes(role) && registry.has(role, fallbackCompiler)
+            ? fallbackCompiler : undefined;
         const provider = explicit ?? aliased ?? fallback;
         if (!provider) continue;
         if (!registry.has(role, provider)) {
@@ -137,11 +136,24 @@ export function resolveToolchain(
     };
 }
 
-/** The lowering a validator without one names for its compiler setting (`syside-free` → `opensysml`). */
-function pairedLowering(role: ProviderRole, alias: string, registry: ProviderRegistry): string | undefined {
-    if (role !== 'lowering' || !registry.has('validator', alias)) return undefined;
-    const paired = registry.descriptor('validator', alias).lowering;
-    return paired !== undefined && registry.has('lowering', paired) ? paired : undefined;
+const chosenDefault = new WeakMap<ProviderRegistry, string | undefined>();
+
+/**
+ * The compiler that runs when nothing names one: the first of
+ * `DEFAULT_COMPILERS` whose validator and lowering both report themselves
+ * available, else the last, unasked. Asked once per registry, since what is
+ * installed does not change while a process runs.
+ */
+export function defaultCompiler(config: MEMOConfig | undefined, registry: ProviderRegistry): string | undefined {
+    if (chosenDefault.has(registry)) return chosenDefault.get(registry);
+    const offered = DEFAULT_COMPILERS.filter(id => COMPILED_ROLES.every(role => registry.has(role, id)));
+    const context = { config: config ?? { modelName: '' }, projectDir: process.cwd() } as ProviderContext;
+    const present = (id: string) => COMPILED_ROLES.every(role => {
+        try { return registry.descriptor(role, id).probe(context).available; } catch { return false; }
+    });
+    const chosen = offered.slice(0, -1).find(present) ?? offered.at(-1);
+    chosenDefault.set(registry, chosen);
+    return chosen;
 }
 
 function readString(toolchain: ToolchainConfig, key: string): string | undefined {

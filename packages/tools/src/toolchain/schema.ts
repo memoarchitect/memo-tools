@@ -17,11 +17,11 @@ import type { ProviderRegistry, ToolchainSchemaLeaf } from './registry.js';
 
 /** `toolchain.<provider>.<leaf>` — the option name and the settings path. */
 export function toolchainOptionName(leaf: ToolchainSchemaLeaf): string {
-    // Commander camel-cases a hyphen in a flag (`syside-free` reads as `sysideFree`).
+    // Commander camel-cases a hyphen in a flag (`my-tool` reads as `myTool`).
     return `toolchain.${leaf.path}`.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
 }
 
-/** The flag itself, spelled as the setting is: `toolchain.syside-free.executable`. */
+/** The flag itself, spelled as the setting is: `toolchain.my-tool.executable`. */
 function toolchainFlagName(leaf: ToolchainSchemaLeaf): string {
     return `toolchain.${leaf.path}`;
 }

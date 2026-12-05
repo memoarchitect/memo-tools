@@ -16,7 +16,7 @@ import { mergeToolchain } from '../model/toolchain-merge.js';
 import { USER_COMPILER_ENV, userToolchain } from '../model/user-settings.js';
 import { defaultRegistry } from '../toolchain/default-registry.js';
 import { resolveToolchain, ToolchainNotConfiguredError } from '../toolchain/effective.js';
-import { DEFAULT_COMPILER } from '../toolchain/providers/default-compiler.js';
+import { defaultCompiler } from '../toolchain/effective.js';
 import { ProjectNamesUserSettingError } from '../toolchain/ownership.js';
 
 describe('mergeToolchain', () => {
@@ -54,7 +54,6 @@ describe('the layers a command sees', () => {
         delete process.env[USER_COMPILER_ENV];
     };
     const lowering = (dir: string): string => resolveToolchain(loadProjectSettings(dir), defaultRegistry).lowering;
-    const validator = (dir: string): string => resolveToolchain(loadProjectSettings(dir), defaultRegistry).validator;
 
     it('a project that names nothing runs under the user\'s compiler', () => {
         user('toolchain:\n  compiler: syside\n');
@@ -62,8 +61,7 @@ describe('the layers a command sees', () => {
     });
     it('names nothing anywhere: the default compiler runs', () => {
         user('toolchain: {}\n');
-        expect(lowering(project(''))).toBe('opensysml');
-        expect(validator(project(''))).toBe(DEFAULT_COMPILER);
+        expect(lowering(project(''))).toBe(defaultCompiler(undefined, defaultRegistry));
     });
     it('a project names its compiler, and that is what runs when the user says nothing', () => {
         user('toolchain: {}\n');

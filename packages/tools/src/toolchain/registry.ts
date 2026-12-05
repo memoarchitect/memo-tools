@@ -250,17 +250,10 @@ export interface CompileModelResult {
 export interface ProviderDescriptor<R extends ProviderRunResult = ProviderRunResult> {
     /** Plain string. Never widened into a union type anywhere. */
     id: string;
-    /** How a panel names it, when not by its id (`SysIDE Free`). */
+    /** How a panel names it, when not by its id (`SysIDE Pro`). */
     label?: string;
     role: ProviderRole;
     capabilities: readonly Capability[];
-    /**
-     * A validator that has no lowering of its own names the one a compiler
-     * setting naming it is paired with, so choosing it as the compiler fills
-     * both roles. Its own check stays the validator; the paired lowering builds
-     * the model and runs its own check too.
-     */
-    lowering?: string;
     /** Config leaves this provider understands, relative to `toolchain`. */
     settingsSchema?: readonly ToolchainSchemaLeaf[];
     probe(context: ProviderContext): Availability;

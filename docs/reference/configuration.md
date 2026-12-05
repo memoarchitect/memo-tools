@@ -64,7 +64,7 @@ toolchain:
 **You choose a compiler; MEMO finds its tools.** A project may name the compiler it
 uses (`memo-architect config set compiler <id> --project`); `memo-architect init` names none. Your own settings file (`~/.config/memo/settings.yaml`, written by
 `memo-architect config set compiler syside` or Architect's **Compiler** control, never checked in) is your default
-for projects that name none; a project's own compiler beats it. When nothing names one, MEMO uses SysIDE Free (`syside-free`), which needs no licence key: it checks the model and OpenSysML builds it. Off macOS, say where its executable is (`toolchain.syside-free.executable`). With a SysIDE licence, name `syside` (SysIDE Pro), which builds the model itself and is much faster. To use another compiler for one run without editing the
+for projects that name none; a project's own compiler beats it. When nothing names one, MEMO uses SysIDE Pro (`syside`) where it is installed, and OpenSysML (`opensysml`) otherwise. To use another compiler for one run without editing the
 project, set `MEMO_TOOLCHAIN_COMPILER` or pass `--toolchain.compiler`, which beat the project. Where the compiler's
 tools are is not something to type: OpenSysML's service comes with its npm package,
 `syside` is taken from `PATH`, and SysIDE's Python is the first of these that can
@@ -132,10 +132,9 @@ It runs `syside check` as well only when `syside.configFile` or a narrower
 check` always runs the CLI, because the `validator-exceptions.json` register
 applies there.
 
-`compiler: syside` is SysIDE Pro; `compiler: syside-free` is SysIDE Free, which checks with the free edition's `syside check` and builds the model with OpenSysML; `compiler: opensysml` is OpenSysML. MEMO has
-no compiler of its own: both produce the API JSON stage 2 builds from. There is no default: some setting must name the compiler, and
-every command fails with an error saying what to set when none does. The
-packager is named the same way (`toolchain.packager`), and only `memo pack`
+`compiler: syside` is SysIDE Pro; `compiler: opensysml` is OpenSysML. MEMO has
+no compiler of its own: both produce the API JSON stage 2 builds from. When no setting names the compiler, SysIDE Pro runs where it
+is installed and OpenSysML otherwise. The packager has no default: `toolchain.packager` names it, and only `memo pack`
 needs it. An explicit `toolchain.validator` or `toolchain.lowering` overrides
 its role.
 
