@@ -23,7 +23,7 @@ import { EMPTY_ONTOLOGY_VIEW, ontologyViewFrom, type OntologyView } from '../mod
 import { loadProjectModel, projectConstraints, type ProjectModel } from '../toolchain/project-model.js';
 import type { CompiledConstraint } from '../validator/constraint-eval.js';
 import { loadMethodologyDescriptor } from '../model/methodology-loader.js';
-import { computeWorkspaceMembership, selectWorkspace } from '../model/workspace-membership.js';
+import { computeWorkspaceMembership, selectWorkspace, type WorkspaceScopeKind } from '../model/workspace-membership.js';
 import { narrowModel } from '../model/narrow-model.js';
 import { deriveModelViews } from '../model/view-deriver.js';
 import type { ViewSummary } from './tools.js';
@@ -52,11 +52,11 @@ export interface LoadedProject {
     /** The packages declaring the effective methodology chain, base first. */
     methodologyPackages: string[];
     /** The systems and systems of systems the model declares, each a workspace an agent can work in. */
-    systems: { id: string; name: string; scope: 'system' | 'sos' }[];
+    systems: { id: string; name: string; scope: WorkspaceScopeKind }[];
     /** The views the model declares. */
     views: ViewSummary[];
     /** The workspace the context is scoped to, when one was asked for. */
-    workspace?: { id: string; name: string; scope: 'system' | 'sos' };
+    workspace?: { id: string; name: string; scope: WorkspaceScopeKind };
 }
 
 interface CacheEntry {

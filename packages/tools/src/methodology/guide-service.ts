@@ -8,7 +8,7 @@ import { functionalDisplayIds, functionalScope } from '../model/functional-scope
 
 import type { BuilderRegistries } from '../model/complete-model.js';
 import { modelToDTO, type MemoModel } from '../model/semantic.js';
-import { computeWorkspaceMembership, selectWorkspace, workspaceMembershipToDTO } from '../model/workspace-membership.js';
+import { computeWorkspaceMembership, selectWorkspace, workspaceMembershipToDTO, type WorkspaceScopeKind } from '../model/workspace-membership.js';
 import { readGuideSources, type GuideLayer, type GuideRoleView } from '../stage2/guide-from-api.js';
 import type { ApiModel } from '../stage2/api-model.js';
 import { ruleSubjects, type CompiledConstraint } from '../validator/constraint-eval.js';
@@ -18,7 +18,7 @@ import { evaluateGuide, type GuideEvaluation } from './guide.js';
 export interface GuideResult extends GuideEvaluation {
     /** The workspace evaluated: a system's or the system of systems' name; absent for the whole model. */
     workspace?: string;
-    scope?: 'sos' | 'system';
+    scope?: WorkspaceScopeKind;
     /** The packages whose methodologies the steps come from, base first. */
     methodologies: string[];
     /** The rows of the method map, base methodology first. */

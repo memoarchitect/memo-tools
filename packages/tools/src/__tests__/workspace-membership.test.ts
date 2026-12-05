@@ -125,6 +125,40 @@ describe.runIf(compilerConfigured && examplesPresent)('workspace membership on E
         }, 'robot-cell-family');
     }, 120_000);
 
+    it('roots a workspace at a virtual system that names its systems by reference, and gives each system its parents', async () => {
+        // A pump family (the system of systems) is made of its own pump. A line of pumps, the group, names
+        // that pump and a compatible one nobody here holds. A top-level usage (as a trace file declares) adds no parent.
+        const source = `package pumpline {
+            private import memo_architecture_logical_structure::*;
+            part def PumpA specializes System { part motor : LogicalComponent; }
+            part def PumpB specializes System { part valve : LogicalComponent; }
+            part def PumpFamily specializes SystemOfSystems { part own : PumpA; }
+            part def PumpLine specializes VirtualSystem { ref part own : PumpA; ref part other : PumpB; }
+            part pumpFamily : PumpFamily;
+            part soiPumpA : PumpA;
+        }`;
+        await withExample({ 'model/catalog/shared/pumpline.sysml': source }, project => {
+            const result = membership(project);
+            const named = (name: string) => result.workspaces.find(w => project.model.elements.get(w.root)!.shortName === name)!;
+            expect(project.model.elements.get(`${named('PumpLine').root}::own`)?.attributes.isReference).toBe('true');
+            expect(project.model.elements.get(`${named('PumpFamily').root}::own`)?.attributes.isReference).toBeUndefined();
+            // A reference is not contained: no `composes` edge leads to it, so nothing judges it as a part of the group.
+            const composes = (id: string) => project.model.relationships.some(r => r.type === 'composes' && r.targetId === id);
+            expect(composes(`${named('PumpLine').root}::own`)).toBe(false);
+            expect(composes(`${named('PumpFamily').root}::own`)).toBe(true);
+            expect(named('PumpLine').scope).toBe('virtual');
+            expect(named('PumpLine').parents).toEqual([]);
+            expect(named('PumpA').parents).toEqual([named('PumpFamily').root, named('PumpLine').root].sort());
+            expect(named('PumpB').parents).toEqual([named('PumpLine').root]);
+            expect(membersOf(project, result, 'PumpLine')).toEqual(expect.arrayContaining(['PumpA::motor', 'PumpB::valve']));
+            expect(membersOf(project, result, 'PumpA')).not.toContain('PumpB::valve');
+            // A group naming both pumps does not make their elements shared.
+            expect(result.shared.map(id => label(project, id))).not.toContain('PumpA::motor');
+            const shipped = workspaceMembershipToDTO(result, project.model);
+            expect(shipped.workspaces.find(w => w.root === named('PumpB').root)?.parents).toEqual([named('PumpLine').root]);
+        }, 'robot-cell-family');
+    }, 120_000);
+
     it('ships as plain JSON on the model DTO, enough to filter by a chosen workspace', async () => {
         const project = await compiledExample('robot-cell-family');
         const dto = modelToDTO(project.model, { workspaceMembership: workspaceMembershipToDTO(membership(project), project.model) });

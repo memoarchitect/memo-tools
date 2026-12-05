@@ -347,6 +347,11 @@ class ElementBuilder {
         if (typeName) attributes.usageType = typeName;
         // Read from the handoff's own flag: SysIDE also sets `isAbstract` on a variation and OpenSysML does not.
         if (usage.isVariation === true) attributes.isVariation = 'true';
+        // A `ref` usage names something held elsewhere and owns nothing (a virtual system's members). The language
+        // derives `isReference` as `not isComposite`. SysIDE writes `isComposite: true` on an owned part and leaves the
+        // flag out on a `ref part` (measured), so a part usage without it is a reference.
+        if (usage.isReference === true || usage.isComposite === false
+            || (construct === 'part' && usage['@type'] === 'PartUsage' && usage.isComposite !== true)) attributes.isReference = 'true';
         if (construct === 'view') Object.assign(attributes, this.exposes(usage));
         Object.assign(attributes, this.viewMetadata(usage));
 
@@ -1508,12 +1513,14 @@ class ElementBuilder {
         return undefined;
     }
 
-    /** `composes` edges from native nesting: parts, items and states by owner; actions by parent action, or by
-     *  the part whose own body declares them. */
+    /** `composes` edges from native nesting: parts, items and states by owner, a `ref` usage excepted; actions by
+     *  parent action, or by the part whose own body declares them. */
     private composition(): void {
         const containing = new Set(['part', 'item', 'state']);
         for (const element of this.elements.values()) {
             if (!containing.has(element.construct) || !element.owner) continue;
+            // A reference names something held elsewhere: its owner does not contain it.
+            if (element.attributes.isReference === 'true') continue;
             const parent = this.elements.get(element.owner);
             if (!parent || !containing.has(parent.construct)) continue;
             this.relationships.push({ id: this.nextId(), type: 'composes', sourceId: element.owner, sourceEnd: 'parent',

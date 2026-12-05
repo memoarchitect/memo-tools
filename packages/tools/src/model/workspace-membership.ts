@@ -23,6 +23,18 @@
 //               when BOTH ends are in the workspace, which is how an interface
 //               control document lands in the system of systems and in no system
 //
+// A virtual system (`VirtualSystem`, a group of systems that belong together) is a
+// root too. It owns nothing: it names its systems by `ref part`. Its own closure
+// stops at its systems as the system of systems' does, and its workspace then adds
+// every workspace it names: choosing a product line shows each product in it.
+//
+// Each workspace names its parents: the roots whose definition, or a usage of it,
+// owns a usage of this one, by composition (`part cell : Cell { part arm : Arm; }`)
+// or by reference (`part def Catheters :> VirtualSystem { ref part own : Own; }`).
+// A system is part of one structure and may be named by several groups, so it can
+// have several parents. A top-level usage owned by nothing adds none, so a trace
+// file's own `part soiArm : Arm` changes nothing.
+//
 // A system is a boundary. The system of systems holds its constituent systems as
 // parts (ownership) but never absorbs a system's definition; and a system's
 // workspace never reaches another system, or the system of systems. Only
@@ -47,9 +59,13 @@ import type { BuilderRegistries } from './complete-model.js';
 import type { KindRegistry } from './kind-registry.js';
 import type { MemoElement, MemoModel, MemoRelationship } from './semantic.js';
 
-/** The ontology kinds a workspace is rooted at: a System, and a SystemOfSystems. */
+/** The ontology kinds a workspace is rooted at: a System, a SystemOfSystems and a VirtualSystem. */
 const SYSTEM_KIND = 'System';
 const SOS_KIND = 'SystemOfSystems';
+const VIRTUAL_KIND = 'VirtualSystem';
+
+/** What a workspace's root is: a system, a system of systems, or a virtual system (a boundary around systems). */
+export type WorkspaceScopeKind = 'system' | 'sos' | 'virtual';
 
 /** The layer of the elements that describe how the model is worked on, which no workspace holds. */
 const METHODOLOGY_LAYER = 'methodology';
@@ -57,8 +73,10 @@ const METHODOLOGY_LAYER = 'methodology';
 export interface Workspace {
     /** The root definition's element id. */
     root: string;
-    scope: 'system' | 'sos';
+    scope: WorkspaceScopeKind;
     members: ReadonlySet<string>;
+    /** The roots that hold this one: the system of systems it is part of, and the virtual systems that name it. */
+    parents: readonly string[];
 }
 
 /** A type an element names that could not be resolved to exactly one definition. */
@@ -94,6 +112,8 @@ export interface WorkspaceMembership {
     systems: ReadonlyMap<string, readonly string[]>;
     /** Element id to the ids of the systems of systems whose workspace holds it. */
     sos: ReadonlyMap<string, readonly string[]>;
+    /** Element id to the ids of the virtual systems whose workspace holds it. */
+    virtual: ReadonlyMap<string, readonly string[]>;
     /** Elements reached from two or more systems. Reaching the system of systems too does not count. */
     shared: readonly string[];
     /** Elements no workspace holds, methodology-layer elements excluded: a diagnostic. */
@@ -175,9 +195,10 @@ export function computeWorkspaceMembership(
     const elements = model.elements;
     const unresolved = new Map<string, UnresolvedWorkspaceType>();
 
-    const scopeOf = (element: MemoElement): 'system' | 'sos' | undefined =>
+    const scopeOf = (element: MemoElement): WorkspaceScopeKind | undefined =>
         derivesFrom(kinds, element.kind, SOS_KIND) ? 'sos'
-            : derivesFrom(kinds, element.kind, SYSTEM_KIND) ? 'system' : undefined;
+            : derivesFrom(kinds, element.kind, VIRTUAL_KIND) ? 'virtual'
+                : derivesFrom(kinds, element.kind, SYSTEM_KIND) ? 'system' : undefined;
 
     /** The definition a short or qualified type name names, if exactly one does; recorded when none or several do. */
     const definitionNamed = (owner: MemoElement, type: string): string | undefined => {
@@ -216,7 +237,7 @@ export function computeWorkspaceMembership(
         }
     }
 
-    const closure = (root: MemoElement, scope: 'system' | 'sos'): Workspace => {
+    const closure = (root: MemoElement, scope: WorkspaceScopeKind): Workspace => {
         const members = new Set<string>();
         const queue: string[] = [];
         const join = (id: string | undefined, via: 'root' | 'owner' | 'reach') => {
@@ -250,7 +271,7 @@ export function computeWorkspaceMembership(
                 }
             }
         }
-        return { root: root.id, scope, members };
+        return { root: root.id, scope, members, parents: [] };
     };
 
     const workspaces: Workspace[] = [];
@@ -260,10 +281,53 @@ export function computeWorkspaceMembership(
         if (scope) workspaces.push(closure(element, scope));
     }
 
+    // Parents: the nearest owner of a usage of a root that is a root, or a usage of one.
+    const roots = new Set(workspaces.map(workspace => workspace.root));
+    const rootOf = (id: string | undefined): string | undefined => {
+        const element = id ? elements.get(id) : undefined;
+        if (!element) return undefined;
+        if (roots.has(element.id)) return element.id;
+        const type = element.isDefinition ? undefined : typeOf(element);
+        return type && roots.has(type) ? type : undefined;
+    };
+    const holders = new Map<string, Set<string>>();
+    for (const element of elements.values()) {
+        if (element.isDefinition) continue;
+        const held = rootOf(element.id);
+        if (!held) continue;
+        for (let owner = element.owner; owner; owner = elements.get(owner)?.owner) {
+            const holder = rootOf(owner);
+            if (holder && holder !== held) {
+                holders.set(held, (holders.get(held) ?? new Set()).add(holder));
+                break;
+            }
+        }
+    }
+    for (const [index, workspace] of workspaces.entries()) {
+        workspaces[index] = { ...workspace, parents: [...(holders.get(workspace.root) ?? [])].sort() };
+    }
+
+    // A virtual system's workspace adds every workspace it names, to any depth.
+    const childrenOf = (root: string) => workspaces.filter(workspace => workspace.parents.includes(root));
+    const held = (root: string, seen = new Set<string>()): Set<string> => {
+        const ids = new Set<string>();
+        for (const child of childrenOf(root)) {
+            if (seen.has(child.root)) continue;
+            seen.add(child.root);
+            for (const id of child.members) ids.add(id);
+            for (const id of held(child.root, seen)) ids.add(id);
+        }
+        return ids;
+    };
+    for (const [index, workspace] of workspaces.entries()) {
+        if (workspace.scope === 'virtual') workspaces[index] = { ...workspace, members: new Set([...workspace.members, ...held(workspace.root)]) };
+    }
+
     const systems = new Map<string, string[]>();
     const sos = new Map<string, string[]>();
+    const virtual = new Map<string, string[]>();
     for (const workspace of workspaces) {
-        const into = workspace.scope === 'system' ? systems : sos;
+        const into = workspace.scope === 'system' ? systems : workspace.scope === 'sos' ? sos : virtual;
         for (const id of workspace.members) into.set(id, [...(into.get(id) ?? []), workspace.root]);
     }
 
@@ -303,10 +367,11 @@ export function computeWorkspaceMembership(
         definitionOf,
         systems,
         sos,
+        virtual,
         shared: [...systems].filter(([, roots]) => roots.length >= 2).map(([id]) => id),
         unassigned: [...elements.values()]
             // A dependency's element belongs to its own package, not to a system of this model.
-            .filter(element => !systems.has(element.id) && !sos.has(element.id) && element.layer !== METHODOLOGY_LAYER
+            .filter(element => !systems.has(element.id) && !sos.has(element.id) && !virtual.has(element.id) && element.layer !== METHODOLOGY_LAYER
                 && element.provenance?.declaration.origin !== 'dependency')
             .map(element => element.id),
         unresolvedTypes: [...unresolved.values()],
@@ -322,7 +387,7 @@ export function computeWorkspaceMembership(
  * closure; `shared` and `unassigned` are listed because the client shows them as groups.
  */
 export interface WorkspaceMembershipDTO {
-    workspaces: { root: string; scope: 'system' | 'sos'; name: string }[];
+    workspaces: { root: string; scope: WorkspaceScopeKind; name: string; parents?: string[] }[];
     membership: Record<string, string[]>;
     shared: string[];
     unassigned: string[];
@@ -341,6 +406,7 @@ export function workspaceMembershipToDTO(result: WorkspaceMembership, model: Mem
             root: workspace.root,
             scope: workspace.scope,
             name: model.elements.get(workspace.root)?.name ?? workspace.root,
+            ...(workspace.parents.length > 0 ? { parents: [...workspace.parents] } : {}),
         })),
         membership,
         shared: [...result.shared],
@@ -360,7 +426,7 @@ export function workspaceMembershipToDTO(result: WorkspaceMembership, model: Mem
  */
 export interface WorkspaceScope {
     root: string;
-    scope: 'system' | 'sos';
+    scope: WorkspaceScopeKind;
     name: string;
     subjects: ReadonlySet<string>;
     foreign: ReadonlySet<string>;
@@ -392,9 +458,9 @@ export function selectWorkspace(
     }
     const workspace = membership.workspaces.find(w => w.root === hits[0])!;
     const foreign = new Set<string>();
-    if (workspace.scope === 'system') {
-        for (const [id, roots] of membership.systems) {
-            if (!roots.includes(workspace.root) && !membership.sos.has(id)) foreign.add(id);
+    if (workspace.scope !== 'sos') {
+        for (const id of membership.systems.keys()) {
+            if (!workspace.members.has(id) && !membership.sos.has(id)) foreign.add(id);
         }
     }
     return {

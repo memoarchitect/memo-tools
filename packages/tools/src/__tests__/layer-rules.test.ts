@@ -81,6 +81,13 @@ const fixture = (kept: boolean) => `package fixture_p14 {
     allocation : BuildsInto allocate p14Software.swA to p14Image;
     // R9: a system of systems holds systems; a user interface holds its own elements.
     part def P14Cell specializes SystemOfSystems { part member : P14System; }
+    // A virtual system names systems and virtual systems by reference; it owns no part.
+    part def P123SubLine specializes VirtualSystem;
+    part def P123Line specializes VirtualSystem {
+        ref part member : P14System;
+        ref part nested : P123SubLine;
+        ${kept ? '' : 'part strayComponent : LogicalComponent; part strayOwned : P14System;'}
+    }
     part p14Ui : UserInterface { part screen : UIElement { part button : UIElement; } }
     // A variant is one choice of what its variation is, not a part the variation holds.
     variation part p14Platform : P14System { variant part optionA; variant part optionB; }
@@ -154,7 +161,7 @@ for (const { name, flags } of rulesCompilers) {
             // CR-MED-022: the FunctionalRoot gives the root function to the system.
             expect(flagged(broken, 'CR-MED-022')).not.toContain('p14Root');
             // CR-ONT-112: hub and relay hold parts; each part is judged on its own.
-            expect(flagged(broken, 'CR-ONT-112')).toEqual(['inner', 'lonely']);
+            expect(flagged(broken, 'CR-ONT-112')).toEqual(['inner', 'lonely', 'strayComponent']);
             expect(flagged(kept, 'CR-ONT-112')).toEqual([]);
             expect(fixOf(broken, 'CR-ONT-112')).toBe('realizeBy');
         }, 480_000);
@@ -243,11 +250,12 @@ for (const { name, flags } of rulesCompilers) {
             }
         }, 480_000);
 
-        it('R9: a system is held only by a system of systems; a UI element never by the software tree', () => {
+        it('R9: a system is held only by a system of systems, a virtual system names systems by reference; a UI element never sits in the software tree', () => {
             const { broken, kept } = reports();
-            expect(flagged(broken, 'CR-ONT-121')).toEqual(['strayCell']);
+            expect(flagged(broken, 'CR-ONT-121')).toEqual(['strayCell', 'strayOwned']);
             expect(flagged(broken, 'CR-ONT-122')).toEqual(['strayScreen']);
-            for (const id of ['CR-ONT-121', 'CR-ONT-122']) {
+            expect(flagged(broken, 'CR-ONT-123')).toEqual(['strayComponent', 'strayOwned']);
+            for (const id of ['CR-ONT-121', 'CR-ONT-122', 'CR-ONT-123']) {
                 expect(flagged(kept, id)).toEqual([]);
                 expect(fixOf(broken, id)).toBe('placeUnder');
             }

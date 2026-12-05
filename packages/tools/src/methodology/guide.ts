@@ -32,7 +32,7 @@
 
 import type { KindRegistry } from '../model/kind-registry.js';
 import type { MemoModel } from '../model/semantic.js';
-import { derivesFrom, workspaceHolds } from '../model/workspace-membership.js';
+import { derivesFrom, workspaceHolds, type WorkspaceScopeKind } from '../model/workspace-membership.js';
 import type { GuideStep } from '../stage2/guide-from-api.js';
 import type { Violation } from '../validator/types.js';
 
@@ -100,14 +100,15 @@ export interface GuideInput {
     model: MemoModel;
     kinds?: KindRegistry;
     /** A workspace: its elements, and whether it is the system of systems' or a system's. Absent: the whole model. */
-    workspace?: { subjects: ReadonlySet<string>; scope: 'sos' | 'system' };
+    workspace?: { subjects: ReadonlySet<string>; scope: WorkspaceScopeKind };
     /** Findings already scoped to the workspace. */
     violations: readonly Violation[];
     rules: readonly GuideRule[];
 }
 
 const IMPORTED = 'externalReference.identifier';
-const LEVEL_OF_SCOPE = { sos: 'systemOfSystems', system: 'system' } as const;
+// A virtual system is worked on as its systems are, so its steps are the system's.
+const LEVEL_OF_SCOPE = { sos: 'systemOfSystems', system: 'system', virtual: 'system' } as const;
 
 export function evaluateGuide(input: GuideInput): GuideEvaluation {
     const { model, kinds, workspace } = input;

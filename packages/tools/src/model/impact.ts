@@ -33,7 +33,7 @@ import { computeModelDiff, diffInputOf } from './model-diff.js';
 import { CONTRACT_LIMITS, contractChanges, type ContractReport } from './contract-changes.js';
 import { buildAt, resolveCommit, type BuildOptions } from './pinned.js';
 import type { MemoElement, MemoModel } from './semantic.js';
-import { computeWorkspaceMembership } from './workspace-membership.js';
+import { computeWorkspaceMembership, type WorkspaceScopeKind } from './workspace-membership.js';
 
 const git = promisify(execFile);
 
@@ -67,7 +67,7 @@ export interface ImpactReport {
     /** What the change reaches, by the layer each element is in. */
     reached: Record<string, ImpactItem[]>;
     /** The systems and systems of systems that hold anything changed or reached. */
-    systems: { id: string; name: string; scope: 'sos' | 'system' }[];
+    systems: { id: string; name: string; scope: WorkspaceScopeKind }[];
     releases: { id: string; name: string; status: string; commit: string; needsNewRelease: boolean }[];
     devices: { id: string; name: string; jurisdiction: string }[];
     reopened: { workspace: string; step: string; label: string }[];
@@ -150,9 +150,9 @@ export async function computeChangeImpact(options: {
     const nameOf = (id: string) => head.model.elements.get(id)?.shortName ?? base.model.elements.get(id)?.shortName ?? id;
     /** What a reader calls an element of the base model: its label, else its declared name. */
     const labelOf = (id: string) => base.model.elements.get(id)?.name ?? nameOf(id);
-    const systems = new Map<string, { id: string; name: string; scope: 'sos' | 'system' }>();
+    const systems = new Map<string, { id: string; name: string; scope: WorkspaceScopeKind }>();
     const place = (membership: typeof headMembership, id: string) => {
-        for (const root of [...(membership.systems.get(id) ?? []), ...(membership.sos.get(id) ?? [])]) {
+        for (const root of [...(membership.systems.get(id) ?? []), ...(membership.sos.get(id) ?? []), ...(membership.virtual.get(id) ?? [])]) {
             const w = membership.workspaces.find(x => x.root === root);
             if (w) systems.set(root, { id: root, name: nameOf(root), scope: w.scope });
         }

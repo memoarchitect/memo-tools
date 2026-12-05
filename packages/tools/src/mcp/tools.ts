@@ -18,6 +18,7 @@ import type { OntologyView } from '../model/kind-registry.js';
 import { stageProposal, writeTools } from '../llm/chat-engine.js';
 import type { GuideResult } from '../methodology/guide-service.js';
 import type { ImpactReport } from '../model/impact.js';
+import type { WorkspaceScopeKind } from '../model/workspace-membership.js';
 import type { MemoElement } from '../model/semantic.js';
 import type { OntologyRegistriesDTO } from '../model/relationship-legality.js';
 import type { DiagramDTO } from '../model/semantic.js';
@@ -44,7 +45,7 @@ export interface ToolServices {
     /** What the working tree's change reaches, measured from where it branched from `target`. */
     impact?: (target?: string) => Promise<ImpactReport>;
     /** The systems and systems of systems the model declares, and the one the answers are scoped to. */
-    systems?: () => { systems: { id: string; name: string; scope: 'system' | 'sos' }[]; selected?: string };
+    systems?: () => { systems: { id: string; name: string; scope: WorkspaceScopeKind }[]; selected?: string };
 }
 
 /** A declared view as the tools read it: what identifies it and what it shows. */
