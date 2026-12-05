@@ -13,6 +13,7 @@
 // appear in the Diagrams browser with an auto-populated element selection.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { categoryViewpointId, viewpointCategory, type ViewpointCategoryDTO } from './viewpoint-identity.js';
 import type { MemoModel, MemoElement, ViewpointDTO, DiagramDTO, MatrixAxisDTO, MatrixDefinitionDTO, MatrixGroupDTO } from './semantic.js';
 import type { KindRegistry } from './kind-registry.js';
 import { resolveViewKind, VIEW_KIND_SHORT_ID_PREFIX, type ViewKind } from './view-kinds.js';
@@ -396,12 +397,16 @@ const nameOfRef = (ref: string): string => {
     return tail.includes('::') ? tail.slice(tail.lastIndexOf('::') + 2) : tail;
 };
 
+const withCategory = (category: ViewpointCategoryDTO | undefined) => category ? { category } : {};
+
 /** One authored viewpoint, resolved from the element that declares it. */
 interface ResolvedViewpoint {
     id: string;
     label: string;
     ref: string;
     group?: string;
+    /** Its category (viewpoint-identity.ts), its own or its parent's. */
+    category?: ViewpointCategoryDTO;
     explorerLane?: string;
     explorerOrder?: number;
     parentId?: string;
@@ -420,7 +425,8 @@ interface ResolvedViewpoint {
  * undeclared one falls back to the short name the source wrote.
  */
 function viewpointId(authored: MemoElement | undefined, ref: string): string {
-    return authored?.attributes['providedId']
+    return authored?.displayId && authored.construct === 'viewpoint' && authored.attributes['idCode'] ? authored.displayId
+        : authored?.attributes['providedId']
         || authored?.attributes['id']
         || authored?.shortName
         || ref;
@@ -448,6 +454,25 @@ function viewpointStakeholders(
     return [...new Set(names.map(leaf))];
 }
 
+/** A resolved viewpoint as the list carries it, before any view adds what it shows. */
+function viewpointEntry(resolved: ResolvedViewpoint): ViewpointDTO {
+    return {
+        id: resolved.id,
+        name: nameOfRef(resolved.ref),
+        label: resolved.label,
+        group: resolved.group,
+        ...withCategory(resolved.category),
+        explorerLane: resolved.explorerLane,
+        explorerOrder: resolved.explorerOrder,
+        ...(resolved.parentId ? { parentId: resolved.parentId } : {}),
+        ...(resolved.elementId ? { elementId: resolved.elementId, writable: resolved.writable } : {}),
+        stakeholders: resolved.stakeholders,
+        visibleKinds: [],
+        visibleRelationships: [],
+        visibleLayers: [],
+    };
+}
+
 function readViewpoint(
     authored: MemoElement | undefined, ref: string, model: MemoModel, kindRegistry?: KindRegistry,
 ): ResolvedViewpoint {
@@ -462,6 +487,7 @@ function readViewpoint(
         // Its `@MemoIdentity` label when it states one, else its declared name: the element's name.
         label: authored?.name || nameOfRef(ref),
         group: authored?.attributes['group'],
+        ...(authored ? withCategory(viewpointCategory(authored, model.elements)) : {}),
         // The viewpoint's own `includedLayers`, as authored. Distinct from
         // the DTO's `visibleLayers`, which is accumulated from the views
         // that bind to it — a viewpoint states which layers it frames even
@@ -586,20 +612,7 @@ export function deriveModelViews(model: MemoModel, kindRegistry?: KindRegistry):
             ? authoredViewpoints
             : [{ id: '__unassigned', label: 'Unassigned Views', ref: '__unassigned', stakeholders: [] }]) {
             if (!usesRendererSampleFallback && !viewpointsById.has(authoredViewpoint.id)) {
-                viewpointsById.set(authoredViewpoint.id, {
-                    id: authoredViewpoint.id,
-                    name: nameOfRef(authoredViewpoint.ref),
-                    label: authoredViewpoint.label,
-                    group: authoredViewpoint.group,
-                    explorerLane: authoredViewpoint.explorerLane,
-                    explorerOrder: authoredViewpoint.explorerOrder,
-                    ...(authoredViewpoint.parentId ? { parentId: authoredViewpoint.parentId } : {}),
-                    ...(authoredViewpoint.elementId ? { elementId: authoredViewpoint.elementId, writable: authoredViewpoint.writable } : {}),
-                    stakeholders: authoredViewpoint.stakeholders,
-                    visibleKinds: [],
-                    visibleRelationships: [],
-                    visibleLayers: [],
-                });
+                viewpointsById.set(authoredViewpoint.id, viewpointEntry(authoredViewpoint));
             }
         }
         const vps = vpIds.map(id => viewpointsById.get(id)).filter((vp): vp is ViewpointDTO => Boolean(vp));
@@ -701,21 +714,17 @@ export function deriveModelViews(model: MemoModel, kindRegistry?: KindRegistry):
             );
             if (!element) break;
             const resolved = readViewpoint(element, element.id, model);
-            viewpointsById.set(resolved.id, {
-                id: resolved.id,
-                name: nameOfRef(resolved.ref),
-                label: resolved.label,
-                group: resolved.group,
-                explorerLane: resolved.explorerLane,
-                explorerOrder: resolved.explorerOrder,
-                ...(resolved.parentId ? { parentId: resolved.parentId } : {}),
-                stakeholders: resolved.stakeholders,
-                visibleKinds: [],
-                visibleRelationships: [],
-                visibleLayers: [],
-            });
+            viewpointsById.set(resolved.id, viewpointEntry(resolved));
             parentId = resolved.parentId;
         }
+    }
+
+    // A viewpoint in a category is listed whether or not a view binds to it yet: its id is the
+    // category's, its dashboard is reachable, and the category's section on the Home names it.
+    for (const element of model.elements.values()) {
+        if (element.construct !== 'viewpoint' || !categoryViewpointId(element, model.elements)) continue;
+        const resolved = readViewpoint(element, element.id, model);
+        if (!viewpointsById.has(resolved.id)) viewpointsById.set(resolved.id, viewpointEntry(resolved));
     }
 
     return { viewpoints: [...viewpointsById.values()], diagrams };

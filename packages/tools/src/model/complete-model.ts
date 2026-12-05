@@ -5,6 +5,7 @@
 // through local definitions, and unresolved qualified references.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { categoryViewpointId, viewpointCodeProblems } from './viewpoint-identity.js';
 import { createHash } from 'node:crypto';
 import type { MEMOConfig } from './config.js';
 import type {
@@ -142,7 +143,12 @@ export function completeModel(input: CompleteModelInput): MemoModel {
             || priorIdentityFor(priorIdentities, el)?.uuid
             || stableElementUuid(el);
         el.idFamily = el.shortId?.split('-')[0];
-        el.displayId = el.attributes.providedId?.trim() || usageDisplayId(el, definitionOfUsage.get(el.id)) || el.shortId;
+        // A viewpoint with a category and a code reads as `<idPrefix>-<idCode>` (viewpoint-identity.ts); the code wins
+        // over a providedId, which is kept only for a viewpoint with no category.
+        el.displayId = categoryViewpointId(el, elements) || el.attributes.providedId?.trim() || usageDisplayId(el, definitionOfUsage.get(el.id)) || el.shortId;
+    }
+    for (const problem of viewpointCodeProblems(elements)) {
+        errors.push({ code: VIEWPOINT_CODE, message: `[well-formedness] ${problem.message}`, file: problem.element.file ?? '' });
     }
     assignViewShortIds(elements.values(), registries?.kindRegistry, priorViewShortIds(priorIdentities));
 
@@ -437,6 +443,8 @@ export const ELEMENT_PACKAGE_KIND = 'ElementPackage';
  * conform to the kind the relationship's definition types that end with.
  */
 export const RELATIONSHIP_END_KIND = 'relationship-end-kind';
+/** A viewpoint's code an id cannot carry, a code with no category, or two viewpoints with one id. */
+export const VIEWPOINT_CODE = 'viewpoint-code';
 
 /** The `ParseError.code` an `interface … connect` with an end naming nothing carries. */
 export const UNRESOLVED_INTERFACE_END = 'unresolved-interface-end';

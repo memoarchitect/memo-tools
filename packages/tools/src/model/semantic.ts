@@ -5,6 +5,7 @@
 // decoupled from Langium's AST nodes so they can be sent over WebSocket.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import type { ViewpointCategoryDTO } from './viewpoint-identity.js';
 import type { OntologyRegistriesDTO } from './relationship-legality.js';
 import type { SemanticElementProvenance } from './source-provenance.js';
 import { ElementIndex } from './element-index.js';
@@ -348,6 +349,8 @@ export interface ViewpointDTO {
     label: string;
     /** Optional ontology-authored grouping used by Memo Architect. */
     group?: string;
+    /** The category the viewpoint belongs to (`ref category`, its own or its parent's): Architect shows one section each. */
+    category?: ViewpointCategoryDTO;
     /**
      * The viewpoint this one is declared inside, for system-of-systems models.
      *
