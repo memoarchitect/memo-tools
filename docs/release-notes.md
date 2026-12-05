@@ -4,12 +4,11 @@ Versioned under [semantic versioning](https://semver.org/). Before 1.0 a breakin
 
 ## Unreleased
 
+## 0.25.0
+
 - **Changed.** The default compiler, used when no project, user setting, environment variable or flag names one, is SysIDE Pro (`syside`) where it is installed, and OpenSysML otherwise. Architect's Compiler control names the two SysIDE Pro and OpenSysML.
 - **Changed.** OpenSysML 0.13.0, from 0.10.0. Since 0.11.0 the service names the standard-library elements a model references beside the API JSON rather than in it; MEMO reads them there, so quantity kinds, `start`/`done` successions and realizations that reference the library resolve as before. A decision's `else` branch keeps its `[else]` label, now that the service writes the decision in as its source, and a feature the service leaves unresolved by name (a chain onto a calculation's result, as in `ScenarioSuccess`) is read again, so the roll-up calculations give the same numbers as before.
 - **Added.** The change impact report lists each removed relationship with its two ends (`removedLinks`), which a drawing can no longer mark. Architect: change marks read Added, Changed, Affected and Holds a change; the Realization read view draws, filters, marks and exports like the other read views; saving a used definition asks only for an attribute its usages inherit, listing each user as a link; a downloaded diagram carries only the styles it uses.
-
-## 0.25.0
-
 - **Added.** The rule language reads `owningType` (the element that owns the current one), `typedUsages` (the usages a definition types) and `traced()` (everything reached over the ontology's trace relations, either way). A rule may declare a `subjectCondition`, and a finding carries its rule's `fix`, in `memo validate --format json` too.
 - **Fixed.** An untyped usage, or a usage typed only by its metaclass (`action`, `connection`, `interface`), is a subject of rules about that metaclass. An untyped `connect`, named or not, is a rule subject named by its ends.
 - **Fixed.** `memo validate --workspace` and the method guide judge a connection when both its ends are in the workspace; before, no workspace held a connection, so its findings never showed there.
