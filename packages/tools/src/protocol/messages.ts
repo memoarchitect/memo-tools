@@ -1667,6 +1667,15 @@ export interface UserPreferencesDTO {
      * section. Every other group is folded: nothing opens on its own.
      */
     openGroups?: string[];
+    /**
+     * The dashboard sections this person folded, as `<dashboard id>/<section>` (`home/viewpoints`). Every other section
+     * is open: a dashboard is a page to read.
+     */
+    foldedSections?: string[];
+    /** The sections of the built-in Home this person hid, as `home/<section>`. */
+    hiddenSections?: string[];
+    /** The order this person put the built-in Home's sections in, as `home/<section>`; a section not listed keeps its place after them. */
+    sectionOrder?: string[];
 }
 
 /** What a favorite points at: the model's own id for it, never one Architect makes up. */

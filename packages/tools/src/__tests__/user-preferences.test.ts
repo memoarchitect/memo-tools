@@ -66,6 +66,14 @@ describe('one person\'s choices for a model', () => {
         expect(loadUserPreferences(dir)).toEqual({});
     });
 
+    it('keep the dashboard sections folded, hidden and reordered, once each, and drop them when none are', () => {
+        const dir = root();
+        saveUserPreferences(dir, { foldedSections: ['home/health', 'home/health'], hiddenSections: ['home/custom'], sectionOrder: ['home/viewpoints', 'home/health'] });
+        expect(loadUserPreferences(dir)).toEqual({ foldedSections: ['home/health'], hiddenSections: ['home/custom'], sectionOrder: ['home/viewpoints', 'home/health'] });
+        saveUserPreferences(dir, { foldedSections: [], hiddenSections: [], sectionOrder: [] });
+        expect(loadUserPreferences(dir)).toEqual({});
+    });
+
     it('drop the role when it is cleared', () => {
         const dir = root();
         saveUserPreferences(dir, { role: 'safetyEngineer' });
