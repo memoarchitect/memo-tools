@@ -1,9 +1,9 @@
 // ─── The model's numbers, now and at each merge to the main line ─────────────
 //
 // The Home's four numbers (elements, relationships, completeness, open problems) are counted here and
-// nowhere else, for the whole model or one workspace, so a change ("+42 since the last merge to develop") is a
+// nowhere else, for the whole model or one workspace, so a change ("+42 since the last merge to the main line") is a
 // difference of two equal sums. Where the past numbers come from is on the board (KANBAN.md, "Home numbers
-// over time"): recorded in a MEMO yaml file and read from its history on the main line (`develop`). Browser-safe: it reads the DTO.
+// over time"): recorded in a MEMO yaml file and read from its history on the branch the project's settings name as its main line. Browser-safe: it reads the DTO.
 //
 // A workspace shows the elements memo-tools placed in it (`workspaceMembership`), with the Unassigned
 // group in the system of systems, refined for functions as the functional pages show them. A
