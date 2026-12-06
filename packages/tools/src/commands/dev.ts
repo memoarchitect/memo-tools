@@ -67,8 +67,6 @@ import { readClauseFacts, type ClauseFact } from '../validator/rule-clauses.js';
 import type { RuleServiceContext } from '../server/rule-service.js';
 import { recordArchitectAddress } from '../mcp/architect-address.js';
 import { assessBuild } from '../operations/model-assessment.js';
-import { healthHistory, mainBranch } from '../operations/health-history.js';
-import type { HealthHistory, HealthPoint } from '../model/model-health.js';
 
 /** Gather git info for model metadata */
 function getGitInfo(cwd: string): Partial<ModelMetadata> {
@@ -553,23 +551,6 @@ export async function devCommand(options: {
         })
         : undefined;
     let workingPort = port;
-    // The Home's history: each merge is built once (and kept); one run at a time, shared by every client asking.
-    let healthRun: Promise<HealthHistory> | undefined;
-    const healthListeners = new Set<(history: HealthHistory) => void>();
-    const health = options.readOnly ? undefined : {
-        history(onPoint: (history: HealthHistory) => void): Promise<HealthHistory> {
-            healthListeners.add(onPoint);
-            healthRun ??= (async () => {
-                const branch = await mainBranch(cwd);
-                const points: HealthPoint[] = [];
-                return healthHistory(cwd, {
-                    config: { toolchain: config.toolchain },
-                    onPoint: point => { points.push(point); for (const listener of healthListeners) listener({ branch, points: [...points] }); },
-                });
-            })().finally(() => { healthRun = undefined; healthListeners.clear(); });
-            return healthRun;
-        },
-    };
     const devices = options.readOnly ? undefined : {
         generate: (device: string) => {
             if (!lastAccepted) throw new Error('the working model is not built yet');
@@ -629,7 +610,6 @@ export async function devCommand(options: {
         guide,
         devices,
         versions,
-        health,
         readOnly: options.readOnly,
         pinned: options.pinned,
         preferencesRoot: options.preferencesRoot,

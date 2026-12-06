@@ -1,15 +1,8 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { healthHistory, mainBranch, mergesToMain } from '../operations/health-history.js';
-import { buildAt } from '../model/pinned.js';
+import { describe, expect, it } from 'vitest';
 import { healthNumbers, healthTrend, type HealthHistory, type HealthNumbers } from '../model/model-health.js';
 import type { MemoModelDTO } from '../model/semantic.js';
-import { compilerConfigured, examplesPresent } from './helpers/compile-source.js';
-import { createFamilyRepo, type FamilyRepo } from './helpers/pinned-repo.js';
 
-// The Home's numbers: counted by one function, now and at each merge to the main line, and kept per commit.
+// The Home's numbers: counted by one function, and a change and a line read from a history of them.
 
 const element = (id: string) => ({ id, name: id, kind: 'Part', layer: '', file: '', attributes: {} });
 const model = (): MemoModelDTO => ({
@@ -56,44 +49,4 @@ describe('the Home\'s numbers', () => {
             since: undefined, change: undefined, series: { elements: [7], relationships: [0], completeness: [50], problems: [4] },
         });
     });
-});
-
-describe.runIf(compilerConfigured && examplesPresent)('numbers at each merge to the main line', () => {
-    let repo: FamilyRepo;
-    const options = { config: { toolchain: { compiler: process.env.MEMO_TOOLCHAIN_COMPILER } } as never };
-
-    beforeAll(() => {
-        repo = createFamilyRepo();
-        const branch = execFileSync('git', ['-C', repo.root, 'rev-parse', '--abbrev-ref', 'HEAD'], { encoding: 'utf8' }).trim();
-        execFileSync('git', ['-C', repo.root, 'config', 'memo.mainBranch', branch]);
-    }, 180_000);
-    afterAll(() => repo?.remove());
-
-    it('reads the main line from git config, and lists only its merges', async () => {
-        expect(await mainBranch(repo.root)).not.toBe('');
-        expect((await mergesToMain(repo.root, await mainBranch(repo.root))).map(merge => merge.commit)).toEqual([repo.c7]);
-        expect(await mergesToMain(repo.root, 'no-such-branch')).toEqual([]);
-    });
-
-    it('counts a merge with the build of that commit, and keeps the answer so it is not built again', async () => {
-        const heard: string[] = [];
-        const history = await healthHistory(repo.root, { ...options, onPoint: point => heard.push(point.commit) });
-        expect(heard).toEqual([repo.c7]);
-        const [point] = history.points;
-        expect(point.unavailable).toBeUndefined();
-        const built = await buildAt(repo.root, repo.c7, options);
-        expect(point.numbers![''].elements).toBe(built.project.model.elements.size);
-        expect(point.numbers![''].relationships).toBe(built.project.model.relationships.length);
-        expect(Object.keys(point.numbers!).length).toBeGreaterThan(1);
-
-        // The kept answer is what a second call returns, without building.
-        const file = join(repo.root, '.memo', 'health', `${repo.c7}.json`);
-        expect(existsSync(file)).toBe(true);
-        const kept = JSON.parse(readFileSync(file, 'utf8'));
-        kept.numbers[''].elements = -1;
-        writeFileSync(file, JSON.stringify(kept));
-        expect((await healthHistory(repo.root, options)).points[0].numbers![''].elements).toBe(-1);
-        // Nothing of it shows in the person's git status.
-        expect(execFileSync('git', ['-C', repo.root, 'status', '--porcelain', '--', '.memo/health'], { encoding: 'utf8' })).toBe('');
-    }, 300_000);
 });
