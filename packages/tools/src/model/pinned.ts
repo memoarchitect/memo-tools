@@ -64,7 +64,7 @@ export async function findRepository(projectRoot: string): Promise<{ top: string
 async function excludeCaches(top: string, root: string, subpath: string): Promise<void> {
     const exclude = resolve(top, await run(top, ['rev-parse', '--git-path', 'info/exclude']));
     const base = subpath === '' ? '' : `${subpath.split(sep).join('/')}/`;
-    const lines = [`/${base}.memo/pinned/`, `/${base}.memo/assembled/`];
+    const lines = [`/${base}.memo/pinned/`, `/${base}.memo/assembled/`, `/${base}.memo/health/`];
     const present = existsSync(exclude) ? readFileSync(exclude, 'utf8').split('\n') : [];
     const missing = lines.filter(line => !present.includes(line));
     if (missing.length === 0) return;

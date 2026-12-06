@@ -63,11 +63,15 @@ describe('one activation path', () => {
         // functions itself: the dev server is the third view of the same answer
         // (it reported the unscoped set to the Architect until it was made to ask).
         const fs = await import('node:fs');
-        for (const file of ['validate', 'rules', 'dev']) {
-            const source = fs.readFileSync(new URL(`../commands/${file}.ts`, import.meta.url), 'utf-8');
+        // The dev server asks through `assessBuild` (operations/model-assessment.ts), which a past commit's build uses too.
+        for (const file of ['commands/validate', 'commands/rules', 'operations/model-assessment']) {
+            const source = fs.readFileSync(new URL(`../${file}.ts`, import.meta.url), 'utf-8');
             expect(source, file).toContain('resolveProjectRules(');
             expect(source, file).not.toContain('activeRuleCandidates(');
         }
+        const dev = fs.readFileSync(new URL('../commands/dev.ts', import.meta.url), 'utf-8');
+        expect(dev).toContain('assessBuild(');
+        expect(dev).not.toContain('validateModel(');
     });
 
     it('filters by declaring package and by subject kind', async () => {

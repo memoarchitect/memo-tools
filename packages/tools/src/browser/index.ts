@@ -69,6 +69,7 @@ export * from '../model/variant-overlay.js';
 
 export { functionalStructure, functionTrees, treeMembers } from '../model/functional-structure.js';
 export { functionalScope, functionalScopes, functionalDisplayIds } from '../model/functional-scope.js';
+export { completenessPercent, healthNumbers, healthTrend, idsInWorkspace, validationForWorkspace, workspaceElementIds, type HealthHistory, type HealthNumbers, type HealthPoint, type HealthTrend } from '../model/model-health.js';
 
 export { canonicalFunctionId, exchangeItem, exchangeItemDefinitions, functionalCatalog, functionalFlowFunctions, functionalFlowsInScope, functionalFlowSteps, functionalLinks, itemDefinitionId, realizingFunctions, type FunctionalLink, type FunctionalStep, type FunctionalWriteContext, type FunctionalStepInput, type StepPasses } from '../model/functional-work.js';
 export { operationalCatalog, operationalChildren, operationalConforms, operationalTree, operationalWorkLevel, includedUseCases, workflowCases, wouldIncludeCycle } from '../model/operational-work.js';

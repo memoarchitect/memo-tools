@@ -122,6 +122,7 @@ export type ServerMessage =
     | VersionErrorMessage
     | ReleaseDiffResultMessage
     | DefinitionHistoryResultMessage
+    | HealthHistoryResultMessage
     | ReleaseCreateResultMessage
     | DeviceDhfResultMessage
     | GuideResultMessage
@@ -201,6 +202,15 @@ export interface DeviceDhfResultMessage {
 export interface DefinitionHistoryResultMessage {
     type: 'definition:history:result';
     payload: { requestId?: string; error?: string; versions?: import('../model/definition-history.js').DefinitionVersion[] };
+}
+
+/**
+ * The model's numbers at each merge to the main line, as `health:history` answers it. Sent again as each merge
+ * not yet measured is built (`done` false), then once with all of them.
+ */
+export interface HealthHistoryResultMessage {
+    type: 'health:history:result';
+    payload: { requestId?: string; error?: string; history?: import('../model/model-health.js').HealthHistory; done: boolean };
 }
 
 /** What changed between two releases, as `release:diff` answers it. */

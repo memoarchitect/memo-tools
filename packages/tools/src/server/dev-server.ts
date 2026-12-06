@@ -90,6 +90,10 @@ export interface DevServerOptions {
     devices?: { generate(device: string): Promise<import('../dhf/device-dhf.js').DeviceDhfResult> };
     /** Opening another version: the refs on offer, and a read-only server for a chosen one. */
     versions?: import('./version-servers.js').VersionServers;
+    /** The model's numbers at each merge to the main line (operations/health-history.ts). */
+    health?: {
+        history(onPoint: (history: import('../model/model-health.js').HealthHistory) => void): Promise<import('../model/model-health.js').HealthHistory>;
+    };
     /** What a read-only server tells each client about itself. */
     pinned?: import('../protocol/messages.js').PinnedInfo;
     /** The model the last accepted build made, which the query engines read. */
@@ -2975,6 +2979,16 @@ Return ONLY a JSON array of strings. Each string is a concise, actionable sugges
                         ws.send(JSON.stringify({ type: 'release:diff:result', payload: { requestId, ...result } }));
                     } catch (e: any) {
                         ws.send(JSON.stringify({ type: 'release:diff:result', payload: { requestId, error: e?.message ?? String(e) } }));
+                    }
+                } else if (msg.type === 'health:history') {
+                    const requestId = msg.payload?.requestId;
+                    const send = (payload: object) => { if (ws.readyState === ws.OPEN) ws.send(JSON.stringify({ type: 'health:history:result', payload: { requestId, ...payload } })); };
+                    try {
+                        if (!options.health) throw new Error('This server keeps no history: it serves a pinned version.');
+                        const history = await options.health.history(partial => send({ history: partial, done: false }));
+                        send({ history, done: true });
+                    } catch (e: any) {
+                        send({ error: e?.message ?? String(e), done: true });
                     }
                 } else if (msg.type === 'definition:history') {
                     const requestId = msg.payload?.requestId;

@@ -4,6 +4,10 @@ Versioned under [semantic versioning](https://semver.org/). Before 1.0 a breakin
 
 ## Unreleased
 
+- **Added.** The model's numbers at each merge to the main line (`health:history`; `operations/health-history.ts`). Each merge is built once in its pinned worktree, checked and counted as the working model is, and kept in `.memo/health/<commit>.json`; one that does not build with today's tools is kept as unavailable and never plotted. The main line is the branch `memo.mainBranch` names in git config, else `main`. Architect's Home shows each number's change since the last merge and its line through the merges.
+- **Changed.** The dev server checks a build through `assessBuild` (`operations/model-assessment.ts`), which a past commit's build uses too, and the Home's numbers are counted by `healthNumbers` (`model/model-health.ts`), with `idsInWorkspace` and `validationForWorkspace` moved there from Architect.
+- **Fixed.** Completeness averaged from its layers read a field the report does not have; it reads each layer's percentage.
+
 ## 0.25.0
 
 - **Changed.** The default compiler, used when no project, user setting, environment variable or flag names one, is SysIDE Pro (`syside`) where it is installed, and OpenSysML otherwise. Architect's Compiler control names the two SysIDE Pro and OpenSysML.

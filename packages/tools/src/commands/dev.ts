@@ -21,13 +21,11 @@ import {
 import { sourceGraphToDTO, viewSourceFiles } from '@memoarchitect/tools';
 import { buildSourceGraphFromPackages } from '../model/source-graph.js';
 import { operationalLevels } from '../model/operational-level.js';
-import { computeWorkspaceMembership, selectWorkspace, workspaceMembershipToDTO, type WorkspaceScope } from '../model/workspace-membership.js';
+import { computeWorkspaceMembership, selectWorkspace, workspaceMembershipToDTO } from '../model/workspace-membership.js';
 import type {
     BuilderRegistries, RestartRequiredMessage, MethodologyDescriptor, OntologyPackageInfo,
-    EffectiveRule, ParseError, MemoModel,
+    ParseError, MemoModel,
 } from '@memoarchitect/tools';
-import { validateModel } from '@memoarchitect/tools';
-import { computeCompleteness } from '@memoarchitect/tools';
 import type {
     ServerMessage, ViewpointDTO, ArchLayerDTO, DiagramDTO, ModelMetadata, OntologyRegistriesDTO,
     EnumDefinitionDTO,
@@ -60,16 +58,17 @@ import { defaultRegistry } from '../toolchain/default-registry.js';
 import { computeStandardsReport, readDeclaredRegimes } from '../dhf/standards-report.js';
 import { loadStandardsLibrary } from '../dhf/standards-library.js';
 import { loadProjectModel, stage1CacheDir, type ProjectModel } from '../toolchain/project-model.js';
-import { apiEnumerations, apiProjectSourcePackages, resolutionLoads } from '../stage2/project-from-api.js';
+import { apiEnumerations, apiProjectSourcePackages } from '../stage2/project-from-api.js';
 import { outlinesFromHandoff } from '../authoring/outline-source.js';
 import { outlineIdentityTable } from '../authoring/outline-identity.js';
 import { persistIdentities, persistRekeyedIdentities } from '../model/identity-registry.js';
 import { discoverProjectSources } from '../model/native-project.js';
-import { isRulePackageInScope, resolveProjectRules, scopedSubjectIds } from '../model/effective-scope.js';
-import { isProjectSource } from '../stage2/project-from-api.js';
 import { readClauseFacts, type ClauseFact } from '../validator/rule-clauses.js';
 import type { RuleServiceContext } from '../server/rule-service.js';
 import { recordArchitectAddress } from '../mcp/architect-address.js';
+import { assessBuild } from '../operations/model-assessment.js';
+import { healthHistory, mainBranch } from '../operations/health-history.js';
+import type { HealthHistory, HealthPoint } from '../model/model-health.js';
 
 /** Gather git info for model metadata */
 function getGitInfo(cwd: string): Partial<ModelMetadata> {
@@ -321,79 +320,23 @@ export async function devCommand(options: {
         // The rules resolution loads, and the project's own: a rule the project
         // wrote in a file nothing imports still runs, as in `memo validate`.
         const resolutionOf = stage1.resolution ?? nativeResolution;
-        const ruleFileLoaded = resolutionOf
-            ? (file: string) => resolutionLoads(resolutionOf)(file) || isProjectSource(resolutionOf)(file)
-            : undefined;
         // No write may land in a package the model depends on: it is shown, linked to, and changed elsewhere.
         setReadOnlyRoots([...(resolutionOf?.closure.values() ?? [])]
             .filter(pkg => pkg.origin === 'dependency' && pkg.root)
             .flatMap(pkg => [pkg.root!.dir, pkg.root!.sysmlDir]));
-        const nativeConstraints = accepted
-            ? collectApiConstraints(stage1.api!, undefined, stage1.resolution?.filePackages, ruleFileLoaded)
-            : kept!.constraints;
         // An accepted stage 1 states the ontology with the project's own kinds.
         const stage2Registries: BuilderRegistries | undefined = accepted && stage1.registries
             ? stage1.registries
             : kept?.registries;
-        // The effective rule set, activated and tailored as `memo validate` and
-        // `memo validate --rules` do it (`resolveProjectRules`), so Architect reports
-        // the rule set they do. Rule resolution must never take the rebuild down:
-        // a bad policy is a diagnostic about the methodology, not a reason the
-        // model cannot be shown.
-        let validation: ReturnType<typeof validateModel>;
-        // Which workspace holds each element; also validated per workspace below, so a client shows a
-        // workspace's problems from the same computation `memo validate --workspace` runs.
-        const membership = stage2Registries?.kindRegistry && stage2Registries.relationshipRegistry
-            ? computeWorkspaceMembership(model, stage2Registries)
-            : undefined;
-        const validateWorkspaces = (run: (workspace?: WorkspaceScope) => ReturnType<typeof validateModel>) => {
-            if (!membership || membership.missingSystem) return;
-            const byWorkspace: Record<string, ReturnType<typeof validateModel>> = {};
-            for (const workspace of membership.workspaces) {
-                const selection = selectWorkspace(model, membership, workspace.root);
-                if (selection.ok) byWorkspace[workspace.root] = run(selection.scope);
-            }
-            validation.byWorkspace = byWorkspace;
-        };
-        const effectiveRuleSet = (() => {
-            try {
-                const kindRegistry = stage2Registries?.kindRegistry;
-                const filePackages = resolutionOf?.filePackages ?? new Map<string, string>();
-                const { rules: resolved, scope } = resolveProjectRules({
-                    constraints: nativeConstraints,
-                    effective: methodologyDescriptor.effective,
-                    filePackages,
-                    kindSourceFile: kind => kindRegistry?.getKind(kind)?.sourceFile,
-                    isOwnFile: resolutionOf ? isProjectSource(resolutionOf) : undefined,
-                });
-                // Scope decides which elements rules RUN ON, not the model they navigate.
-                const inScopeIds = scope && scope.mode !== 'allAvailable'
-                    ? scopedSubjectIds(model, kind => {
-                        const sourceFile = kindRegistry?.getKind(kind)?.sourceFile;
-                        const declaringPackage = sourceFile ? filePackages.get(sourceFile) : undefined;
-                        return !declaringPackage || isRulePackageInScope(scope, declaringPackage);
-                    })
-                    : undefined;
-                const runRules = (workspace?: WorkspaceScope) => validateModel(
-                    model, resolved.activeConstraints, kindRegistry, resolved.rules,
-                    inScopeIds && (element => inScopeIds.has(element.id)), workspace, membership, stage2Registries?.relationshipRegistry);
-                validation = runRules();
-                validateWorkspaces(runRules);
-                return { rules: resolved.rules, diagnostics: resolved.diagnostics };
-            } catch (error) {
-                const runNative = (workspace?: WorkspaceScope) =>
-                    validateModel(model, nativeConstraints, stage2Registries?.kindRegistry, undefined, undefined, workspace, membership, stage2Registries?.relationshipRegistry);
-                validation = runNative();
-                validateWorkspaces(runNative);
-                return {
-                    rules: [] as EffectiveRule[],
-                    diagnostics: [{
-                        code: 'resolution-failed' as const,
-                        message: error instanceof Error ? error.message : String(error),
-                    }],
-                };
-            }
-        })();
+        // The effective rule set run as `memo validate` runs it, whole and per workspace, and the completeness
+        // that follows: one function, so a past commit's numbers (the Home's history) are the same sum.
+        const assessment = assessBuild({
+            model, registries: stage2Registries, resolution: resolutionOf, methodology: methodologyDescriptor,
+            constraints: accepted ? undefined : kept!.constraints, api: accepted ? stage1.api! : undefined,
+        });
+        const nativeConstraints = assessment.constraints;
+        const { validation, membership } = assessment;
+        const effectiveRuleSet = assessment.ruleSet;
         // The clauses the model carries, to name and choose what a rule enforces.
         // Only an accepted stage 1 states them; a rejected edit keeps the last.
         if (accepted) latestClauses = readClauseFacts(stage1.api!);
@@ -408,7 +351,7 @@ export async function devCommand(options: {
             projectRoot: cwd, config, model, kindRegistry: stage2Registries?.kindRegistry,
             constraints: nativeConstraints, clauses: latestClauses, projectFiles: new Set(projectSourceFiles.map(file => resolve(file))),
         };
-        const completeness = computeCompleteness(model, validation);
+        const completeness = assessment.completeness;
 
         console.log(chalk.cyan(
             `  ${model.elements.size} elements, ${model.relationships.length} relationships, ` +
@@ -610,6 +553,23 @@ export async function devCommand(options: {
         })
         : undefined;
     let workingPort = port;
+    // The Home's history: each merge is built once (and kept); one run at a time, shared by every client asking.
+    let healthRun: Promise<HealthHistory> | undefined;
+    const healthListeners = new Set<(history: HealthHistory) => void>();
+    const health = options.readOnly ? undefined : {
+        history(onPoint: (history: HealthHistory) => void): Promise<HealthHistory> {
+            healthListeners.add(onPoint);
+            healthRun ??= (async () => {
+                const branch = await mainBranch(cwd);
+                const points: HealthPoint[] = [];
+                return healthHistory(cwd, {
+                    config: { toolchain: config.toolchain },
+                    onPoint: point => { points.push(point); for (const listener of healthListeners) listener({ branch, points: [...points] }); },
+                });
+            })().finally(() => { healthRun = undefined; healthListeners.clear(); });
+            return healthRun;
+        },
+    };
     const devices = options.readOnly ? undefined : {
         generate: (device: string) => {
             if (!lastAccepted) throw new Error('the working model is not built yet');
@@ -669,6 +629,7 @@ export async function devCommand(options: {
         guide,
         devices,
         versions,
+        health,
         readOnly: options.readOnly,
         pinned: options.pinned,
         preferencesRoot: options.preferencesRoot,
