@@ -163,7 +163,31 @@ export interface KindDefinitionDTO {
     color?: string;
     /** The attributes this kind itself declares, in source order; a supertype's are on the supertype. */
     attributes?: KindAttributeDTO[];
+    /**
+     * The items this kind itself declares (a port's `out item payload : Message`, `ref item topic : Message`), in
+     * source order; a supertype's are on the supertype. What a port of the kind carries is read from these.
+     */
+    items?: KindItemDTO[];
+    /**
+     * How the kind's own `@MemoDirectionWords` reads each direction (`out` → "publishes"); a word it does not state
+     * comes from its supertypes.
+     */
+    directionWords?: DirectionWordsDTO;
 }
+
+/** An item feature a kind declares: what a port of the kind sends, receives, or names. */
+export interface KindItemDTO {
+    name: string;
+    /** `in`, `out` or `inout` for an item that moves through the port; absent for one it only names. */
+    direction?: 'in' | 'out' | 'inout';
+    /** True for a `ref item`: the usage names which item it is (`ref :>> topic = statusTopic`). */
+    isReference?: boolean;
+    /** The item definition it is typed by, by name. */
+    type?: string;
+}
+
+/** The verb for each direction of a port, as the ontology words it. */
+export interface DirectionWordsDTO { in?: string; out?: string; inout?: string }
 
 /** Both ontology registries in serializable form, as shipped to the client. */
 export interface OntologyRegistriesDTO {

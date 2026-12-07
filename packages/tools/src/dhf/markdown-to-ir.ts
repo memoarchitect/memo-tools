@@ -33,7 +33,7 @@ const TABLE_SEPARATOR_RE = /^\|\s*:?-{2,}.*\|$/;
 export function parseInlines(text: string): DhfInline[] {
     const out: DhfInline[] = [];
     // Tokenize on formatting delimiters; longest markers first. `_` within a word is a letter, not emphasis, as
-    // CommonMark has it: `/g_db/notification_state` is a name.
+    // CommonMark has it: `/store/notification_state` is a name.
     const re = /(\*\*\*.+?\*\*\*|\*\*.+?\*\*|\*[^*]+\*|(?<![\p{L}\p{N}_])_[^_]+_(?![\p{L}\p{N}_])|`[^`]+`)/gu;
     let last = 0;
     let m: RegExpExecArray | null;

@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
     describeInterface, interfacesDirectiveText, interfacesDocument, interfacesFor, interfacesQueryBlock, parseInterfacesDirective,
 } from '../analysis/interfaces-document.js';
+import { directionWord, readPort } from '../analysis/port-reading.js';
 import { processMemoQueryBlocks, validateQuerySpec, MemoQueryError } from '../dhf/query-executor.js';
 import { compileMarkdownContent } from '../dhf/document-compiler.js';
 import { createQueryContext } from '../dhf/query-engine.js';
@@ -12,36 +13,51 @@ import type { ValidationResult, CompletenessReport } from '../validator/types.js
 const element = (id: string, construct: string, extra: Partial<MemoElement> = {}): MemoElement =>
     ({ id, name: id.split('::').pop()!, kind: 'Part', layer: 'implementation', construct, file: 'a.sysml', attributes: {}, ...extra } as MemoElement);
 
-/** A generator and a pump joined by a cable and a data link; a remote joined to the generator. Descriptions on some. */
+/**
+ * A generator with a USB jack to a pump, a publisher port naming a status topic that a monitor subscribes to, and a
+ * port connected to nothing. The port types carry the ontology's item features and direction words, as the registry
+ * reads them from the definitions.
+ */
 function model(): MemoModelDTO {
     const elements: MemoElement[] = [
-        element('gen', 'part', { name: 'RF Generator', doc: 'Delivers RF energy.' }),
+        element('rack', 'part', { name: 'Rack' }),
+        element('gen', 'part', { name: 'RF Generator', kind: 'Node', doc: 'Delivers RF energy.', attributes: { providedId: 'GEN-1', host: 'HostKind::main' }, ownedPorts: ['gen::j1', 'gen::status', 'gen::spare'] }),
         element('gen::j1', 'port', { owner: 'gen', kind: 'UsbJack', doc: 'Front USB jack.' }),
-        element('gen::eth', 'port', { owner: 'gen', kind: 'EthPort', attributes: { topic: 'statusTopic', portKind: 'InterfaceKind::network', label: 'eth' }, portSpec: { type: 'EthPort', direction: 'out', isConjugated: false } }),
-        element('statusTopic', 'item', { name: '/status', kind: 'StatusMsg', doc: 'Generator status at 10 Hz.' }),
-        element('pump', 'part', { name: 'Irrigation Pump', kind: 'PumpDef' }),
+        element('gen::status', 'port', { owner: 'gen', kind: 'StatusPublisher', name: '/status', attributes: { topic: 'statusTopic', portKind: 'InterfaceKind::network', label: '/status' }, portSpec: { type: 'StatusPublisher', direction: 'out', isConjugated: false } }),
+        element('gen::spare', 'port', { owner: 'gen', kind: 'UsbJack' }),
+        element('statusTopic', 'item', { name: '/status', kind: 'StatusMsg', doc: 'Generator status at 10 Hz.', attributes: { transport: 'TransportKind::tcp', providedId: 'T-1' } }),
+        element('StatusMsg', 'item', { isDefinition: true, name: 'msgs/Status' }),
+        element('pump', 'part', { name: 'Irrigation Pump', kind: 'PumpDef', ownedPorts: ['pump::j1'] }),
         element('PumpDef', 'part', { isDefinition: true, doc: 'Pumps saline.' }),
         element('pump::j1', 'port', { owner: 'pump', kind: 'UsbJack' }),
-        element('remote', 'part', { name: 'Remote_Control' }),
-        element('remote::eth', 'port', { owner: 'remote', kind: 'EthPort', portSpec: { type: 'EthPort', direction: 'out', isConjugated: true } }),
+        element('monitor', 'part', { name: 'Remote_Monitor', ownedPorts: ['monitor::status'] }),
+        element('monitor::status', 'port', { owner: 'monitor', kind: 'Subscriber', attributes: { topic: 'statusTopic' }, portSpec: { type: 'Subscriber', direction: 'in', isConjugated: false } }),
         element('UsbJack', 'port', { isDefinition: true, kind: 'PhysicalPort', doc: 'A USB-B receptacle.' }),
         element('UsbCable', 'part', { isDefinition: true, doc: 'A shielded USB cable.' }),
     ];
     const relationships: MemoRelationship[] = [
         { id: 'cable', type: 'interface', kind: 'UsbCable', sourceId: 'gen::j1', targetId: 'pump::j1', sourceEnd: '', targetEnd: '', file: '', attributes: { label: 'USB | Cable', length: '2 m' } },
-        { id: 'link', type: 'interface', sourceId: 'gen::eth', targetId: 'remote::eth', sourceEnd: '', targetEnd: '', file: '', doc: 'Commands from the remote.' },
+        { id: 'link', type: 'interface', kind: 'TopicLink', sourceId: 'gen::status', targetId: 'monitor::status', sourceEnd: '', targetEnd: '', file: '', doc: 'Status to the monitor.' },
+        { id: 'holds', type: 'composes', sourceId: 'rack', targetId: 'gen', sourceEnd: '', targetEnd: '', file: '' },
     ];
     return {
         elements: Object.fromEntries(elements.map(e => [e.id, e])), relationships, errors: [],
         registries: {
             relationships: [],
             kinds: [
-                { name: 'MemoPort', label: 'Port', layer: 'core', construct: 'port def' },
+                { name: 'MemoPort', label: 'Port', layer: 'core', construct: 'port def', directionWords: { in: 'receives', out: 'sends', inout: 'exchanges' }, attributes: [{ name: 'status', valueKind: 'enum', multiplicity: { lower: 0, upper: 1 } }] },
                 { name: 'PhysicalPort', label: 'Physical port', layer: 'implementation', construct: 'port def', superType: 'MemoPort' },
-                { name: 'SoftwarePort', label: 'Software port', layer: 'implementation', construct: 'port def', superType: 'MemoPort' },
+                { name: 'SoftwarePort', label: 'Software port', layer: 'implementation', construct: 'port def', superType: 'MemoPort', attributes: [{ name: 'portKind', valueKind: 'enum', multiplicity: { lower: 0, upper: 1 } }] },
+                { name: 'Publisher', label: 'Publisher', layer: 'implementation', construct: 'port def', superType: 'SoftwarePort', directionWords: { out: 'publishes' },
+                    items: [{ name: 'payload', direction: 'out', type: 'Message' }, { name: 'topic', isReference: true, type: 'Message' }] },
+                { name: 'Subscriber', label: 'Subscriber', layer: 'implementation', construct: 'port def', superType: 'SoftwarePort', directionWords: { in: 'subscribes to' },
+                    items: [{ name: 'payload', direction: 'in', type: 'Message' }, { name: 'topic', isReference: true, type: 'Message' }] },
+                { name: 'StatusPublisher', label: 'StatusPublisher', layer: 'implementation', construct: 'port def', superType: 'Publisher', origin: 'project' },
+                { name: 'Message', label: 'Message', layer: 'implementation', construct: 'item def' },
                 { name: 'UsbJack', label: 'USB jack', layer: 'implementation', construct: 'port def', superType: 'PhysicalPort' },
-                { name: 'EthPort', label: 'Ethernet', layer: 'implementation', construct: 'port def', superType: 'SoftwarePort' },
                 { name: 'UsbCable', label: 'USB cable', layer: 'implementation', construct: 'interface def' },
+                { name: 'TopicLink', label: 'Topic link', layer: 'implementation', construct: 'interface def' },
+                { name: 'Node', label: 'Node', layer: 'implementation', construct: 'part def' },
             ],
         },
     } as MemoModelDTO;
@@ -57,59 +73,78 @@ describe('the interfaces directive and block', () => {
     });
 });
 
+describe('readPort', () => {
+    it('reads what a port carries from its type chain: the named item, its message type, and the ontology\'s verb', () => {
+        const r = readPort(model(), 'gen::status');
+        expect(r.direction).toBe('out');
+        expect(r.verb).toBe('publishes');
+        expect(r.typeLabel).toBe('StatusPublisher (Publisher)');
+        expect(r.carries).toEqual([expect.objectContaining({ feature: 'topic', direction: 'out', verb: 'publishes',
+            item: expect.objectContaining({ name: '/status', typeName: 'msgs/Status', doc: 'Generator status at 10 Hz.', details: ['transport: tcp'] }) })]);
+        // The attributes the type declares: what the port states, and what it leaves unstated.
+        expect(r.stated).toEqual([['portKind', 'network']]);
+        expect(r.unstated).toEqual(['status']);
+    });
+    it('takes the verb from the nearest definition that states one, ending at the root port', () => {
+        expect(readPort(model(), 'monitor::status').verb).toBe('subscribes to');
+        expect(directionWord(model(), 'UsbJack', 'in')).toBe('receives');
+    });
+    it('carries nothing for a port whose type declares no items', () => {
+        expect(readPort(model(), 'gen::j1').carries).toEqual([]);
+    });
+});
+
 describe('interfacesDocument', () => {
-    it('says how many cross a boundary, to which parts, and lists them grouped by the part on the other side', () => {
+    it('opens with the part: what it is, where it sits, what it does and what it states', () => {
+        const { markdown } = interfacesDocument(model(), { of: 'gen' }, { display: 'table' });
+        expect(markdown).toContain('**RF Generator** · Node · GEN-1');
+        expect(markdown).toContain('Within Rack.');
+        expect(markdown).toContain('Delivers RF energy.');
+        expect(markdown).toContain('host: main');
+    });
+    it('lists every port of the part, what each carries and where it goes, the unconnected ones too', () => {
         const { markdown, count } = interfacesDocument(model(), { of: 'gen' }, { display: 'table' });
-        expect(count).toBe(2);
-        expect(markdown).toContain('**2** interfaces cross the boundary of RF Generator, to 2 other parts.');
-        // The parts, the one asked about first, with what the model says each is.
-        expect(markdown).toContain('| Part | Interfaces | Description |');
-        expect(markdown).toContain('| RF Generator (asked about) | 2 | Delivers RF energy. |');
-        expect(markdown).toContain('| Irrigation Pump | 1 | Pumps saline. |');
-        // Pipes in a label are escaped; an identifier with an underscore is code, not emphasis.
-        expect(markdown).toContain('| USB \\| Cable | USB cable | j1 | Irrigation Pump | j1 |');
-        // Nothing flows over either, so there is no Carries column of dashes.
-        expect(markdown).not.toContain('Carries');
-        expect(markdown).toContain('| `Remote_Control` |');
-        expect(markdown.indexOf('Irrigation Pump |')).toBeLessThan(markdown.indexOf('`Remote_Control` | eth'));
+        expect(count).toBe(3);
+        expect(markdown).toContain('RF Generator has **3** ports. 2 are connected, through **2** interfaces to **2** parts; 1 is not connected.');
+        expect(markdown).toContain('| Port | Type | Carries | Connected to |');
+        expect(markdown).toContain('| /status | StatusPublisher (Publisher) | publishes /status (msgs/Status) | `Remote_Monitor` · status |');
+        expect(markdown).toContain('| j1 | USB jack | — | Irrigation Pump · j1 |');
+        expect(markdown).toContain('| spare | USB jack | — | _not connected_ |');
     });
-    it('writes each interface\'s description, falling back to its definition, its ports\' and its parts\'', () => {
-        const { markdown } = interfacesDocument(model(), { of: 'gen', with: 'pump' }, { display: 'details' });
-        expect(markdown).toContain('#### USB | Cable');
+    it('describes each port: its description, its facts, what it carries, and each interface it is on', () => {
+        const { markdown } = interfacesDocument(model(), { of: 'gen' }, { display: 'details' });
+        expect(markdown).toContain('#### /status');
+        expect(markdown).toContain('_The model gives no description of this port._');
+        expect(markdown).toContain('**Type:** StatusPublisher (Publisher) · **Direction:** publishes (out) · **portKind:** network');
+        expect(markdown).toContain('_Not stated: status._');
+        expect(markdown).toContain('**Publishes /status** · msgs/Status · Generator status at 10 Hz.');
+        expect(markdown).toContain('transport: tcp');
+        expect(markdown).toContain('| `Remote_Monitor` | status | link | Topic link | Status to the monitor. |');
+        // A port's description falls back to its definition's; an interface's too.
+        expect(markdown).toContain('Front USB jack.');
         expect(markdown).toContain('A shielded USB cable.');
-        expect(markdown).toContain('**Kind:** USB cable · **length:** 2 m');
-        // Each end is a row: the part, its port, the port's type and its description, falling back to its definition's.
-        expect(markdown).toContain('| Part | Port | Type | Port description |');
-        expect(markdown).toContain('| RF Generator | j1 | USB jack | Front USB jack. |');
-        expect(markdown).toContain('| Irrigation Pump | j1 | USB jack | A USB-B receptacle. |');
-        // No list of parts after the interfaces: they are in the table at the top.
-        expect(markdown).not.toMatch(/#+ Parts/);
-        expect(describeInterface(model(), interfacesFor(model(), { of: 'gen', with: 'remote' })[0]).doc).toBe('Commands from the remote.');
+        expect(markdown).toContain('_Not connected to anything in the model._');
+        expect(describeInterface(model(), interfacesFor(model(), { of: 'gen', with: 'monitor' })[0]).doc).toBe('Status to the monitor.');
     });
-    it('says which way each port faces, what it carries and its other attributes', () => {
-        const { markdown } = interfacesDocument(model(), { of: 'gen', with: 'remote' }, { display: 'details' });
-        // No port here has a description, so there is no column of dashes for one.
-        expect(markdown).toContain('| Part | Port | Type | Direction | What can flow | Details |');
-        expect(markdown).toContain('| RF Generator | eth | Ethernet | out | /status (StatusMsg): Generator status at 10 Hz. | portKind: network |');
-        // A conjugated port faces the other way.
-        expect(markdown).toContain('| `Remote_Control` | eth | Ethernet | in | — | — |');
+    it('between two parts, keeps only the ports that reach the other', () => {
+        const { markdown, count } = interfacesDocument(model(), { of: 'gen', with: 'pump' }, { display: 'table' });
+        expect(count).toBe(1);
+        expect(markdown).toContain('**1** port of RF Generator connect to Irrigation Pump, through **1** interface.');
+        expect(markdown).not.toContain('/status');
     });
-    it('leaves out the Kind column when no interface is typed by a definition', () => {
-        const { markdown } = interfacesDocument(model(), { of: 'gen', with: 'remote' }, { display: 'table' });
-        expect(markdown).toContain('| Interface | Port on RF Generator | Port on `Remote_Control` |');
+    it('reads a physical part with no Carries column', () => {
+        const { markdown } = interfacesDocument(model(), { of: 'pump' }, { display: 'table' });
+        expect(markdown).toContain('| Port | Type | Direction | Connected to |');
     });
-    it('keeps one port family, and says so when nothing is on it', () => {
+    it('keeps the ports of the types asked for, their specializations included, and says so when there are none', () => {
         expect(interfacesFor(model(), { of: 'gen', ports: 'PhysicalPort' }).map(f => f.id)).toEqual(['cable']);
-        expect(interfacesDocument(model(), { of: 'pump', ports: 'SoftwarePort' }).markdown).toBe('_No interfaces on Software ports cross the boundary of Irrigation Pump._');
+        expect(interfacesFor(model(), { of: 'gen', ports: 'Publisher, UsbJack' }).map(f => f.id).sort()).toEqual(['cable', 'link']);
+        expect(interfacesDocument(model(), { of: 'gen', ports: 'Publisher' }).count).toBe(1);
+        expect(interfacesDocument(model(), { of: 'pump', ports: 'SoftwarePort' }).markdown).toContain('_Irrigation Pump has no ports of type Software._');
     });
-    it('keeps the ports of any port type asked for, its specializations included, and of several types', () => {
-        expect(interfacesFor(model(), { of: 'gen', ports: 'UsbJack' }).map(f => f.id)).toEqual(['cable']);
-        expect(interfacesFor(model(), { of: 'gen', ports: 'EthPort, UsbJack' }).map(f => f.id).sort()).toEqual(['cable', 'link']);
-        expect(interfacesDocument(model(), { of: 'pump', ports: 'EthPort,SoftwarePort' }).markdown).toBe('_No interfaces on Ethernet or Software ports cross the boundary of Irrigation Pump._');
-    });
-    it('names a part it cannot find, and a limit counts what it leaves out', () => {
+    it('names a part it cannot find, and a limit counts the ports it leaves out', () => {
         expect(interfacesDocument(model(), { of: 'gone' }).error).toBe('gone not found in the model');
-        expect(interfacesDocument(model(), { of: 'gen' }, { display: 'table', limit: 1 }).markdown).toContain('_…and 1 more interface, not listed here._');
+        expect(interfacesDocument(model(), { of: 'gen' }, { display: 'table', limit: 1 }).markdown).toContain('_…and 2 more ports, not listed here._');
     });
 });
 

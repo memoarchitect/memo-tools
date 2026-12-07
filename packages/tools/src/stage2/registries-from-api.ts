@@ -13,7 +13,7 @@ import { KindRegistry, type KindRegistryEntry } from '../model/kind-registry.js'
 import { resolveLayerFromPath, resolveNamespaceFromPath, resolveStandardFromPath } from '../model/layer-resolver.js';
 import type { RelationshipEnd, RelationshipRegistryEntry } from '../model/relationship-registry.js';
 import { pascalToCamelCase, RelationshipRegistry } from '../model/relationship-registry.js';
-import type { KindAttributeDTO, MultiplicityDTO } from '../model/relationship-legality.js';
+import type { DirectionWordsDTO, KindAttributeDTO, KindItemDTO, MultiplicityDTO } from '../model/relationship-legality.js';
 import { quantityValueTypes } from '../model/quantity.js';
 import type { ApiElement, ApiModel } from './api-model.js';
 import { apiDefinitionFacts } from './build-from-api.js';
@@ -168,6 +168,38 @@ function attributeMembers(api: ApiModel, definition: ApiElement): ApiElement[] {
     return api.ownedMembers(definition['@id']).filter(m => m['@type'] === 'AttributeUsage');
 }
 
+/**
+ * The item features a definition body declares, in declaration order: an item that moves through it (`out item
+ * payload : Message`) with its direction, and one it only names (`ref item topic : Message`). A redefinition fixes an
+ * inherited one and declares nothing new.
+ */
+function itemSchema(api: ApiModel, definition: ApiElement): KindItemDTO[] {
+    const items: KindItemDTO[] = [];
+    for (const member of api.ownedMembers(definition['@id'])) {
+        if (member['@type'] !== 'ItemUsage' && member['@type'] !== 'ReferenceUsage') continue;
+        const name = api.declaredName(member['@id']);
+        if (!name || api.redefined(member['@id']).length) continue;
+        const type = api.types(member['@id'])[0];
+        const typeName = type ? api.declaredName(type['@id']) : undefined;
+        // A ReferenceUsage typed by an attribute definition is an attribute reference, not an item.
+        if (member['@type'] === 'ReferenceUsage' && type && type['@type'] !== 'ItemDefinition' && type['@type'] !== 'PartDefinition') continue;
+        const direction = typeof member.direction === 'string' ? member.direction as KindItemDTO['direction'] : undefined;
+        // `ref item` is a non-composite item usage; SysIDE leaves `isComposite` out on one rather than writing false.
+        const isReference = member['@type'] === 'ReferenceUsage' || member.isReference === true || member.isComposite !== true;
+        items.push({ name, ...(direction ? { direction } : {}), ...(isReference && !direction ? { isReference: true } : {}), ...(typeName ? { type: typeName } : {}) });
+    }
+    return items;
+}
+
+/** A definition's own `@MemoDirectionWords`, from its flattened facts. */
+function directionWordsOf(facts: Record<string, string>): DirectionWordsDTO | undefined {
+    const words: DirectionWordsDTO = {
+        ...(facts.inWord ? { in: facts.inWord } : {}), ...(facts.outWord ? { out: facts.outWord } : {}),
+        ...(facts.inoutWord ? { inout: facts.inoutWord } : {}),
+    };
+    return Object.keys(words).length ? words : undefined;
+}
+
 /** The scalar types of the standard library, by how a value of each is entered. */
 const SCALAR_VALUE_KINDS: Readonly<Record<string, KindAttributeDTO['valueKind']>> = {
     'ScalarValues::Boolean': 'boolean', 'ScalarValues::String': 'string',
@@ -264,6 +296,8 @@ export function apiKindEntries(
             }
             const [superType, ...additional] = superTypes(api, member);
             const schema = attributeMembers(api, member).flatMap(attribute => attributeSchema(api, attribute));
+            const items = itemSchema(api, member);
+            const directionWords = directionWordsOf(apiDefinitionFacts(api, member).attributes);
             kinds.push({
                 name: memberName,
                 // Its `@MemoIdentity` label when the ontology states one, else its declared name.
@@ -282,6 +316,8 @@ export function apiKindEntries(
                 sourceFile: file,
                 attributeNames: declared.length ? declared : undefined,
                 attributes: schema.length ? schema : undefined,
+                ...(items.length ? { items } : {}),
+                ...(directionWords ? { directionWords } : {}),
                 ...(extension ? { extension } : {}),
             });
         }

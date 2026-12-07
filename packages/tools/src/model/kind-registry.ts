@@ -36,7 +36,7 @@ export interface KindDefinition {
 }
 import type { ApiElement, ApiModel } from '../stage2/api-model.js';
 import { apiKindEntries } from '../stage2/registries-from-api.js';
-import type { KindAttributeDTO, KindDefinitionDTO } from './relationship-legality.js';
+import type { DirectionWordsDTO, KindAttributeDTO, KindDefinitionDTO, KindItemDTO } from './relationship-legality.js';
 
 /** Entry in the KindRegistry, matching KindDefinition shape */
 export interface KindRegistryEntry {
@@ -105,6 +105,10 @@ export interface KindRegistryEntry {
      * is indistinguishable from an unset one.
      */
     attributeNames?: string[];
+    /** The item features the definition's own body declares (see KindDefinitionDTO.items). */
+    items?: KindItemDTO[];
+    /** Its own `@MemoDirectionWords` (see KindDefinitionDTO.directionWords). */
+    directionWords?: DirectionWordsDTO;
 }
 
 /**
@@ -424,6 +428,8 @@ export class KindRegistry {
             ...(this.extensionOf(entry.name) ? { extension: this.extensionOf(entry.name) } : {}),
             ...(this.colorOf(entry.name) ? { color: this.colorOf(entry.name) } : {}),
             ...(entry.attributes?.length ? { attributes: entry.attributes } : {}),
+            ...(entry.items?.length ? { items: entry.items } : {}),
+            ...(entry.directionWords ? { directionWords: entry.directionWords } : {}),
         }));
     }
 

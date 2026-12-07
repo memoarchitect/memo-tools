@@ -87,6 +87,17 @@ for (const [name, type, bounds] of [
     bounds.forEach(([metaclass, value], i) => bound(range, `${range['@id']}_b${i}`, { '@type': metaclass, '@id': '', ...(value !== undefined ? { value } : {}) }, lib));
 }
 
+// A port definition that sends an item and names which one: `out item payload : Msg; ref item topic : Msg;`.
+const msg = add({ '@type': 'ItemDefinition', '@id': 'memo_risk__Msg', declaredName: 'Msg' }, lib, 'library', 'memo_risk::Msg');
+own(pkg, msg, lib, 'library');
+const sender = add({ '@type': 'PortDefinition', '@id': 'memo_risk__Sender', declaredName: 'Sender' }, lib, 'library', 'memo_risk::Sender');
+own(pkg, sender, lib, 'library');
+for (const [name, extra] of [['payload', { direction: 'out', isComposite: true }], ['topic', {}]] as [string, Record<string, unknown>][]) {
+    const item = add({ '@type': 'ItemUsage', '@id': `memo_risk__Sender__${name}`, declaredName: name, ...extra }, lib, 'library');
+    own(sender, item, lib, 'library', 'FeatureMembership');
+    relate(item, 'FeatureTyping', 'type', msg['@id'], lib, 'library');
+}
+
 const view = add({ '@type': 'ViewDefinition', '@id': 'memo_risk__RiskView', declaredName: 'RiskView' }, lib, 'library', 'memo_risk::RiskView');
 own(pkg, view, lib, 'library');
 valued(view, 'generationRule', { '@type': 'LiteralString', '@id': '', value: 'Include hazards.' }, lib, 'library');
@@ -119,7 +130,7 @@ describe('ontology registries read from a stage 1 handoff', () => {
     relationships.populateFromApi(api, fileOf);
 
     it('registers the library kinds, not the project\'s own', () => {
-        expect(kinds.kindNames().sort()).toEqual(['Hazard', 'Level', 'Link', 'RiskItem']);
+        expect(kinds.kindNames().sort()).toEqual(['Hazard', 'Level', 'Link', 'Msg', 'RiskItem', 'Sender']);
     });
 
     it('reads a kind as the parse reader does', () => {
@@ -132,6 +143,14 @@ describe('ontology registries read from a stage 1 handoff', () => {
             layer: 'core',
         });
         expect(kinds.getKind('RiskItem')?.isAbstract).toBe(true);
+    });
+
+    it('reads the items a port definition declares: which way each moves, and the one it only names', () => {
+        expect(kinds.getKind('Sender')?.items).toEqual([
+            { name: 'payload', direction: 'out', type: 'Msg' },
+            { name: 'topic', isReference: true, type: 'Msg' },
+        ]);
+        expect(kinds.toDefinitionDTOs().find(k => k.name === 'Sender')?.items).toHaveLength(2);
     });
 
     it('records the abstract keyword, not the abstractness a variation has by the metamodel', () => {
@@ -179,7 +198,7 @@ describe('ontology registries read from a stage 1 handoff', () => {
         const registries = handoffRegistries(api, parsed, undefined);
         expect(registries.provenance).toBe(provenance);
         expect(registries.kindRegistry).not.toBe(parsed.kindRegistry);
-        expect(registries.kindRegistry?.kindNames().sort()).toEqual(['Hazard', 'Level', 'Link', 'RiskItem']);
+        expect(registries.kindRegistry?.kindNames().sort()).toEqual(['Hazard', 'Level', 'Link', 'Msg', 'RiskItem', 'Sender']);
         expect(registries.relationshipRegistry?.has('mitigates')).toBe(true);
     });
 

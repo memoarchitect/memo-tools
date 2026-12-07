@@ -154,7 +154,7 @@ describe('a table cell holding a pipe', () => {
 
 describe('an underscore inside a word', () => {
     it('is a letter, not emphasis, while a word between underscores is still emphasis', () => {
-        expect(parseInlines('/g_db/notification_state')).toEqual([{ type: 'text', value: '/g_db/notification_state' }]);
+        expect(parseInlines('/store/notification_state')).toEqual([{ type: 'text', value: '/store/notification_state' }]);
         expect(parseInlines('a _word_ here')).toContainEqual({ type: 'text', value: 'word', italic: true });
     });
 });

@@ -1,27 +1,28 @@
 // ─── Interfaces as a section of a document ───────────────────────────────────
 //
-// The one place an interface answer becomes text a person reads: a summary, a table and, per interface, its
-// details with the descriptions the model holds. Every surface renders through this: the Interfaces page's
-// preview, a document's ```memo-query``` block with `select: interfaces`, the `{{interfaces:A | B}}` shorthand,
-// and `memo export dhf` on the command line. It writes Markdown, so the HTML, Word and PDF exports are the
-// exporters' business and every format says the same thing.
+// The one place an interface answer becomes text a person reads, written as an interface control document reads:
+// the part (what it is, where it sits, what it does), then its ports, what each carries and where each goes. Every
+// surface renders through this: the Interfaces page's preview, a document's ```memo-query``` block with
+// `select: interfaces`, the `{{interfaces:A | B}}` shorthand, and `memo export dhf` on the command line. It writes
+// Markdown, so the HTML, Word and PDF exports are the exporters' business and every format says the same thing.
 //
 //   ```memo-query
 //   select: interfaces
-//   of: hardware::interfaceUnit                   # the part whose boundary is asked about
-//   with: hardware::generator                     # optional: only the interfaces to this part
+//   of: hardware::interfaceUnit                   # the part whose ports are described
+//   with: hardware::generator                     # optional: only its ports that connect to this part
 //   ports: PhysicalPort                          # optional: port types, comma-separated; subtypes count
 //   display: both                                # table | details | both (default)
 //   ```
 //
-// A description is the element's own `doc`, else its definition's: an interface usage, then the interface
-// definition it is typed by; a port, then its port definition; a part, then its part definition. What the model
-// does not describe is said to be undescribed, not left blank.
+// What a port carries, and the verb its direction reads as, come from its type in the ontology (`readPort`). A
+// description is the element's own `doc`, else its definition's. What the model does not describe is said to be
+// undescribed, and a port connected to nothing is said to be so, not left out.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { MemoElement, MemoModelDTO } from '../model/semantic.js';
 import { interfacesBetween, interfacesOf, type InterfaceBetween, type InterfaceEnd } from './interfaces-between.js';
-import { portIsOfType, portTypeList, portTypesByKind } from './interface-parts.js';
+import { interfaceParts, portIsOfType, portTypeList, portTypesByKind, type InterfaceParts } from './interface-parts.js';
+import { BOOKKEEPING_ATTRIBUTES, kindLabel, plainValue, readPort, type CarriedItem } from './port-reading.js';
 
 /**
  * What is asked: one part's boundary, or the interfaces between two parts; optionally only on ports of some types.
@@ -34,7 +35,7 @@ export type InterfacesDisplay = 'table' | 'details' | 'both';
 
 export interface InterfacesDocumentOptions {
     display?: InterfacesDisplay;
-    /** At most this many interfaces are written; the rest are counted. For a preview, never for a document. */
+    /** At most this many ports are written; the rest are counted. For a preview, never for a document. */
     limit?: number;
     /** The heading level of each interface's details (`####` by default). */
     detailLevel?: number;
@@ -42,7 +43,7 @@ export interface InterfacesDocumentOptions {
 
 export interface InterfacesDocument {
     markdown: string;
-    /** How many interfaces the question found (before any limit). */
+    /** How many ports the section covers (before any limit). */
     count: number;
     /** Why the question cannot be answered (a part not found), when it cannot. */
     error?: string;
@@ -87,24 +88,15 @@ export function portTypesPhrase(model: MemoModelDTO, ports: string | undefined):
     return labels.length <= 1 ? labels.join('') : `${labels.slice(0, -1).join(', ')} or ${labels[labels.length - 1]}`;
 }
 
-/** The descriptions the model holds for an interface and its two ends. */
-export interface InterfaceDescription {
-    /** The interface usage's doc, else its definition's. */
-    doc?: string;
-    /** The label of the kind it is declared as. */
-    kindLabel?: string;
-    ends: {
-        part: { id: string; name: string; doc?: string };
-        port: {
-            id: string; name: string; doc?: string; typeLabel?: string; viaPortName?: string;
-            /** Which way things move through it, as its declaration says (`in`, `out`, `inout`), turned round when conjugated. */
-            direction?: string;
-            /** The items the port names as what it carries (`ref :>> topic = …`): each by name, with its type and doc. */
-            items: { id: string; name: string; typeLabel?: string; doc?: string }[];
-            /** Its other attributes, as `name: value` with an enumeration value's literal alone (`network`). */
-            details: string[];
-        };
-    }[];
+/** What the model says of one interface: its description (the usage's, else its definition's) and its kind. */
+export interface InterfaceDescription { doc?: string; kindLabel?: string }
+
+/** The model's relationships by id, built once per model. */
+const relationshipIndexes = new WeakMap<MemoModelDTO, Map<string, MemoModelDTO['relationships'][number]>>();
+function relationshipsById(model: MemoModelDTO): Map<string, MemoModelDTO['relationships'][number]> {
+    let index = relationshipIndexes.get(model);
+    if (!index) relationshipIndexes.set(model, index = new Map(model.relationships.map(r => [r.id, r])));
+    return index;
 }
 
 /** The definitions of the model by their short name, when the name is one definition's; built once per model. */
@@ -115,7 +107,7 @@ function definitionsByName(model: MemoModelDTO): Map<string, MemoElement | undef
         index = new Map();
         for (const element of Object.values(model.elements)) {
             if (!element.isDefinition) continue;
-            const name = element.shortName ?? element.name;
+            const name = element.shortName ?? element.id.split('::').pop()!;
             index.set(name, index.has(name) ? undefined : element);
         }
         definitionIndexes.set(model, index);
@@ -123,91 +115,24 @@ function definitionsByName(model: MemoModelDTO): Map<string, MemoElement | undef
     return index;
 }
 
-/** The model's relationships by id, built once per model. */
-const relationshipIndexes = new WeakMap<MemoModelDTO, Map<string, MemoModelDTO['relationships'][number]>>();
-function relationshipsById(model: MemoModelDTO): Map<string, MemoModelDTO['relationships'][number]> {
-    let index = relationshipIndexes.get(model);
-    if (!index) relationshipIndexes.set(model, index = new Map(model.relationships.map(r => [r.id, r])));
-    return index;
-}
-
-/** An element's definition: the closure's answer, else the one definition of its kind's name. */
-function definitionOf(model: MemoModelDTO, element: MemoElement): MemoElement | undefined {
+/** An element's own `doc`, else its definition's. */
+function docOf(model: MemoModelDTO, element: MemoElement | undefined): string | undefined {
+    if (!element) return undefined;
+    const own = element.doc?.trim();
+    if (own || element.isDefinition) return own || undefined;
     const resolved = model.workspaceMembership?.definitionOf?.[element.id];
-    return (resolved ? model.elements[resolved] : undefined) ?? definitionsByName(model).get(element.kind);
+    const definition = (resolved ? model.elements[resolved] : undefined) ?? definitionsByName(model).get(element.kind);
+    return definition?.doc?.trim() || undefined;
 }
-
-const docOf = (model: MemoModelDTO, element: MemoElement | undefined): string | undefined =>
-    element ? (element.doc?.trim() || (element.isDefinition ? undefined : definitionOf(model, element)?.doc?.trim()) || undefined) : undefined;
-
-/** The model's items by their short name, when the name is one item's; built once per model. */
-const itemIndexes = new WeakMap<MemoModelDTO, Map<string, MemoElement | undefined>>();
-function itemsByName(model: MemoModelDTO): Map<string, MemoElement | undefined> {
-    let index = itemIndexes.get(model);
-    if (!index) {
-        index = new Map();
-        for (const element of Object.values(model.elements)) {
-            if (element.construct !== 'item' || element.isDefinition) continue;
-            const name = element.id.split('::').pop()!;
-            index.set(name, index.has(name) ? undefined : element);
-        }
-        itemIndexes.set(model, index);
-    }
-    return index;
-}
-
-/** Attributes that say nothing about a port to a reader: its label (its name already) and the type it is a usage of. */
-const QUIET_ATTRIBUTES = new Set(['label', 'usageType', 'providedId']);
-const CONJUGATE: Record<string, string> = { in: 'out', out: 'in', inout: 'inout' };
 
 /** A kind's label, from the registry. */
 const kindLabelOf = (model: MemoModelDTO, kind: string | undefined): string | undefined =>
     kind ? ((model.registries?.kinds ?? []).find(k => k.name === kind)?.label ?? kind) : undefined;
 
-/** What the model says about an interface and the parts and ports it joins. */
 export function describeInterface(model: MemoModelDTO, found: InterfaceBetween): InterfaceDescription {
-    const relationship = relationshipsById(model).get(found.id);
     const definition = found.kind ? definitionsByName(model).get(found.kind) : undefined;
-    const end = (e: InterfaceEnd) => {
-        const part = model.elements[e.ownerId];
-        const port = model.elements[e.portId];
-        const isPort = port !== undefined && port.construct === 'port';
-        // An attribute whose value names an item is what the port carries; the rest are its details.
-        const items: InterfaceDescription['ends'][number]['port']['items'] = [];
-        const details: string[] = [];
-        for (const [key, value] of Object.entries(isPort ? port.attributes ?? {} : {})) {
-            if (QUIET_ATTRIBUTES.has(key) || !value) continue;
-            const named = value.split(',').map(v => v.trim()).filter(Boolean).map(v => itemsByName(model).get(v.split('::').pop()!));
-            if (named.length > 0 && named.every(Boolean)) {
-                for (const item of named as MemoElement[]) {
-                    items.push({
-                        id: item.id, name: item.name, ...(item.kind && item.kind !== 'Unknown' ? { typeLabel: kindLabelOf(model, item.kind) ?? item.kind } : {}),
-                        ...(docOf(model, item) ? { doc: docOf(model, item) } : {}),
-                    });
-                }
-            } else {
-                details.push(`${key}: ${value.split(',').map(v => v.trim().split('::').pop()).join(', ')}`);
-            }
-        }
-        const declared = isPort ? port.portSpec?.direction : undefined;
-        const direction = declared && port!.portSpec?.isConjugated ? CONJUGATE[declared] ?? declared : declared;
-        return {
-            part: { id: e.ownerId, name: part?.name ?? e.ownerId, ...(docOf(model, part) ? { doc: docOf(model, part) } : {}) },
-            port: {
-                id: e.portId, name: port?.name ?? e.portId, items, details, ...(direction ? { direction } : {}),
-                ...(port && port.construct === 'port' && docOf(model, port) ? { doc: docOf(model, port) } : {}),
-                // A port the compiler could not type says `Unknown`: that is no type to tell a reader.
-                ...(port && port.construct === 'port' && port.kind && port.kind !== 'Unknown' ? { typeLabel: kindLabelOf(model, port.kind) } : {}),
-                ...(e.viaPortId ? { viaPortName: model.elements[e.viaPortId]?.name ?? e.viaPortId } : {}),
-            },
-        };
-    };
-    const doc = relationship?.doc?.trim() || definition?.doc?.trim();
-    return {
-        ...(doc ? { doc } : {}),
-        ...(found.kind ? { kindLabel: kindLabelOf(model, found.kind) } : {}),
-        ends: [end(found.from), end(found.to)],
-    };
+    const doc = relationshipsById(model).get(found.id)?.doc?.trim() || definition?.doc?.trim();
+    return { ...(doc ? { doc } : {}), ...(found.kind ? { kindLabel: kindLabelOf(model, found.kind) } : {}) };
 }
 
 // ─── Markdown ────────────────────────────────────────────────────────────────
@@ -219,8 +144,48 @@ function cell(text: string): string {
 }
 /** Prose: newlines folded, nothing else touched. */
 const prose = (text: string) => text.replace(/\s*\n\s*/g, ' ').trim();
+const plural = (n: number, word: string) => `**${n}** ${word}${n === 1 ? '' : 's'}`;
 
-/** The interfaces a question asks for, as Markdown a document can hold. */
+/** One port on the asked part's side, with the interfaces that leave through it. */
+interface BoundaryPort { id: string; ownerId: string; viaPortId?: string; links: InterfaceBetween[] }
+
+/** How a carried item reads in a cell: "publishes status (StatusMessage)", or "sends request (Service request)". */
+function carriedText(c: CarriedItem): string {
+    const what = c.item ? cell(c.item.name) : cell(c.feature);
+    const type = c.item?.typeName ?? c.typeLabel;
+    return `${c.verb ?? c.direction ?? 'names'} ${what}${type ? ` (${cell(type)})` : ''}`;
+}
+
+/** How the model's parts nest (owner, else the part that composes it), built once per model. */
+const partsIndexes = new WeakMap<MemoModelDTO, InterfaceParts>();
+function partsOf(model: MemoModelDTO): InterfaceParts {
+    let index = partsIndexes.get(model);
+    if (!index) partsIndexes.set(model, index = interfaceParts(model));
+    return index;
+}
+
+/** The part a question is about, as an interface control document opens: what it is, where it sits, what it does. */
+const name = (model: MemoModelDTO, id: string) => model.elements[id]?.name ?? id;
+function partHeader(model: MemoModelDTO, id: string): string[] {
+    const part = model.elements[id];
+    if (!part) return [];
+    const identity = part.attributes?.providedId ?? part.displayId;
+    const facts = [`**${cell(part.name)}**`, ...(part.kind && part.kind !== 'Unknown' ? [cell(kindLabel(model, part.kind) ?? part.kind)] : []), ...(identity ? [cell(identity)] : [])];
+    const within: string[] = [];
+    const parts = partsOf(model).parts;
+    for (let at = parts[id]?.parent, n = 0; at && n < 12; at = parts[at]?.parent, n++) within.unshift(parts[at]?.name ?? name(model, at));
+    const properties = Object.entries(part.attributes ?? {})
+        .filter(([key, value]) => value && !BOOKKEEPING_ATTRIBUTES.has(key))
+        .map(([key, value]) => `${cell(key)}: ${cell(plainValue(value))}`);
+    return [
+        facts.join(' · '),
+        ...(within.length ? ['', `Within ${within.map(cell).join(' › ')}.`] : []),
+        '', docOf(model, part) ? prose(docOf(model, part)!) : '_The model gives no description of this part._',
+        ...(properties.length ? ['', properties.join(' · ')] : []),
+    ];
+}
+
+/** The interfaces a question asks for, as Markdown a document can hold: the part's ports, what each carries, and where each goes. */
 export function interfacesDocument(model: MemoModelDTO, query: InterfacesQuery, options: InterfacesDocumentOptions = {}): InterfacesDocument {
     const display = options.display ?? 'both';
     const missing = [query.of, query.with].filter((id): id is string => Boolean(id) && !model.elements[id!]);
@@ -231,100 +196,103 @@ export function interfacesDocument(model: MemoModelDTO, query: InterfacesQuery, 
     const name = (id: string) => model.elements[id]?.name ?? id;
     const a = query.of;
     const b = query.with;
-    const family = portTypeList(query.ports).length ? ` on ${portTypesPhrase(model, query.ports)} ports` : '';
-    const all = interfacesFor(model, query);
-    if (all.length === 0) {
-        const markdown = b
-            ? `_No interfaces${family} between ${cell(name(a))} and ${cell(name(b))}._`
-            : `_No interfaces${family} cross the boundary of ${cell(name(a))}._`;
-        return { markdown, count: 0 };
-    }
+    const wanted = portTypeList(query.ports);
+    const types = portTypesByKind(model);
+    const family = wanted.length ? ` of type ${portTypesPhrase(model, query.ports)}` : '';
+    const links = interfacesFor(model, query);
+    const side = (f: InterfaceBetween): InterfaceEnd => (f.from.ownerId === a || (b && f.to.ownerId === b) ? f.from : f.to);
+    const far = (f: InterfaceBetween): InterfaceEnd => (side(f) === f.from ? f.to : f.from);
 
-    // One part asked about: the other end is wherever it is; rows are grouped by that part.
-    const other = (f: InterfaceBetween): InterfaceEnd => (f.from.ownerId === a && f.to.ownerId !== a ? f.to : f.from);
-    const on = (f: InterfaceBetween, owner: string): InterfaceEnd => (f.from.ownerId === owner ? f.from : f.to);
-    const sorted = b ? all : [...all].sort((x, y) => name(other(x).ownerId).localeCompare(name(other(y).ownerId)) || x.name.localeCompare(y.name));
-    const shown = options.limit !== undefined ? sorted.slice(0, options.limit) : sorted;
-    const port = (e: InterfaceEnd) => `${cell(name(e.portId))}${e.viaPortId ? ` via ${cell(name(e.viaPortId))}` : ''}`;
-    const kind = (f: InterfaceBetween) => cell(kindLabelOf(model, f.kind) ?? (f.relation === 'connect' ? 'Connection' : '—'));
-    const itemLabel = (item: string) => definitionsByName(model).get(item)?.name ?? item;
-    const carried = (f: InterfaceBetween) => [...new Set(f.carries.map(c => {
-        const what = c.item ? itemLabel(c.item) : 'a flow with no named item';
-        const path = c.allocated ? model.elements[c.flowId.slice(0, c.flowId.lastIndexOf('::'))]?.name : undefined;
-        return path ? `${what} (${path})` : what;
-    }))].join(', ');
-
-    const out: string[] = [];
-    const counterparts = new Map<string, number>();
-    if (!b) for (const f of all) counterparts.set(other(f).ownerId, (counterparts.get(other(f).ownerId) ?? 0) + 1);
-    out.push(b
-        ? `**${all.length}** interface${all.length === 1 ? '' : 's'}${family} between ${cell(name(a))} and ${cell(name(b))}.`
-        : `**${all.length}** interface${all.length === 1 ? '' : 's'}${family} cross the boundary of ${cell(name(a))}, to ${counterparts.size} other part${counterparts.size === 1 ? '' : 's'}.`);
-
-    // The parts: the one asked about first, then the other side, with how many interfaces each has and what the model
-    // says each is. Left out when it would only repeat the sentence above (one part on the other side, none described).
-    const partRows: Array<[string, number]> = b
-        ? [[a, all.length], [b, all.length]]
-        : [[a, all.length], ...[...counterparts].sort((x, y) => y[1] - x[1] || name(x[0]).localeCompare(name(y[0])))];
-    const partDocs = new Map(partRows.map(([id]) => [id, docOf(model, model.elements[id])]));
-    const anyPartDoc = [...partDocs.values()].some(Boolean);
-    if (anyPartDoc || (!b && counterparts.size > 1)) {
-        out.push('', `| Part | Interfaces${anyPartDoc ? ' | Description' : ''} |`, `|---|---${anyPartDoc ? '|---' : ''}|`);
-        for (const [id, n] of partRows) {
-            const label = id === a && !b ? `${cell(name(id))} (asked about)` : cell(name(id));
-            out.push(`| ${label} | ${n}${anyPartDoc ? ` | ${partDocs.get(id) ? cell(partDocs.get(id)!) : '—'}` : ''} |`);
+    // The ports on the asked side: every port the part has (of the asked types), connected or not, and the ports of
+    // parts inside it that an interface leaves through. Between two parts, only the ports that reach the other.
+    const ports = new Map<string, BoundaryPort>();
+    if (!b) {
+        for (const portId of model.elements[a]?.ownedPorts ?? Object.values(model.elements).filter(e => e.owner === a && e.construct === 'port').map(e => e.id)) {
+            if (!model.elements[portId] || (wanted.length && !portIsOfType(model, portId, wanted, types))) continue;
+            ports.set(portId, { id: portId, ownerId: a, links: [] });
         }
     }
+    for (const f of links) {
+        const end = side(f);
+        const entry = ports.get(end.portId) ?? { id: end.portId, ownerId: end.ownerId, ...(end.viaPortId ? { viaPortId: end.viaPortId } : {}), links: [] };
+        entry.links.push(f);
+        ports.set(end.portId, entry);
+    }
+    const all = [...ports.values()].sort((x, y) => name(x.id).localeCompare(name(y.id)));
+    const header = partHeader(model, a);
+    if (all.length === 0) {
+        const none = b ? `_No ports of ${cell(name(a))}${family} connect to ${cell(name(b))}._` : `_${cell(name(a))} has no ports${family}._`;
+        return { markdown: [...header, '', none].join('\n'), count: 0 };
+    }
+    const shown = options.limit !== undefined ? all.slice(0, options.limit) : all;
+    const readings = new Map(shown.map(p => [p.id, readPort(model, p.id)]));
+    const portLabel = (p: BoundaryPort) => `${cell(name(p.id))}${p.ownerId !== a ? ` (on ${cell(name(p.ownerId))})` : ''}${p.viaPortId ? ` via ${cell(name(p.viaPortId))}` : ''}`;
+    const farLabel = (f: InterfaceBetween) => `${cell(name(far(f).ownerId))} · ${cell(name(far(f).portId))}`;
+
+    const out: string[] = [...header, ''];
+    const connected = all.filter(p => p.links.length > 0).length;
+    const others = new Set(links.map(f => far(f).ownerId));
+    out.push(b
+        ? `${plural(all.length, 'port')} of ${cell(name(a))}${family} connect to ${cell(name(b))}, through ${plural(links.length, 'interface')}.`
+        : `${cell(name(a))} has ${plural(all.length, 'port')}${family}. ${connected === all.length ? (all.length === 1 ? 'It is' : 'All are') : `${connected} ${connected === 1 ? 'is' : 'are'}`} connected, through ${plural(links.length, 'interface')} to ${plural(others.size, 'part')}${connected < all.length ? `; ${all.length - connected} ${all.length - connected === 1 ? 'is' : 'are'} not connected` : ''}.`);
 
     if (display !== 'details') {
-        // A column with nothing to say in any row is left out: Kind when no interface is typed by a definition (each
-        // is a plain connection, as the details say), Carries when nothing flows over any of them.
-        const columns: Array<[string, (f: InterfaceBetween) => string]> = [
-            ['Interface', f => cell(f.name)],
-            ...(shown.some(f => f.kind) ? [['Kind', kind] as [string, (f: InterfaceBetween) => string]] : []),
-            [`Port on ${cell(name(a))}`, f => port(on(f, a))],
-            ...(b
-                ? [[`Port on ${cell(name(b))}`, (f: InterfaceBetween) => port(on(f, b))] as [string, (f: InterfaceBetween) => string]]
-                : [['Other part', (f: InterfaceBetween) => cell(name(other(f).ownerId))], ['Its port', (f: InterfaceBetween) => port(other(f))]] as Array<[string, (f: InterfaceBetween) => string]>),
-            ...(shown.some(f => f.carries.length > 0) ? [['Carries', (f: InterfaceBetween) => cell(carried(f) || '—')] as [string, (f: InterfaceBetween) => string]] : []),
-        ];
-        out.push('', `| ${columns.map(([heading]) => heading).join(' | ')} |`, `|${columns.map(() => '---').join('|')}|`);
-        for (const f of shown) out.push(`| ${columns.map(([, value]) => value(f)).join(' | ')} |`);
+        // One row per port. Carries is left out when no port's type declares anything it carries.
+        const anyCarries = shown.some(p => readings.get(p.id)!.carries.length > 0);
+        out.push('', `| Port | Type | ${anyCarries ? 'Carries | ' : 'Direction | '}Connected to |`, `|---|---|---|---|`);
+        for (const p of shown) {
+            const r = readings.get(p.id)!;
+            const carries = anyCarries
+                ? (r.carries.length ? r.carries.map(carriedText).join('; ') : '—')
+                : (r.verb ? `${r.verb} (${r.direction})` : (r.direction ?? '—'));
+            const to = p.links.length ? p.links.map(farLabel).join('; ') : '_not connected_';
+            out.push(`| ${portLabel(p)} | ${r.typeLabel ? cell(r.typeLabel) : '—'} | ${carries} | ${to} |`);
+        }
     }
 
     if (display !== 'table') {
         const hashes = '#'.repeat(Math.min(6, Math.max(2, options.detailLevel ?? 4)));
-        for (const f of shown) {
-            const described = describeInterface(model, f);
-            out.push('', `${hashes} ${prose(f.name)}`, '');
-            out.push(described.doc ? prose(described.doc) : '_The model gives no description of this interface._');
-            // What is true of the interface as a whole, on one line.
+        for (const p of shown) {
+            const r = readings.get(p.id)!;
+            const port = model.elements[p.id];
+            out.push('', `${hashes} ${prose(name(p.id))}${p.ownerId !== a ? ` (on ${prose(name(p.ownerId))})` : ''}`, '');
+            out.push(docOf(model, port) ? prose(docOf(model, port)!) : '_The model gives no description of this port._');
             const facts = [
-                `**Kind:** ${described.kindLabel ? cell(described.kindLabel) : f.relation === 'connect' ? 'Connection' : '—'}`,
-                ...(f.carries.length > 0 ? [`**Carries:** ${cell(carried(f))}`] : []),
-                ...Object.entries(f.attributes).filter(([k]) => !QUIET_ATTRIBUTES.has(k)).map(([k, v]) => `**${cell(k)}:** ${cell(v.split('::').pop() ?? v)}`),
+                ...(r.typeLabel ? [`**Type:** ${cell(r.typeLabel)}`] : []),
+                ...(r.direction ? [`**Direction:** ${r.verb ? `${r.verb} (${r.direction})` : r.direction}${port?.portSpec?.isConjugated ? ', conjugated' : ''}`] : []),
+                ...r.stated.map(([k, v]) => `**${cell(k)}:** ${cell(v)}`),
             ];
-            out.push('', facts.join(' · '));
-            // One row per end, the part the document is about first. A column no end has anything for is left out.
-            const ends = described.ends[0].part.id === on(f, a).ownerId ? described.ends : [...described.ends].reverse();
-            type End = typeof ends[number];
-            const flows = (e: End) => e.port.items.map(item => `${cell(item.name)}${item.typeLabel ? ` (${cell(item.typeLabel)})` : ''}${item.doc ? `: ${cell(item.doc)}` : ''}`).join('; ');
-            const columns: Array<[string, (e: End) => string]> = [
-                ['Part', e => cell(e.part.name)],
-                ['Port', e => `${cell(e.port.name)}${e.port.viaPortName ? ` via ${cell(e.port.viaPortName)}` : ''}`],
-                ...(ends.some(e => e.port.typeLabel) ? [['Type', (e: End) => (e.port.typeLabel ? cell(e.port.typeLabel) : '—')] as [string, (e: End) => string]] : []),
-                ...(ends.some(e => e.port.direction) ? [['Direction', (e: End) => e.port.direction ?? '—'] as [string, (e: End) => string]] : []),
-                ...(ends.some(e => e.port.items.length > 0) ? [['What can flow', (e: End) => flows(e) || '—'] as [string, (e: End) => string]] : []),
-                ...(ends.some(e => e.port.details.length > 0) ? [['Details', (e: End) => (e.port.details.length ? cell(e.port.details.join(', ')) : '—')] as [string, (e: End) => string]] : []),
-                ...(ends.some(e => e.port.doc) ? [['Port description', (e: End) => (e.port.doc ? cell(e.port.doc) : '—')] as [string, (e: End) => string]] : []),
-            ];
-            out.push('', `| ${columns.map(([heading]) => heading).join(' | ')} |`, `|${columns.map(() => '---').join('|')}|`);
-            for (const e of ends) out.push(`| ${columns.map(([, value]) => value(e)).join(' | ')} |`);
+            if (facts.length) out.push('', facts.join(' · '));
+            if (r.unstated.length) out.push('', `_Not stated: ${r.unstated.map(cell).join(', ')}._`);
+            // What it carries: each item the port names, with its type, description and what the model states of it.
+            for (const c of r.carries) {
+                const type = c.item?.typeName ?? c.typeLabel;
+                out.push('', `**${c.verb ? c.verb[0].toUpperCase() + c.verb.slice(1) : c.direction ?? 'Names'} ${c.item ? cell(c.item.name) : cell(c.feature)}**${type ? ` · ${cell(type)}` : ''}${c.item?.doc ? ` · ${prose(c.item.doc)}` : ''}`);
+                if (c.item?.details.length) out.push('', c.item.details.map(d => cell(d)).join(' · '));
+            }
+            if (p.links.length === 0) {
+                out.push('', '_Not connected to anything in the model._');
+                continue;
+            }
+            // Where it goes: each interface, the part and port at its other end, and what the model says of it.
+            // The Interface column is left out when every interface is only named after the ports it joins.
+            const described = p.links.map(f => describeInterface(model, f));
+            const anyDoc = described.some(d => d.doc);
+            const carriedOver = (f: InterfaceBetween) => f.carries.map(c => c.item).filter((i): i is string => Boolean(i));
+            const named = p.links.some(f => carriedOver(f).length > 0 || (f.name !== name(p.id) && f.name !== name(far(f).portId)));
+            out.push('', `| Connected to | Port | ${named ? 'Interface | ' : ''}Kind${anyDoc ? ' | Description' : ''} |`, `|---|---|${named ? '---|' : ''}---${anyDoc ? '|---' : ''}|`);
+            p.links.forEach((f, i) => {
+                const d = described[i];
+                const kind = d.kindLabel ? cell(d.kindLabel) : f.relation === 'connect' ? 'Connection' : '—';
+                const over = carriedOver(f);
+                const interfaceCell = named ? `${cell(f.name)}${over.length ? ` (carries ${over.map(cell).join(', ')})` : ''} | ` : '';
+                out.push(`| ${cell(name(far(f).ownerId))} | ${cell(name(far(f).portId))} | ${interfaceCell}${kind}${anyDoc ? ` | ${d.doc ? cell(d.doc) : '—'}` : ''} |`);
+            });
         }
     }
 
-    // The rows a limit leaves out are counted, so a reader knows the list is not all there is.
+    // The ports a limit leaves out are counted, so a reader knows the list is not all there is.
     const left = all.length - shown.length;
-    if (left > 0) out.push('', `_…and ${left} more interface${left === 1 ? '' : 's'}, not listed here._`);
+    if (left > 0) out.push('', `_…and ${left} more port${left === 1 ? '' : 's'}, not listed here._`);
     return { markdown: out.join('\n'), count: all.length };
 }
