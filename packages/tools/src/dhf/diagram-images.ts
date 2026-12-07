@@ -69,6 +69,11 @@ export class DiagramPictures {
             return `![${ref}](${relative(documentDir, file).split('\\').join('/')})`;
         });
     }
+
+    /** Every picture file drawn so far (SVG and PNG), so an export whose files carry their pictures can let them go. */
+    files(): string[] {
+        return [...this.drawn.values()].flatMap(image => (image ? [image.file, ...(image.png ? [image.png] : [])] : []));
+    }
 }
 
 /**

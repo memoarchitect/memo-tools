@@ -4,13 +4,14 @@
 // Replaces the M58 stub with Phase 13 implementation.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { computeWorkspaceMembership, selectWorkspace, type WorkspaceScope } from '../model/workspace-membership.js';
+import { computeWorkspaceMembership, selectWorkspace, workspaceMembershipToDTO, type WorkspaceScope } from '../model/workspace-membership.js';
+import { modelToDTO, type MemoModelDTO } from '../model/semantic.js';
 import { narrowModel } from '../model/narrow-model.js';
 import { compileDeviceDhf } from '../dhf/device-dhf.js';
 import { viewerModel } from '../operations/project-snapshot.js';
 import type { BuilderRegistries } from '../model/complete-model.js';
 import { resolve, dirname } from 'node:path';
-import { writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { writeFileSync, mkdirSync, existsSync, rmSync, readdirSync } from 'node:fs';
 import chalk from 'chalk';
 import {
     findConfigFile, computeCompleteness, DHF_DOCUMENT_TYPES, getDocumentType,
@@ -83,6 +84,17 @@ async function loadModel(workspaceName?: string): Promise<LoadedModel> {
     // not in the model, which is exactly what makes it worth reporting.
     const standardsReport = buildStandardsReport({ model, registries: ontologyRegistries, projectRoot: cwd });
     const queryCtx = createQueryContext(model, validation, completeness, config, standardsReport, workspace);
+    // The model as the Architect reads it, with the ontology's kinds and the workspaces: what an interfaces section
+    // renders from, so the exported document says what the preview says. Built on first use.
+    let view: MemoModelDTO | undefined;
+    queryCtx.modelView = () => view ??= modelToDTO(model, {
+        registries: ontologyRegistries ? {
+            relationships: ontologyRegistries.relationshipRegistry?.toDefinitionDTOs() ?? [],
+            kinds: ontologyRegistries.kindRegistry?.toDefinitionDTOs() ?? [],
+        } : undefined,
+        workspaceMembership: ontologyRegistries?.kindRegistry && ontologyRegistries.relationshipRegistry
+            ? workspaceMembershipToDTO(computeWorkspaceMembership(model, ontologyRegistries), model) : undefined,
+    });
 
     return { model, config, validation, completeness, dhfConfig, queryCtx, workspace, projectRoot: dirname(configPath), kindRegistry: ontologyRegistries?.kindRegistry };
 }
@@ -115,6 +127,32 @@ function resolveTargets(target?: string, group?: string, dhfConfig?: DhfConfig):
 export interface ExportDhfHooks {
     /** Draws the views a document references. Absent: the document keeps its note where the picture would go. */
     diagramRenderer?: DiagramRenderer;
+    /**
+     * Prints an HTML file, with the pictures beside it, to a PDF. MEMO Tools writes the HTML; a host with a browser
+     * (Architect) prints it. Absent: `-f pdf` is refused, with where to get it.
+     */
+    pdfRenderer?: PdfRenderer;
+}
+
+/** Prints the HTML file at `htmlFile` to a PDF at `pdfFile`. Relative links in the HTML resolve beside it. */
+export type PdfRenderer = (htmlFile: string, pdfFile: string) => Promise<void>;
+
+const PDF_NEEDS_A_BROWSER = 'PDF needs a browser to print the document: run `memo-architect export`, which has one, or export -f html and print that.';
+
+/**
+ * Writes `<id>.pdf` in `dir` from the HTML of a document. The HTML is printed from beside the pictures, so their
+ * relative links resolve, and is then let go. Returns the file name.
+ */
+async function printPdf(html: string | Buffer, dir: string, id: string, renderer: PdfRenderer): Promise<string> {
+    const htmlFile = resolve(dir, `.${id}.print.html`);
+    writeFileSync(htmlFile, html);
+    const filename = `${id}.pdf`;
+    try {
+        await renderer(htmlFile, resolve(dir, filename));
+    } finally {
+        rmSync(htmlFile, { force: true });
+    }
+    return filename;
 }
 
 export async function exportDhfCommand(options: {
@@ -125,6 +163,11 @@ export async function exportDhfCommand(options: {
     target?: string;
     format?: string;
     group?: string;
+    /**
+     * One document by its id alone (`memo-architect export doc DOC-ICD-001`), written straight into the output folder
+     * rather than a folder per group. Neither a template nor a missing id matches: none is an error.
+     */
+    document?: string;
 }, hooks: ExportDhfHooks = {}): Promise<void> {
     const cwd = process.cwd();
     console.log(chalk.bold('\nMEMO DHF Export\n'));
@@ -171,15 +214,22 @@ export async function exportDhfCommand(options: {
     const dhfConfigV2 = loadDhfConfigV2(cwd);
     const hasV2Manifest = !!(dhfConfigV2 && isDhfConfigV2(dhfConfigV2) && dhfConfigV2.manifest);
     // Workbench documents created in the web app, persisted under dhf/documents/
-    const workbenchDocs = loadDhfDocs(cwd).filter(d =>
-        !options.target || d.id === options.target || d.templateId === options.target);
+    const allWorkbenchDocs = loadDhfDocs(cwd);
+    const workbenchDocs = allWorkbenchDocs.filter(d =>
+        options.document ? d.id === options.document : !options.target || d.id === options.target || d.templateId === options.target);
 
-    if (hasV2Manifest || workbenchDocs.length > 0) {
+    if (hasV2Manifest || workbenchDocs.length > 0 || options.document) {
         const cfgV2 = hasV2Manifest ? dhfConfigV2! : ({} as ReturnType<typeof loadDhfConfigV2> & object);
         const format = (options.format || dhfConfigV2?.export?.format || 'md') as string;
-        const plugin = format === 'md' ? null : getPlugin(format as DhfExportFormat);
+        // A PDF is the HTML document printed, so it is written as HTML first.
+        const pdf = format === 'pdf';
+        const plugin = format === 'md' ? null : getPlugin((pdf ? 'html' : format) as DhfExportFormat);
         if (format !== 'md' && !plugin) {
-            console.error(chalk.red(`Unknown format: ${format}. Available: md, ${getAvailableFormats().join(', ')}`));
+            console.error(chalk.red(`Unknown format: ${format}. Available: md, pdf, ${getAvailableFormats().join(', ')}`));
+            process.exit(1);
+        }
+        if (pdf && !hooks.pdfRenderer) {
+            console.error(chalk.red(PDF_NEEDS_A_BROWSER));
             process.exit(1);
         }
 
@@ -198,12 +248,12 @@ export async function exportDhfCommand(options: {
         } : {};
 
         // Pictures are Markdown images. Markdown and HTML link the SVG; a Word file embeds the PNG of the same picture.
-        const pictures = hooks.diagramRenderer && (!plugin || format === 'html' || format === 'docx')
+        const pictures = hooks.diagramRenderer && (!plugin || format === 'html' || pdf || format === 'docx')
             ? new DiagramPictures(hooks.diagramRenderer, resolve(outputDir, 'diagrams'), { projectRoot, model: viewerModel(model, kindRegistry), validation, completeness })
             : undefined;
         let exported = 0;
         const emit = async (compiled: string, id: string, title: string, group: string, warningCount: number) => {
-            const groupDir = resolve(outputDir, group);
+            const groupDir = options.document ? outputDir : resolve(outputDir, group);
             if (!existsSync(groupDir)) mkdirSync(groupDir, { recursive: true });
             const markdown = pictures ? await pictures.embed(compiled, groupDir, format === 'docx' ? 'png' : 'svg') : compiled;
             let filename: string;
@@ -217,21 +267,32 @@ export async function exportDhfCommand(options: {
                 });
                 if (format === 'docx') attachImageData(ir, groupDir);
                 const rendered = await plugin.render(ir);
-                filename = `${id}${rendered.extension}`;
-                writeFileSync(resolve(groupDir, filename), rendered.content);
+                if (pdf) {
+                    filename = await printPdf(rendered.content, groupDir, id, hooks.pdfRenderer!);
+                } else {
+                    filename = `${id}${rendered.extension}`;
+                    writeFileSync(resolve(groupDir, filename), rendered.content);
+                }
             } else {
                 filename = `${id}.md`;
                 writeFileSync(resolve(groupDir, filename), markdown, 'utf-8');
             }
             exported++;
             const warnSuffix = warningCount > 0 ? chalk.yellow(` (${warningCount} warnings)`) : '';
-            console.log(chalk.cyan(`  ${title} → ${group}/${filename}${warnSuffix}`));
+            console.log(chalk.cyan(`  ${title} → ${options.document ? filename : `${group}/${filename}`}${warnSuffix}`));
         };
 
         const manifestDocs = hasV2Manifest ? resolveManifestDocuments(dhfConfigV2!, options.group) : [];
-        const manifestTargets = options.target
-            ? manifestDocs.filter(d => d.id === options.target || d.template === options.target)
-            : manifestDocs;
+        const manifestTargets = options.document
+            ? manifestDocs.filter(d => d.id === options.document)
+            : options.target
+                ? manifestDocs.filter(d => d.id === options.target || d.template === options.target)
+                : manifestDocs;
+        if (options.document && manifestTargets.length + workbenchDocs.length === 0) {
+            const known = [...allWorkbenchDocs.map(d => d.id), ...manifestDocs.map(d => d.id)].sort();
+            console.error(chalk.red(`No document ${options.document}.${known.length ? ` The documents are: ${known.join(', ')}` : ' This project has none.'}`));
+            process.exit(1);
+        }
 
         console.log(chalk.gray(`Format: ${format} | Documents: ${manifestTargets.length + workbenchDocs.length} (V2 markdown pipeline)\n`));
 
@@ -256,17 +317,30 @@ export async function exportDhfCommand(options: {
         }
 
         for (const warning of pictures?.warnings ?? []) console.log(chalk.yellow(`  ${warning}`));
+        // A PDF or a Word file carries its pictures, so the files drawn for it are let go; the folder goes only if this
+        // export left it empty (an earlier HTML export's pictures stay).
+        if (pictures && (pdf || format === 'docx')) {
+            for (const file of pictures.files()) rmSync(file, { force: true });
+            const dir = resolve(outputDir, 'diagrams');
+            if (existsSync(dir) && readdirSync(dir).length === 0) rmSync(dir, { recursive: true, force: true });
+        }
         console.log(chalk.green(`\nExported ${exported} documents to ${outputDir}\n`));
         return;
     }
 
     // ── V1: Document IR pipeline (backward compat) ───────────────────────────
-    const format = (options.format || dhfConfig?.defaultFormat || 'html') as DhfExportFormat;
+    const format = (options.format || dhfConfig?.defaultFormat || 'html') as string;
     const targets = resolveTargets(options.target, options.group, dhfConfig);
 
-    const plugin = getPlugin(format);
+    // A PDF is the HTML document printed, as on the markdown pipeline.
+    const pdf = format === 'pdf';
+    const plugin = getPlugin((pdf ? 'html' : format) as DhfExportFormat);
     if (!plugin) {
-        console.error(chalk.red(`Unknown format: ${format}. Available: ${getAvailableFormats().join(', ')}`));
+        console.error(chalk.red(`Unknown format: ${format}. Available: pdf, ${getAvailableFormats().join(', ')}`));
+        process.exit(1);
+    }
+    if (pdf && !hooks.pdfRenderer) {
+        console.error(chalk.red(PDF_NEEDS_A_BROWSER));
         process.exit(1);
     }
 
@@ -281,9 +355,9 @@ export async function exportDhfCommand(options: {
         const doc = compileDocument({ model, validation, completeness, config, dhfConfig, documentType: docType, workspace });
         const result = await plugin.render(doc);
 
-        const filename = `${targetId}${result.extension}`;
-        const filepath = resolve(outputDir, filename);
-        writeFileSync(filepath, result.content);
+        let filename = `${targetId}${result.extension}`;
+        if (pdf) filename = await printPdf(result.content, outputDir, targetId, hooks.pdfRenderer!);
+        else writeFileSync(resolve(outputDir, filename), result.content);
         exported++;
 
         const statusIcon = doc.status === 'complete' ? chalk.green('OK') : doc.status === 'partial' ? chalk.yellow('PARTIAL') : chalk.red('EMPTY');

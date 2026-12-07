@@ -257,3 +257,22 @@ describe('buildElementsFromApi nested parts that subset a feature', () => {
             .toEqual([['P::fn', 'P::System::engine']]);
     });
 });
+
+describe('a connection\'s own description', () => {
+    it('is read from its doc comment onto the relationship, where an interface document finds it', () => {
+        // The fixture's one connection, given `doc /* Commands to the pump. */` as SysML would own it: a
+        // Documentation through an owning membership.
+        const withDoc = structuredClone(fixture);
+        const elements = withDoc.documents!.flatMap(d => d.elements);
+        const connection = elements.find(e => e['@type'] === 'ConnectionUsage')!;
+        (connection.ownedRelationship as { '@id': string }[]).push({ '@id': 'probe-membership' });
+        withDoc.documents![0].elements.push(
+            { '@type': 'OwningMembership', '@id': 'probe-membership', ownedRelatedElement: [{ '@id': 'probe-doc' }] } as unknown as ApiElement,
+            { '@type': 'Documentation', '@id': 'probe-doc', body: '/* Commands to the pump. */' } as unknown as ApiElement,
+        );
+        const link = buildFromApi(new ApiModel(withDoc)).relationships.find(r => r.type === 'link' && r.sourceId === 'Model::controller');
+        expect(link?.doc).toBe('Commands to the pump.');
+        // Without one, there is none.
+        expect(buildFromApi(new ApiModel(fixture)).relationships.find(r => r.type === 'link')?.doc).toBeUndefined();
+    });
+});

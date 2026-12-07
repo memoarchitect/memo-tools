@@ -85,6 +85,39 @@ export function interfacesBetween(
     b: string,
     options: InterfacesBetweenOptions = {},
 ): InterfaceBetween[] {
+    return findInterfaces(model, [a, b], options);
+}
+
+/**
+ * Every interface between one element and anything outside it: the element's boundary, as an architect reads
+ * an interface control document. Each found interface's `from` or `to` is on the element (or on something nested
+ * in it, as `interfacesBetween` counts it); the other end's `ownerId` is the part that end's port is on, the
+ * nearest part up from the port. `reversed` is true when the interface runs into the element.
+ */
+export function interfacesOf(
+    model: MemoModelDTO,
+    a: string,
+    options: InterfacesBetweenOptions = {},
+): InterfaceBetween[] {
+    return findInterfaces(model, [a], options);
+}
+
+/** The nearest part (usage or definition) up from an element, the element itself if it is one. */
+function nearestPart(model: MemoModelDTO, id: string): string {
+    for (const current of ancestry(model, id)) {
+        const element = model.elements[current];
+        if (element && element.construct !== 'port' && element.construct !== 'package') return current;
+    }
+    return id;
+}
+
+/**
+ * The interfaces between the asked-about elements: with two, those joining one to the other; with one, those
+ * joining it to anything outside it.
+ */
+function findInterfaces(model: MemoModelDTO, asked: readonly string[], options: InterfacesBetweenOptions): InterfaceBetween[] {
+    const [a, b] = asked;
+    const single = asked.length === 1;
     const includeNested = options.includeNested ?? true;
     const matchesKind = (relationship: MemoRelationship): boolean => {
         if (!options.kind) return true;
@@ -92,10 +125,10 @@ export function interfacesBetween(
         return relationship.kind === options.kind
             || (options.kindConforms?.(relationship.kind, options.kind) ?? false);
     };
-    /** Which of the two asked-about elements an end belongs to, if either. */
+    /** Which of the asked-about elements an end belongs to, if any. */
     const ownerOf = (endId: string): string | undefined => {
         const chain = includeNested ? ancestry(model, endId) : [endId, model.elements[endId]?.owner ?? ''];
-        return chain.find(id => id === a || id === b);
+        return chain.find(id => asked.includes(id));
     };
     /** Definitions by short name, built on first use; a name two packages define resolves to neither. */
     let definitionIndex: Map<string, MemoElement | undefined> | undefined;
@@ -168,8 +201,19 @@ export function interfacesBetween(
     const found: InterfaceBetween[] = [];
     for (const relationship of model.relationships) {
         if ((relationship.type !== 'interface' && relationship.type !== 'connect') || !matchesKind(relationship)) continue;
-        const from = resolve(relationship.sourcePortId ?? relationship.sourceId, relationship.sourceEnd);
-        const to = resolve(relationship.targetPortId ?? relationship.targetId, relationship.targetEnd);
+        const sourceId = relationship.sourcePortId ?? relationship.sourceId;
+        const targetId = relationship.targetPortId ?? relationship.targetId;
+        let from = resolve(sourceId, relationship.sourceEnd);
+        let to = resolve(targetId, relationship.targetEnd);
+        // One element asked about: the end that is not on it is wherever it is, on the part its port is on.
+        if (single && (from ? !to : to)) {
+            const outside = (elementId: string, end: string | undefined): InterfaceEnd => {
+                const portId = portOf(elementId, end) ?? elementId;
+                return { portId, ownerId: nearestPart(model, portId) };
+            };
+            from ??= outside(sourceId, relationship.sourceEnd);
+            to ??= outside(targetId, relationship.targetEnd);
+        }
         if (!from || !to || from.ownerId === to.ownerId) continue;
         found.push({
             id: relationship.id,
@@ -184,7 +228,7 @@ export function interfacesBetween(
                 ...flowsOver(relationship, model.relationships).map(flow => ({ flowId: flow.id, item: carriedItem(flow, id => model.elements[id]) })),
                 ...(hopsAllocatedTo().get(relationship.id) ?? []).map(flow => ({ flowId: flow.id, item: carriedItem(flow, id => model.elements[id]), allocated: true })),
             ],
-            reversed: from.ownerId === b,
+            reversed: single ? from.ownerId !== a : from.ownerId === b,
         });
     }
     return found.sort((x, y) => x.id.localeCompare(y.id));

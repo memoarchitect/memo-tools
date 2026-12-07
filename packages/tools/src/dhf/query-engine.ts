@@ -52,6 +52,14 @@ export interface QueryContext {
     /** Number of warnings */
     warningCount(): number;
 
+    // ─── The model as the analyses read it ───────────────────────────────
+    /**
+     * The model in the form the analyses and the Architect take (`MemoModelDTO`), with the ontology registries
+     * when the caller has them: what `select: interfaces` and `{{interfaces:…}}` read, so a document exported on
+     * the command line says what the Architect preview says. Absent when the caller built none.
+     */
+    modelView?: () => import('../model/semantic.js').MemoModelDTO;
+
     // ─── Summary queries ─────────────────────────────────────────────────
     modelName: string;
     totalElements(): number;

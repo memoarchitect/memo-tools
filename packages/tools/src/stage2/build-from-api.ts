@@ -980,6 +980,11 @@ class ElementBuilder {
     }
 
     private push(relationship: MemoRelationship, named: boolean, node: ApiElement): void {
+        // The connection's own `doc` (an interface usage's description), so a reader of the link has it.
+        if (relationship.doc === undefined) {
+            const doc = this.doc(node);
+            if (doc) relationship.doc = doc;
+        }
         const line = this.api.source(node['@id'])?.line;
         if (line !== undefined) this.relationshipLines.set(relationship, line);
         this.relationships.push(relationship);

@@ -267,6 +267,8 @@ export interface MemoRelationship {
     targetPortId?: string;
     /** Attributes authored on the connection usage. */
     attributes?: Record<string, string>;
+    /** The connection usage's own documentation (its `doc` comment), when it has one. */
+    doc?: string;
     /** Authoritative provenance of the connection declaration. */
     provenance?: SemanticElementProvenance;
 }

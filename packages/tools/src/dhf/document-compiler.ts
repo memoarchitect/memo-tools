@@ -17,6 +17,7 @@
 // The existing LLM draft engine produces markdown with directives.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { interfacesDocument, parseInterfacesDirective } from '../analysis/interfaces-document.js';
 import { writeFileSync, mkdirSync, existsSync, readFileSync } from 'node:fs';
 import { resolve, join, dirname } from 'node:path';
 import type { QueryContext } from './query-engine.js';
@@ -239,6 +240,17 @@ function runCompilePipeline(
             default:
                 return directive.raw;
         }
+    });
+
+    // 4b. {{interfaces:A | B | ports=Family}}: the shorthand of a `select: interfaces` block, rendered the same way.
+    content = content.replace(/\{\{interfaces:([^}]+)\}\}/g, (raw, body: string) => {
+        const query = parseInterfacesDirective(body);
+        const model = ctx.modelView?.();
+        if (!query) { warnings.push(`${raw}: write one part id, or two separated by |`); return `_[${raw}: write one part id, or two separated by |]_`; }
+        if (!model) { warnings.push(`${raw}: no model view to read interfaces from`); return `_[${raw}: no model view]_`; }
+        const result = interfacesDocument(model, query);
+        if (result.error) warnings.push(`${raw}: ${result.error}`);
+        return `\n${result.markdown}\n`;
     });
 
     // 5. Execute memo-query blocks

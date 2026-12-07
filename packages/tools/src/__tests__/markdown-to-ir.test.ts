@@ -131,3 +131,30 @@ describe('a picture in a Word file', () => {
         expect(named).not.toContain('word/media/');
     });
 });
+
+describe('a document whose title is given', () => {
+    it('takes its own leading # Title as the title line, not a paragraph of the preamble', () => {
+        const ir = markdownToDhfDocument('\n# Interfaces of the pump\n\n## Scope\n\nText.\n', { documentId: 'D-1', title: 'Interfaces of the pump' });
+        expect(ir.frontmatter.title).toBe('Interfaces of the pump');
+        expect(ir.sections.map(s => s.title)).toEqual(['Scope']);
+    });
+    it('keeps a # heading that comes after text', () => {
+        const ir = markdownToDhfDocument('Intro.\n\n# Later\n', { documentId: 'D-1', title: 'T' });
+        expect(JSON.stringify(ir.sections[0].blocks)).toContain('# Later');
+    });
+});
+
+describe('a table cell holding a pipe', () => {
+    it('reads an escaped pipe as text, not a column break', () => {
+        const ir = markdownToDhfDocument('## S\n\n| A | B |\n|---|---|\n| x \\| y | z |\n', { documentId: 'D-1' });
+        const table = ir.sections[0].blocks[0] as DhfTable;
+        expect(JSON.stringify(table)).toContain('x | y');
+    });
+});
+
+describe('an underscore inside a word', () => {
+    it('is a letter, not emphasis, while a word between underscores is still emphasis', () => {
+        expect(parseInlines('/g_db/notification_state')).toEqual([{ type: 'text', value: '/g_db/notification_state' }]);
+        expect(parseInlines('a _word_ here')).toContainEqual({ type: 'text', value: 'word', italic: true });
+    });
+});

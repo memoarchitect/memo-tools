@@ -20,7 +20,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { parseFrontmatter, findVendorTemplatesDir, listBuiltinTemplates } from './template-resolver.js';
 import {
-    parseMemoQuery, validateQuerySpec, parseWhereClause, unqualifyEnum,
+    parseMemoQuery, validateQuerySpec, parseWhereClause, unqualifyEnum, selectsInterfaces,
     htmlCommentRanges, isCommentedOut, selectsRelationships, kindList,
     endpointOf, RELATIONSHIP_FIELDS, type MemoQuerySpec,
 } from './query-executor.js';
@@ -205,6 +205,10 @@ function lintQueryBlock(
     for (const problem of validateQuerySpec(spec)) {
         add('error', 'query-unexecutable', problem);
     }
+
+    // An interfaces block names parts by id, not kinds or columns: what it says is checked above, and the parts
+    // exist only in a project's model.
+    if (selectsInterfaces(spec)) return;
 
     // 2. Compliance content must never be selected by matching text.
     //    A document whose contents depend on whether an engineer typed "emc"

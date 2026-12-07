@@ -158,7 +158,7 @@ export function diffInputOf(model: MemoModel): DiffInput {
         relationships: [...model.relationships.values()].map(r => ({
             id: r.id, type: r.type, sourceId: r.sourceId, targetId: r.targetId, kind: r.kind, flowItem: r.flowItem,
             sourceEnd: r.sourceEnd, targetEnd: r.targetEnd,
-            sourcePortId: r.sourcePortId, targetPortId: r.targetPortId, attributes: r.attributes,
+            sourcePortId: r.sourcePortId, targetPortId: r.targetPortId, attributes: r.attributes, ...(r.doc ? { doc: r.doc } : {}),
         })),
     };
 }

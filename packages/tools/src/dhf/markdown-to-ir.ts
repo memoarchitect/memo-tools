@@ -32,8 +32,9 @@ const TABLE_SEPARATOR_RE = /^\|\s*:?-{2,}.*\|$/;
 /** Parse bold, italic, and code spans into DhfInline runs */
 export function parseInlines(text: string): DhfInline[] {
     const out: DhfInline[] = [];
-    // Tokenize on formatting delimiters; longest markers first
-    const re = /(\*\*\*.+?\*\*\*|\*\*.+?\*\*|\*[^*]+\*|_[^_]+_|`[^`]+`)/g;
+    // Tokenize on formatting delimiters; longest markers first. `_` within a word is a letter, not emphasis, as
+    // CommonMark has it: `/g_db/notification_state` is a name.
+    const re = /(\*\*\*.+?\*\*\*|\*\*.+?\*\*|\*[^*]+\*|(?<![\p{L}\p{N}_])_[^_]+_(?![\p{L}\p{N}_])|`[^`]+`)/gu;
     let last = 0;
     let m: RegExpExecArray | null;
     while ((m = re.exec(text)) !== null) {
@@ -119,7 +120,8 @@ function parseBlocks(lines: string[]): DhfBlock[] {
                 i++;
             }
             const cellsOf = (row: string, header = false): DhfCell[] =>
-                row.slice(1, -1).split('|').map(c => ({ content: parseInlines(c.trim()), header }));
+                // A cell may hold an escaped pipe (`\|`), which is text, not a column break.
+                row.slice(1, -1).split(/(?<!\\)\|/).map(c => ({ content: parseInlines(c.trim().replace(/\\\|/g, '|')), header }));
             const hasHeader = raw.length > 1 && TABLE_SEPARATOR_RE.test(raw[1]);
             const bodyRows = (hasHeader ? raw.slice(2) : raw).filter(r => !TABLE_SEPARATOR_RE.test(r));
             blocks.push({
@@ -157,13 +159,16 @@ function parseBlocks(lines: string[]): DhfBlock[] {
 /**
  * Convert compiled markdown into a DhfDocument IR, sectioned at `##` headings.
  * Content before the first `##` becomes an untitled preamble section; a
- * leading `# Title` sets the document title unless meta.title is given.
+ * leading `# Title` sets the document title unless meta.title is given, and is
+ * the title either way: it is not also written as a paragraph of the preamble.
  */
 export function markdownToDhfDocument(markdown: string, meta: MarkdownDocMeta): DhfDocument {
     const body = markdown.replace(FRONTMATTER_RE, '');
     const lines = body.split(/\r?\n/);
 
     let title = meta.title ?? '';
+    // The document's own `# Title`, when it comes before anything else, is its title line.
+    let leading = true;
     const sections: DhfDocumentSection[] = [];
     let current: { title: string; lines: string[] } = { title: '', lines: [] };
     let sectionIndex = 0;
@@ -184,7 +189,12 @@ export function markdownToDhfDocument(markdown: string, meta: MarkdownDocMeta): 
 
     for (const line of lines) {
         const h1 = line.match(/^#\s+(.+)$/);
-        if (h1 && !title) { title = h1[1].trim(); continue; }
+        if (h1 && (leading || !title)) {
+            if (!title) title = h1[1].trim();
+            leading = false;
+            continue;
+        }
+        if (line.trim()) leading = false;
         const h2 = line.match(/^##\s+(.+)$/);
         if (h2) {
             pushCurrent();

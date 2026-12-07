@@ -268,5 +268,11 @@ const CSS = `<style>
     .container { max-width: 100%; padding: 20px; }
     .toc { break-after: page; }
     .doc-section { break-inside: avoid-page; }
+    /* A wide table (an interface table has six columns of identifiers) fits the page rather than running off it. */
+    table { font-size: 10.5px; }
+    th, td { padding: 4px 6px; }
+    td { overflow-wrap: anywhere; }
+    thead { display: table-header-group; }
+    tr { break-inside: avoid; }
   }
 </style>`;

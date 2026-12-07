@@ -40,11 +40,12 @@ import type { QueryContext } from './query-engine.js';
 import type { MemoElement, MemoRelationship } from '../model/semantic.js';
 import * as yaml from 'yaml';
 import { toModelType } from '../model/naming.js';
+import { interfacesDocument, type InterfacesDisplay } from '../analysis/interfaces-document.js';
 
 // ─── Query Block Schema ───────────────────────────────────────────────────────
 
 /** What a query selects. Relationship rows carry `source.*` / `target.*` paths. */
-export type QuerySelect = 'elements' | 'relationships';
+export type QuerySelect = 'elements' | 'relationships' | 'interfaces';
 
 /** One row of a result set — an element, or a relationship under `select: relationships`. */
 export type QueryRow = MemoElement | MemoRelationship;
@@ -80,6 +81,12 @@ export interface MemoQuerySpec {
     /** For metric: label + value field */
     label?: string;
     value?: string;
+    /** `select: interfaces`: the part whose boundary is asked about (a qualified id). */
+    of?: string;
+    /** `select: interfaces`: only the interfaces to this part. */
+    with?: string;
+    /** `select: interfaces`: only interfaces with an end in this port family (a port definition under the root). */
+    ports?: string;
 }
 
 // ─── Parse a memo-query block ─────────────────────────────────────────────────
@@ -121,7 +128,31 @@ const KNOWN_KEYS = new Set([
 
 const KNOWN_DISPLAYS = new Set(['table', 'list', 'matrix', 'grouped', 'count', 'metric']);
 
-const KNOWN_SELECTS = new Set<QuerySelect>(['elements', 'relationships']);
+const KNOWN_SELECTS = new Set<QuerySelect>(['elements', 'relationships', 'interfaces']);
+
+/** What a `select: interfaces` block may say, and how it may display. */
+const INTERFACE_KEYS = new Set(['select', 'of', 'with', 'ports', 'display', 'empty', 'limit']);
+const INTERFACE_DISPLAYS = new Set(['table', 'details', 'both']);
+
+/** True when this spec asks for interfaces (`select: interfaces`), which the interfaces document renders. */
+export function selectsInterfaces(spec: MemoQuerySpec): boolean {
+    return spec.select === 'interfaces';
+}
+
+/** The problems with a `select: interfaces` block, checked without a model. */
+function validateInterfacesSpec(spec: MemoQuerySpec): string[] {
+    const problems: string[] = [];
+    for (const key of Object.keys(spec)) {
+        if (!INTERFACE_KEYS.has(key)) problems.push(`\`${key}:\` does not apply to \`select: interfaces\` (known: ${[...INTERFACE_KEYS].sort().join(', ')})`);
+    }
+    if (typeof spec.of !== 'string' || !spec.of.trim()) problems.push('`select: interfaces` needs `of:`, the qualified id of a part');
+    if (spec.with !== undefined && (typeof spec.with !== 'string' || !spec.with.trim())) problems.push('`with:` must be the qualified id of a part');
+    if (spec.ports !== undefined && (typeof spec.ports !== 'string' || !spec.ports.trim())) problems.push('`ports:` must name a port family (a port definition)');
+    if (spec.display !== undefined && !INTERFACE_DISPLAYS.has(String(spec.display))) {
+        problems.push(`unknown \`display: ${spec.display}\` for interfaces (known: ${[...INTERFACE_DISPLAYS].join(', ')})`);
+    }
+    return problems;
+}
 
 /** True when this spec's rows are relationships rather than elements. */
 export function selectsRelationships(spec: MemoQuerySpec): boolean {
@@ -257,6 +288,7 @@ function diagnoseDottedPath(path: string, relationships: boolean): string | unde
  * Returns a list of human-readable problems; empty means executable.
  */
 export function validateQuerySpec(spec: MemoQuerySpec): string[] {
+    if (selectsInterfaces(spec)) return validateInterfacesSpec(spec);
     const problems: string[] = [];
     const relationships = selectsRelationships(spec);
 
@@ -736,6 +768,20 @@ export interface ProcessQueryOptions {
     onError?: 'throw' | 'annotate';
 }
 
+/** A `select: interfaces` block, rendered by the interfaces document, the one the Architect preview uses. */
+function renderInterfacesQuery(spec: MemoQuerySpec, ctx: QueryContext, where: string): string {
+    const problems = validateInterfacesSpec(spec);
+    if (problems.length > 0) throw new MemoQueryError(problems.join('; '), where);
+    const model = ctx.modelView?.();
+    if (!model) throw new MemoQueryError('`select: interfaces` needs the model view, which this caller did not provide', where);
+    const result = interfacesDocument(model, {
+        of: spec.of!.trim(), ...(spec.with ? { with: spec.with.trim() } : {}), ...(spec.ports ? { ports: spec.ports.trim() } : {}),
+    }, { display: (spec.display as InterfacesDisplay | undefined) ?? 'both', ...(typeof spec.limit === 'number' ? { limit: spec.limit } : {}) });
+    if (result.error) throw new MemoQueryError(result.error, where);
+    if (result.count === 0 && spec.empty) return `\n_${spec.empty}_\n`;
+    return `\n${result.markdown}\n`;
+}
+
 export function processMemoQueryBlocks(
     content: string,
     ctx: QueryContext,
@@ -759,6 +805,7 @@ export function processMemoQueryBlocks(
         }
 
         try {
+            if (selectsInterfaces(spec)) return renderInterfacesQuery(spec, ctx, where);
             const elements = executeQuery(spec, ctx, where);
             return renderQueryResult(spec, elements, ctx);
         } catch (error) {

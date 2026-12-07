@@ -41,6 +41,7 @@ import { askCommand } from '../commands/ask.js';
 import { mcpCommand, mcpInitCommand } from '../commands/mcp.js';
 import { generateCommand } from '../commands/generate.js';
 import type { DiagramRenderer } from '../dhf/diagram-images.js';
+import type { PdfRenderer } from '../commands/dhf.js';
 import { dhfDraftCommand } from '../commands/dhf-draft.js';
 import { dhfLintCommand } from '../commands/dhf-lint.js';
 import { dhfInitCommand } from '../commands/dhf-init.js';
@@ -70,6 +71,8 @@ import { defaultRegistry } from '../toolchain/default-registry.js';
 export interface ProjectCommandHooks {
     /** Draws the views a generated document references (`memo export dhf`). */
     diagramRenderer?: DiagramRenderer;
+    /** Prints a generated HTML document to PDF (`-f pdf`). */
+    pdfRenderer?: PdfRenderer;
 }
 
 export function registerProjectCommands(program: Command, hooks: ProjectCommandHooks = {}): void {
@@ -219,15 +222,25 @@ export function registerProjectCommands(program: Command, hooks: ProjectCommandH
 
     exportCmd
         .command('dhf')
-        .description('Export DHF documents (HTML, Markdown, DOCX)')
+        .description('Export DHF documents (HTML, Markdown, DOCX, PDF)')
         .option('-o, --output <dir>', 'Output directory', 'dhf-output')
-        .option('-t, --target <id>', 'Target document ID (e.g., rmp, har, fmea)')
-        .option('-f, --format <fmt>', 'Output format: html, md, docx', 'html')
+        .option('-t, --target <id>', 'Target document ID or template (e.g., rmp, DOC-ICD-001, interfaces/icd)')
+        .option('-f, --format <fmt>', 'Output format: html, md, docx, pdf', 'html')
         .option('-g, --group <group>', 'Document group: risk, design, verification, compliance, all')
         .option('--workspace <name>', 'Document one workspace: a System or the SystemOfSystems definition')
         .option('--device <name>', 'Document one regulated device: its covered releases, built at their commits, with the standards and documents its jurisdiction requires (Markdown, one folder per device)')
         .action(async (options: { output: string; target?: string; format?: string; group?: string; workspace?: string; device?: string }) => {
-            await exportDhfCommand(options, { diagramRenderer: hooks.diagramRenderer });
+            await exportDhfCommand(options, { diagramRenderer: hooks.diagramRenderer, pdfRenderer: hooks.pdfRenderer });
+        });
+
+    exportCmd
+        .command('doc <id>')
+        .description('Export one document by its id (as the Documents workbench shows it, e.g. DOC-ICD-001) to Word, PDF, HTML or Markdown, read from the model as it is now')
+        .option('-f, --format <fmt>', 'Output format: docx, pdf, html, md', 'docx')
+        .option('-o, --output <dir>', 'Output directory (the file is written straight into it)', 'dhf-output')
+        .option('--workspace <name>', 'Read one workspace of the model: a System or the SystemOfSystems definition')
+        .action(async (id: string, options: { format?: string; output: string; workspace?: string }) => {
+            await exportDhfCommand({ ...options, document: id }, { diagramRenderer: hooks.diagramRenderer, pdfRenderer: hooks.pdfRenderer });
         });
 
     exportCmd
