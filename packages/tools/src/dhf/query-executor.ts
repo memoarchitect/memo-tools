@@ -40,7 +40,7 @@ import type { QueryContext } from './query-engine.js';
 import type { MemoElement, MemoRelationship } from '../model/semantic.js';
 import * as yaml from 'yaml';
 import { toModelType } from '../model/naming.js';
-import { interfacesDocument, type InterfacesDisplay } from '../analysis/interfaces-document.js';
+import { interfacesDocument, interfacesLayout } from '../analysis/interfaces-document.js';
 
 // ─── Query Block Schema ───────────────────────────────────────────────────────
 
@@ -87,6 +87,10 @@ export interface MemoQuerySpec {
     with?: string;
     /** `select: interfaces`: only interfaces with an end in this port family (a port definition under the root). */
     ports?: string;
+    /** `select: interfaces`: which sections, in order (overview, ports, port-details, connected-parts, open-items). */
+    sections?: string | string[];
+    /** `select: interfaces`: how port details are grouped (`type`, the default, or `none`). */
+    group?: string;
 }
 
 // ─── Parse a memo-query block ─────────────────────────────────────────────────
@@ -131,8 +135,7 @@ const KNOWN_DISPLAYS = new Set(['table', 'list', 'matrix', 'grouped', 'count', '
 const KNOWN_SELECTS = new Set<QuerySelect>(['elements', 'relationships', 'interfaces']);
 
 /** What a `select: interfaces` block may say, and how it may display. */
-const INTERFACE_KEYS = new Set(['select', 'of', 'with', 'ports', 'display', 'empty', 'limit']);
-const INTERFACE_DISPLAYS = new Set(['table', 'details', 'both']);
+const INTERFACE_KEYS = new Set(['select', 'of', 'with', 'ports', 'display', 'sections', 'group', 'empty', 'limit']);
 
 /** True when this spec asks for interfaces (`select: interfaces`), which the interfaces document renders. */
 export function selectsInterfaces(spec: MemoQuerySpec): boolean {
@@ -148,9 +151,7 @@ function validateInterfacesSpec(spec: MemoQuerySpec): string[] {
     if (typeof spec.of !== 'string' || !spec.of.trim()) problems.push('`select: interfaces` needs `of:`, the qualified id of a part');
     if (spec.with !== undefined && (typeof spec.with !== 'string' || !spec.with.trim())) problems.push('`with:` must be the qualified id of a part');
     if (spec.ports !== undefined && (typeof spec.ports !== 'string' || !spec.ports.trim())) problems.push('`ports:` must name a port family (a port definition)');
-    if (spec.display !== undefined && !INTERFACE_DISPLAYS.has(String(spec.display))) {
-        problems.push(`unknown \`display: ${spec.display}\` for interfaces (known: ${[...INTERFACE_DISPLAYS].join(', ')})`);
-    }
+    problems.push(...interfacesLayoutOf(spec).problems.map(p => `interfaces: ${p}`));
     return problems;
 }
 
@@ -768,6 +769,12 @@ export interface ProcessQueryOptions {
     onError?: 'throw' | 'annotate';
 }
 
+/** The layout a `select: interfaces` block asks for; `sections:` may be a list or a comma-separated line. */
+function interfacesLayoutOf(spec: MemoQuerySpec) {
+    const value = (v: unknown) => (v === undefined || v === null ? undefined : Array.isArray(v) ? v.join(',') : String(v));
+    return interfacesLayout(key => value((spec as Record<string, unknown>)[key]));
+}
+
 /** A `select: interfaces` block, rendered by the interfaces document, the one the Architect preview uses. */
 function renderInterfacesQuery(spec: MemoQuerySpec, ctx: QueryContext, where: string): string {
     const problems = validateInterfacesSpec(spec);
@@ -776,7 +783,7 @@ function renderInterfacesQuery(spec: MemoQuerySpec, ctx: QueryContext, where: st
     if (!model) throw new MemoQueryError('`select: interfaces` needs the model view, which this caller did not provide', where);
     const result = interfacesDocument(model, {
         of: spec.of!.trim(), ...(spec.with ? { with: spec.with.trim() } : {}), ...(spec.ports ? { ports: spec.ports.trim() } : {}),
-    }, { display: (spec.display as InterfacesDisplay | undefined) ?? 'both', ...(typeof spec.limit === 'number' ? { limit: spec.limit } : {}) });
+    }, { ...interfacesLayoutOf(spec), ...(typeof spec.limit === 'number' ? { limit: spec.limit } : {}) });
     if (result.error) throw new MemoQueryError(result.error, where);
     if (result.count === 0 && spec.empty) return `\n_${spec.empty}_\n`;
     return `\n${result.markdown}\n`;

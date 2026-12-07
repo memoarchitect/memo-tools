@@ -24,6 +24,10 @@ export type PortDirection = 'in' | 'out' | 'inout';
 export interface NamedItem {
     id: string;
     name: string;
+    /** The id a person knows it by (`providedId`), when the model gives one. */
+    identifier?: string;
+    /** Its type's kind name, to read the data elements it declares (`dataElements`). */
+    kind?: string;
     /** The item definition it is a usage of, by its display name (a message type). */
     typeName?: string;
     doc?: string;
@@ -40,6 +44,8 @@ export interface CarriedItem {
     verb?: string;
     /** The type the port's definition gives it, by label. */
     typeLabel?: string;
+    /** That type's description, from its definition. */
+    typeDoc?: string;
     /** The item the port names for it, when it names one. */
     item?: NamedItem;
 }
@@ -51,6 +57,8 @@ export interface PortReading {
     verb?: string;
     /** The label of the port's type, and its name when that differs. */
     typeLabel?: string;
+    /** The label of the ontology kind the port's type is or specializes (`ROS publisher`), for a short column. */
+    baseTypeLabel?: string;
     /** What it carries, in the order its type declares; empty when its type declares no items. */
     carries: CarriedItem[];
     /** The attributes its type declares that the port states, `[name, value]`, value as its literal alone. */
@@ -131,7 +139,8 @@ export const plainValue = (value: string): string => value.split(',').map(v => v
 /** A kind's label, from the registry, else a definition of the model by that name, else the name. */
 export function typeLabel(model: MemoModelDTO, type: string | undefined): string | undefined {
     if (!type || type === 'Unknown') return undefined;
-    return kindsByName(model).get(type)?.label ?? definitionsByName(model).get(type)?.name ?? type;
+    // A project definition's own name is how the project knows it (a message type); an ontology kind has only its label.
+    return definitionsByName(model).get(type)?.name ?? kindsByName(model).get(type)?.label ?? type;
 }
 
 /**
@@ -155,7 +164,32 @@ export function namedItem(model: MemoModelDTO, item: MemoElement): NamedItem {
     const details = Object.entries(item.attributes ?? {})
         .filter(([key, value]) => value && !BOOKKEEPING_ATTRIBUTES.has(key))
         .map(([key, value]) => `${key}: ${plainValue(value)}`);
-    return { id: item.id, name: item.name, ...(typeName ? { typeName } : {}), ...(doc ? { doc } : {}), details };
+    const identifier = item.attributes?.providedId ?? item.displayId;
+    return {
+        id: item.id, name: item.name, ...(identifier ? { identifier } : {}), ...(item.kind && item.kind !== 'Unknown' ? { kind: item.kind } : {}),
+        ...(typeName ? { typeName } : {}), ...(doc ? { doc } : {}), details,
+    };
+}
+
+/** One data element a message or other item type declares: an attribute of the project's own definition. */
+export interface DataElement { name: string; type?: string; multiplicity: string; unit?: string; doc?: string }
+
+/**
+ * The data elements an item type declares: the attributes its own definition declares, when that definition is the
+ * project's. What its supertypes declare says what kind of item it is (a ROS message, its topic's hosts), not what it
+ * holds, so an item type that declares nothing of its own has no data elements in the model.
+ */
+export function dataElements(model: MemoModelDTO, kind: string | undefined): DataElement[] {
+    const own = kindChain(model, kind)[0];
+    if (!own || own.origin !== 'project') return [];
+    return (own.attributes ?? []).map(a => {
+        const { lower, upper } = a.multiplicity;
+        return {
+            name: a.name, ...(a.type ? { type: a.type.split('::').pop()! } : {}),
+            multiplicity: `${lower}..${upper === null || upper === undefined || upper < 0 ? '*' : upper}`,
+            ...(a.quantity?.unit ? { unit: a.quantity.unit.split('::').pop()! } : {}), ...(a.doc ? { doc: a.doc } : {}),
+        };
+    });
 }
 
 /** What a port carries and how it reads, from its type's definitions in the ontology and what the port states. */
@@ -184,6 +218,7 @@ export function readPort(model: MemoModelDTO, portId: string): PortReading {
                 feature: feature.name,
                 ...(direction ? { direction, ...(directionWord(model, port.kind, direction) ? { verb: directionWord(model, port.kind, direction) } : {}) } : {}),
                 ...(typeLabel(model, feature.type) ? { typeLabel: typeLabel(model, feature.type) } : {}),
+                ...(feature.type && definitionsByName(model).get(feature.type)?.doc?.trim() ? { typeDoc: definitionsByName(model).get(feature.type)!.doc!.trim() } : {}),
             };
             if (named.length === 0) carries.push(base);
             else for (const item of named) carries.push({ ...base, item: namedItem(model, item) });
@@ -212,5 +247,9 @@ export function readPort(model: MemoModelDTO, portId: string): PortReading {
         else unstated.push(name);
     }
     const label = kindLabel(model, port.kind);
-    return { ...(direction ? { direction } : {}), ...(verb ? { verb } : {}), ...(label ? { typeLabel: label } : {}), carries: merged, stated, unstated };
+    const base = chain.find(k => k.origin !== 'project')?.label ?? label;
+    return {
+        ...(direction ? { direction } : {}), ...(verb ? { verb } : {}), ...(label ? { typeLabel: label } : {}), ...(base ? { baseTypeLabel: base } : {}),
+        carries: merged, stated, unstated,
+    };
 }

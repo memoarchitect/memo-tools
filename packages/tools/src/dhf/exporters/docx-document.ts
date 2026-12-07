@@ -142,12 +142,14 @@ function inlineTable(t: DhfTable): Table {
     });
 }
 
-const HEADINGS = [HeadingLevel.HEADING_2, HeadingLevel.HEADING_3, HeadingLevel.HEADING_4, HeadingLevel.HEADING_5] as const;
+// The section title is Heading 1; blocks inside a section start at level 3 (markdown ###),
+// so level 3 is Heading 2 and level 4 Heading 3 — no skipped levels in Word's outline.
+const HEADINGS = [HeadingLevel.HEADING_2, HeadingLevel.HEADING_3] as const;
 
 function renderBlock(block: DhfBlock): (Paragraph | Table)[] {
     switch (block.type) {
         case 'heading':
-            return [new Paragraph({ heading: HEADINGS[Math.min(block.level, 4) - 1], children: [new TextRun(block.text)] })];
+            return [new Paragraph({ heading: HEADINGS[Math.max(0, Math.min(block.level, 4) - 3)], children: [new TextRun(block.text)] })];
         case 'paragraph':
             return [new Paragraph({ spacing: { after: 120 }, children: runs(block.content) })];
         case 'table':

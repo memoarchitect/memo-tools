@@ -378,3 +378,25 @@ export function interfaceParts(model: MemoModelDTO): InterfaceParts {
 
     return { parts, layers, families, portTypes };
 }
+
+/**
+ * The port types one part's ports are of: its own ports and those of anything nested in it (by ownership), each type
+ * with the types it specializes and how many of the part's ports answer to it, as a tree by `parent`. What a type
+ * picker offers once a part is chosen, so it never offers a type the part has no port of.
+ */
+export function portTypesOfPart(model: MemoModelDTO, partId: string): PortType[] {
+    const typesOfKind = portTypesByKind(model);
+    const registry = new Map(registryKinds(model).map(kind => [kind.name, kind]));
+    const counts = new Map<string, number>();
+    for (const element of Object.values(model.elements)) {
+        if (element.construct !== 'port' || element.isDefinition || !chain(model, element.id).includes(partId)) continue;
+        for (const type of typesOfKind.get(element.kind) ?? []) counts.set(type, (counts.get(type) ?? 0) + 1);
+    }
+    return [...counts.entries()]
+        .sort(([x, a], [y, b]) => b - a || x.localeCompare(y))
+        .map(([name, ports]) => {
+            const kind = registry.get(name);
+            const parent = kind?.superType && counts.has(kind.superType) ? kind.superType : undefined;
+            return { name, label: kind?.label ?? name, ports, ...(parent ? { parent } : {}), ...(kind?.origin ? { origin: kind.origin } : {}) };
+        });
+}

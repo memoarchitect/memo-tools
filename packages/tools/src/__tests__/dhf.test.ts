@@ -422,7 +422,11 @@ describe('Export Plugins', () => {
         try {
             const file = join(dir, 'rmp.docx');
             writeFileSync(file, bytes);
-            expect(execFileSync('unzip', ['-p', file, 'word/document.xml'], { encoding: 'utf8' })).toContain('Risk Management Plan');
+            const xml = execFileSync('unzip', ['-p', file, 'word/document.xml'], { encoding: 'utf8' });
+            expect(xml).toContain('Risk Management Plan');
+            // Section titles are Heading 1 and the headings inside them Heading 2: Word's outline skips no level.
+            expect(xml).toContain('w:val="Heading2"');
+            expect(xml).not.toMatch(/w:val="Heading[45]"/);
         } finally {
             rmSync(dir, { recursive: true, force: true });
         }

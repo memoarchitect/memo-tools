@@ -220,8 +220,8 @@ const CSS = `<style>
   .toc a:hover { text-decoration: underline; }
   .doc-section { margin-bottom: 32px; }
   .doc-section h2 { font-size: 18px; font-weight: 600; color: #1B3A4B; margin-bottom: 12px; padding-bottom: 6px; border-bottom: 2px solid #2DD4A8; }
-  h3 { font-size: 15px; font-weight: 600; color: #374151; margin: 16px 0 8px; }
-  h4 { font-size: 14px; font-weight: 600; color: #374151; margin: 12px 0 6px; }
+  h3 { font-size: 16px; font-weight: 700; color: #1B3A4B; margin: 22px 0 8px; padding-bottom: 4px; border-bottom: 1px solid #e5e7eb; }
+  h4 { font-size: 15px; font-weight: 600; color: #1B3A4B; margin: 14px 0 6px; }
   p { margin: 8px 0; }
   table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 12px 0; }
   th, td { padding: 8px 12px; border: 1px solid #e5e7eb; text-align: left; }
@@ -271,7 +271,7 @@ const CSS = `<style>
     /* A wide table (an interface table has six columns of identifiers) fits the page rather than running off it. */
     table { font-size: 10.5px; }
     th, td { padding: 4px 6px; }
-    td { overflow-wrap: anywhere; }
+    td { overflow-wrap: break-word; }
     thead { display: table-header-group; }
     tr { break-inside: avoid; }
   }
