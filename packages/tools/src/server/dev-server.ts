@@ -64,7 +64,7 @@ import {
     listRepoTemplates, readRepoTemplate, saveRepoTemplate,
 } from './dhf-doc-store.js';
 import { loadDashboards, saveDashboard, deleteDashboard, moveDashboard } from './dashboard-store.js';
-import { loadUserPreferences, saveUserPreferences } from './user-preferences.js';
+import { loadProjectPreferences, loadUserPreferences, saveProjectPreferences, saveUserPreferences } from './user-preferences.js';
 import { createDashboardWatcher } from './file-watcher.js';
 import { selectedOutlineSource, type OutlineSource } from '../authoring/outline-source.js';
 
@@ -1685,7 +1685,12 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
 
         // The person's own choices for this model (memo.user.yaml)
         try {
-            ws.send(JSON.stringify({ type: 'user-preferences', payload: loadUserPreferences(options.preferencesRoot ?? options.projectRoot) }));
+            const prefRoot = options.preferencesRoot ?? options.projectRoot;
+            ws.send(JSON.stringify({
+                type: 'user-preferences',
+                payload: loadUserPreferences(prefRoot),
+                projectDefaults: loadProjectPreferences(prefRoot),
+            }));
             if (options.readOnly) ws.send(JSON.stringify({ type: 'pinned:info', payload: options.pinned ?? { kind: 'read-only', label: 'read-only' } }));
         } catch (e) {
             console.error('[Preferences] load failed:', e);
@@ -3010,9 +3015,25 @@ Return ONLY a JSON array of strings. Each string is a concise, actionable sugges
                     // git-ignored file, and only that person's clients hear it.
                     try {
                         const saved = saveUserPreferences(options.projectRoot, msg.payload ?? {});
-                        ws.send(JSON.stringify({ type: 'user-preferences', payload: saved }));
+                        ws.send(JSON.stringify({
+                            type: 'user-preferences',
+                            payload: saved,
+                            projectDefaults: loadProjectPreferences(options.projectRoot),
+                        }));
                     } catch (e: any) {
                         console.error('[Preferences] save failed:', e);
+                    }
+                } else if (msg.type === 'project-preferences:save') {
+                    // Shared project default written to memo.package.yaml (`preferences:`).
+                    try {
+                        const projectDefaults = saveProjectPreferences(options.projectRoot, msg.payload ?? {});
+                        const payload = loadUserPreferences(options.projectRoot);
+                        const message = JSON.stringify({ type: 'user-preferences', payload, projectDefaults });
+                        for (const client of clients) {
+                            if (client.readyState === 1) client.send(message);
+                        }
+                    } catch (e: any) {
+                        console.error('[Preferences] project save failed:', e);
                     }
                 } else if (msg.type === 'dhf:docs:load') {
                     const docs = loadDhfDocs(options.projectRoot);
@@ -3053,9 +3074,9 @@ Return ONLY a JSON array of strings. Each string is a concise, actionable sugges
                         ws.send(JSON.stringify({ type: 'dhf:template:content', payload: { requestId, path, error: e?.message ?? String(e) } }));
                     }
                 } else if (msg.type === 'dhf:template:save') {
-                    const { requestId, title, content } = msg.payload ?? {};
+                    const { requestId, title, content, category } = msg.payload ?? {};
                     try {
-                        const path = saveRepoTemplate(options.projectRoot, title, content);
+                        const path = saveRepoTemplate(options.projectRoot, title, content, category);
                         ws.send(JSON.stringify({ type: 'dhf:template:save:result', payload: { requestId, path } }));
                     } catch (e: any) {
                         ws.send(JSON.stringify({ type: 'dhf:template:save:result', payload: { requestId, error: e?.message ?? String(e) } }));

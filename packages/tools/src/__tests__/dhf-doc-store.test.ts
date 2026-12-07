@@ -114,7 +114,7 @@ describe('project template library', () => {
         mkdirSync(join(root, 'dhf', 'templates'), { recursive: true });
         mkdirSync(join(root, 'notes'), { recursive: true });
         mkdirSync(join(root, 'dhf', 'documents'), { recursive: true });
-        writeFileSync(join(root, 'dhf', 'templates', 'custom.md'), '---\ntitle: My Custom Template\n---\n\n# Ignored\n');
+        writeFileSync(join(root, 'dhf', 'templates', 'custom.md'), '---\ntitle: My Custom Template\ncategory: Architecture & Design\nstandard: IEC 62304:2006\n---\n\n# Ignored\n');
         writeFileSync(join(root, 'dhf', 'templates', 'untitled.md'), 'no frontmatter\n\n# Heading Title\n');
         writeFileSync(join(root, 'notes', 'garbage.md'), '# Not a template\n');
         writeFileSync(join(root, 'dhf', 'documents', 'DOC-X.md'), '# existing doc\n');
@@ -125,7 +125,10 @@ describe('project template library', () => {
         expect(paths).toContain('dhf/templates/untitled.md');
         expect(paths).not.toContain('notes/garbage.md');
         expect(paths).not.toContain('dhf/documents/DOC-X.md');
-        expect(templates.find(t => t.path === 'dhf/templates/custom.md')!.title).toBe('My Custom Template');
+        const custom = templates.find(t => t.path === 'dhf/templates/custom.md')!;
+        expect(custom.title).toBe('My Custom Template');
+        expect(custom.category).toBe('Architecture & Design');
+        expect(custom.standard).toBe('IEC 62304:2006');
         expect(templates.find(t => t.path === 'dhf/templates/untitled.md')!.title).toBe('Heading Title');
     });
 
@@ -137,12 +140,14 @@ describe('project template library', () => {
         expect(() => readRepoTemplate(root, 'missing.md')).toThrow();
     });
 
-    it('adds a reusable template with a safe unique filename', () => {
-        const first = saveRepoTemplate(root, 'Risk Review', '# Risk Review\n\nSections');
+    it('adds a reusable template with a safe unique filename and optional category', () => {
+        const first = saveRepoTemplate(root, 'Risk Review', '# Risk Review\n\nSections', 'Risk & Safety');
         const second = saveRepoTemplate(root, 'Risk Review', '# Another');
         expect(first).toBe('dhf/templates/risk-review.md');
         expect(second).toBe('dhf/templates/risk-review-2.md');
-        expect(readFileSync(join(root, first), 'utf8')).toContain('title: Risk Review');
+        const rawFirst = readFileSync(join(root, first), 'utf8');
+        expect(rawFirst).toContain('title: Risk Review');
+        expect(rawFirst).toContain('category: Risk & Safety');
         expect(listRepoTemplates(root).map(t => t.path).sort()).toEqual([first, second].sort());
     });
 });

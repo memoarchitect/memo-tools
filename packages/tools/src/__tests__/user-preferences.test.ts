@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { loadUserPreferences, saveUserPreferences, USER_PREFERENCES_FILE } from '../server/user-preferences.js';
+import { loadProjectPreferences, loadUserPreferences, PROJECT_PREFERENCES_FILE, saveProjectPreferences, saveUserPreferences, USER_PREFERENCES_FILE } from '../server/user-preferences.js';
 
 describe('one person\'s choices for a model', () => {
     const roots: string[] = [];
@@ -180,5 +180,23 @@ describe('project defaults and personal overrides', () => {
         const dir = project('preferences:\n  packageFolders: false\n');
         saveUserPreferences(dir, { packageFolders: true });
         expect(loadUserPreferences(dir)).toEqual({});
+    });
+
+    it('lets a project hide MEMO templates globally and lets a user override it', () => {
+        const dir = project('# team manifest\nname: example\npreferences:\n  features: [custom-dashboards]\n');
+        expect(loadProjectPreferences(dir)).toEqual({ features: ['custom-dashboards'] });
+        expect(saveProjectPreferences(dir, { memoTemplates: false })).toEqual({ features: ['custom-dashboards'], memoTemplates: false });
+        expect(loadUserPreferences(dir)).toEqual({ features: ['custom-dashboards'], memoTemplates: false });
+        // A comment in memo.package.yaml survives saveProjectPreferences.
+        expect(readFileSync(join(dir, PROJECT_PREFERENCES_FILE), 'utf8')).toContain('# team manifest');
+
+        // A user can opt back in while the project keeps memoTemplates: false.
+        saveUserPreferences(dir, { features: ['custom-dashboards'], memoTemplates: true });
+        expect(loadUserPreferences(dir)).toEqual({ features: ['custom-dashboards'] });
+        expect(readFileSync(join(dir, USER_PREFERENCES_FILE), 'utf8')).toContain('memoTemplates: true');
+
+        // Clearing the project setting restores the default without removing sibling preferences.
+        expect(saveProjectPreferences(dir, { memoTemplates: true })).toEqual({ features: ['custom-dashboards'] });
+        expect(readFileSync(join(dir, PROJECT_PREFERENCES_FILE), 'utf8')).toContain('custom-dashboards');
     });
 });

@@ -13,7 +13,7 @@
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
+import { parse as parseYaml, parseDocument, stringify as stringifyYaml } from 'yaml';
 import type { FavoriteDTO, FavoriteType, UserPreferencesDTO } from '../protocol/messages.js';
 import { ensureGitIgnored } from './project-gitignore.js';
 
@@ -34,11 +34,11 @@ function readYamlMap(path: string): Record<string, unknown> | null {
 }
 
 /** The settings keys a project may default and a person may override. */
-const SETTING_KEYS = ['role', 'workspace', 'explorerSplit', 'features', 'featuresOff', 'packageFolders'] as const;
+const SETTING_KEYS = ['role', 'workspace', 'explorerSplit', 'features', 'featuresOff', 'packageFolders', 'memoTemplates'] as const;
 
 /**
  * The team's defaults: the `preferences:` block of memo.package.yaml (role,
- * workspace, explorerSplit, features, featuresOff, packageFolders). Shared and committed.
+ * workspace, explorerSplit, features, featuresOff, packageFolders, memoTemplates). Shared and committed.
  */
 export function loadProjectPreferences(projectRoot: string): UserPreferencesDTO {
     const block = readYamlMap(resolve(projectRoot, PROJECT_PREFERENCES_FILE))?.preferences;
@@ -59,7 +59,7 @@ export function loadUserPreferences(projectRoot: string): UserPreferencesDTO {
     if (!parsed) return defaults;
     const own = clean({
         role: parsed.role, workspace: parsed.workspace, explorerSplit: parsed.explorerSplit, features: parsed.features,
-        featuresOff: parsed.featuresOff, packageFolders: parsed.packageFolders, pathways: parsed.pathways, lastStep: parsed.lastStep, favorites: parsed.favorites, recentViews: parsed.recentViews, recentElements: parsed.recentElements,
+        featuresOff: parsed.featuresOff, packageFolders: parsed.packageFolders, memoTemplates: parsed.memoTemplates, pathways: parsed.pathways, lastStep: parsed.lastStep, favorites: parsed.favorites, recentViews: parsed.recentViews, recentElements: parsed.recentElements,
         hiddenLayers: parsed.hiddenLayers, openGroups: parsed.openGroups,
         foldedSections: parsed.foldedSections, hiddenSections: parsed.hiddenSections, sectionOrder: parsed.sectionOrder,
     });
@@ -68,6 +68,7 @@ export function loadUserPreferences(projectRoot: string): UserPreferencesDTO {
     if (Array.isArray(parsed.features) && parsed.features.length === 0) delete merged.features;
     if (Array.isArray(parsed.featuresOff) && parsed.featuresOff.length === 0) delete merged.featuresOff;
     if (parsed.packageFolders === true) delete merged.packageFolders;
+    if (parsed.memoTemplates === true) delete merged.memoTemplates;
     // A cleared scalar overrides a project default (for example Whole model vs a default system).
     for (const key of ['role', 'workspace', 'explorerSplit'] as const) {
         if (Object.hasOwn(parsed, key) && parsed[key] === null) delete merged[key];
@@ -82,8 +83,9 @@ function clean(raw: Record<string, unknown>): UserPreferencesDTO {
         const value = raw[key];
         if (typeof value === 'string' && value.trim()) out[key] = value.trim();
     }
-    // Package folders are on unless the person turned them off, so only `false` is kept.
+    // Package folders and MEMO templates are on unless turned off, so only `false` is kept.
     if (raw.packageFolders === false) out.packageFolders = false;
+    if (raw.memoTemplates === false) out.memoTemplates = false;
     // Pathways is on unless the person switched it off, so only `false` is kept.
     if (raw.pathways === false) out.pathways = false;
     // The feature ids switched on, the default ones switched off, the sidebar's hidden layers and open groups, and the
@@ -146,9 +148,31 @@ export function saveUserPreferences(projectRoot: string, preferences: UserPrefer
         const mine = next[key];
         const theirs = defaults[key];
         if (JSON.stringify(mine ?? null) === JSON.stringify(theirs ?? null)) { delete out[key]; continue; }
-        if (mine === undefined) out[key] = key === 'features' || key === 'featuresOff' ? [] : key === 'packageFolders' ? true : null;
+        if (mine === undefined) out[key] = key === 'features' || key === 'featuresOff' ? [] : (key === 'packageFolders' || key === 'memoTemplates') ? true : null;
     }
     ensureGitIgnored(projectRoot, USER_PREFERENCES_FILE, 'MEMO Architect: your own choices for this model');
     writeFileSync(resolve(projectRoot, USER_PREFERENCES_FILE), HEADER + stringifyYaml(out), 'utf8');
     return loadUserPreferences(projectRoot);
+}
+
+/**
+ * Update shared team defaults in `memo.package.yaml`'s `preferences:` block.
+ * Setting `memoTemplates: true` removes the key (restoring the default); `false`
+ * records the opt-out for everyone opening the project.
+ */
+export function saveProjectPreferences(projectRoot: string, patch: Pick<UserPreferencesDTO, 'memoTemplates'>): UserPreferencesDTO {
+    const manifestPath = resolve(projectRoot, PROJECT_PREFERENCES_FILE);
+    const source = existsSync(manifestPath) ? readFileSync(manifestPath, 'utf8') : '';
+    const doc = parseDocument(source);
+    if (patch.memoTemplates === false) {
+        doc.setIn(['preferences', 'memoTemplates'], false);
+    } else if (patch.memoTemplates === true) {
+        doc.deleteIn(['preferences', 'memoTemplates']);
+        const prefsNode = doc.get('preferences', true) as { items?: unknown[] } | undefined;
+        if (prefsNode && Array.isArray(prefsNode.items) && prefsNode.items.length === 0) {
+            doc.delete('preferences');
+        }
+    }
+    writeFileSync(manifestPath, doc.toString(), 'utf8');
+    return loadProjectPreferences(projectRoot);
 }

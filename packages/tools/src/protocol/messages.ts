@@ -441,6 +441,7 @@ export interface MethodologySourceResultMessage {
 
 export type ClientMessage =
     | UserPreferencesSaveMessage
+    | ProjectPreferencesSaveMessage
     | RequestRefreshMessage
     | ElementUpdateMessage
     | ElementCreateMessage
@@ -1501,6 +1502,10 @@ export interface DhfRepoTemplateInfo {
     path: string;
     /** Title from frontmatter or first heading, falls back to filename */
     title: string;
+    /** Optional category from template frontmatter */
+    category?: string;
+    /** Optional regulatory standard designation from template frontmatter */
+    standard?: string;
 }
 
 /** Client → Server: request all persisted DHF documents */
@@ -1565,7 +1570,7 @@ export interface DhfTemplateContentMessage {
 /** Client → Server: add a reusable project template under dhf/templates. */
 export interface DhfTemplateSaveMessage {
     type: 'dhf:template:save';
-    payload: { requestId: string; title: string; content: string };
+    payload: { requestId: string; title: string; content: string; category?: string };
 }
 
 /** Server → Client: project template persistence result. */
@@ -1650,6 +1655,8 @@ export interface UserPreferencesDTO {
     featuresOff?: string[];
     /** False lists the Model Explorer without package folders; unset means packages are folders. */
     packageFolders?: boolean;
+    /** False hides built-in MEMO document templates in the New Document wizard; unset shows them. */
+    memoTemplates?: boolean;
     /** False switches Pathways (guided modelling) off; unset means it is on where the method guide is. */
     pathways?: boolean;
     /** The method step this person last opened, by its short id (its qualified name when it has none): where they continue. */
@@ -1696,12 +1703,20 @@ export interface FavoriteDTO {
 export interface UserPreferencesMessage {
     type: 'user-preferences';
     payload: UserPreferencesDTO;
+    /** Team defaults from `memo.package.yaml`'s `preferences:` block. */
+    projectDefaults?: UserPreferencesDTO;
 }
 
 /** Client → Server: replace the person's choices */
 export interface UserPreferencesSaveMessage {
     type: 'user-preferences:save';
     payload: UserPreferencesDTO;
+}
+
+/** Client → Server: update a shared project default in `memo.package.yaml`. */
+export interface ProjectPreferencesSaveMessage {
+    type: 'project-preferences:save';
+    payload: Pick<UserPreferencesDTO, 'memoTemplates'>;
 }
 
 /** Server → Client: CSV import results */

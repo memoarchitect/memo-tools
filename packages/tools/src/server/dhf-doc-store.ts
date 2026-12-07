@@ -139,7 +139,7 @@ export function listRepoTemplates(projectRoot: string): DhfRepoTemplateInfo[] {
             if (entry.isDirectory()) {
                 walk(full, depth + 1);
             } else if (entry.isFile() && entry.name.endsWith('.md')) {
-                out.push({ path: relative(root, full), title: templateTitle(full) });
+                out.push({ path: relative(root, full), ...templateMeta(full) });
             }
         }
     };
@@ -148,7 +148,7 @@ export function listRepoTemplates(projectRoot: string): DhfRepoTemplateInfo[] {
 }
 
 /** Persist a reusable project template and return its project-relative path. */
-export function saveRepoTemplate(projectRoot: string, title: string, content: string): string {
+export function saveRepoTemplate(projectRoot: string, title: string, content: string, category?: string): string {
     const cleanTitle = title.trim();
     if (!cleanTitle) throw new Error('Template title is required.');
     const slug = cleanTitle.toLowerCase()
@@ -160,22 +160,30 @@ export function saveRepoTemplate(projectRoot: string, title: string, content: st
     let suffix = 2;
     while (existsSync(resolve(dir, filename))) filename = `${slug}-${suffix++}.md`;
     const body = content.trim() || `# ${cleanTitle}\n\n_[TODO: Add template content]_`;
-    const frontmatter = stringifyYaml({ title: cleanTitle }).trimEnd();
+    const meta: Record<string, string> = { title: cleanTitle };
+    if (category?.trim()) meta.category = category.trim();
+    const frontmatter = stringifyYaml(meta).trimEnd();
     const markdown = `---\n${frontmatter}\n---\n\n${body}\n`;
     const path = resolve(dir, filename);
     writeFileSync(path, markdown, 'utf8');
     return relative(resolve(projectRoot), path).split('\\').join('/');
 }
 
-function templateTitle(fullPath: string): string {
+function templateMeta(fullPath: string): { title: string; category?: string; standard?: string } {
+    const fallback = fullPath.split('/').pop()!.replace(/\.md$/, '');
     try {
         const md = readFileSync(fullPath, 'utf8');
         const { meta, body } = splitFrontmatter(md);
-        if (typeof meta.title === 'string' && meta.title.trim()) return meta.title.trim();
-        const h = body.match(/^#\s+(.+)$/m);
-        if (h) return h[1].trim();
+        const category = typeof meta.category === 'string' && meta.category.trim() ? meta.category.trim() : undefined;
+        const standard = typeof meta.standard === 'string' && meta.standard.trim() ? meta.standard.trim() : undefined;
+        let title = typeof meta.title === 'string' && meta.title.trim() ? meta.title.trim() : '';
+        if (!title) {
+            const h = body.match(/^#\s+(.+)$/m);
+            title = h ? h[1].trim() : fallback;
+        }
+        return { title, ...(category ? { category } : {}), ...(standard ? { standard } : {}) };
     } catch { /* fall through to filename */ }
-    return fullPath.split('/').pop()!.replace(/\.md$/, '');
+    return { title: fallback };
 }
 
 /** Read one project-local markdown file, guarding against path escape. */
