@@ -74,7 +74,6 @@
       "elements": 35,
       "definitions": 6,
       "kinds": {
-        "DataPort": 13,
         "DrillCalibrate": 1,
         "DrillController": 1,
         "DrillDrive": 1,
@@ -82,6 +81,7 @@
         "DrillMotor": 1,
         "DrillVerify": 1,
         "LogicalComponent": 9,
+        "SoftwareDataPort": 13,
         "SystemFunction": 7
       },
       "relationships": 34,
@@ -140,8 +140,8 @@
       "elements": 30,
       "definitions": 0,
       "kinds": {
-        "DataPort": 20,
-        "LogicalComponent": 10
+        "LogicalComponent": 10,
+        "SoftwareDataPort": 20
       },
       "relationships": 19,
       "relationshipTypes": {
@@ -183,8 +183,8 @@
       "elements": 16,
       "definitions": 0,
       "kinds": {
-        "DataPort": 9,
-        "LogicalComponent": 7
+        "LogicalComponent": 7,
+        "SoftwareDataPort": 9
       },
       "relationships": 0,
       "relationshipTypes": {},

@@ -18,8 +18,8 @@
 // `$PATH`; it downloads a release only when asked to.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { existsSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { basename, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { MEMOConfig } from '../../model/config.js';
 import { findSysmlFiles } from '../../model/sysml-files.js';
@@ -153,6 +153,59 @@ function severityOf(raw: string): DiagnosticSeverity {
     }
 }
 
+/**
+ * Build a `SourceDocumentRequest` for OpenSysML `parseSources`.
+ *
+ * External standard libraries (such as the verbatim CC BY-ND 4.0 `sysmlv2-aadl`
+ * library under `aadl.library/`) stay byte-for-byte unmodified on disk. When
+ * sent to OpenSysML v0.13.0, apply minimal in-memory parser compatibility
+ * adaptations (preserving line numbers) for two tracked upstream issues:
+ *   1. OpenSysML v0.13.0 `convert(api-json)` `@0` IRI collision when two files
+ *      start with a top-level `/* ... * /` block comment, and its rejection of
+ *      `standard library package` in non-built-in documents.
+ *   2. Upstream `AADL.sysml` unqualified `Read_Write` wildcard ambiguity and
+ *      `default new <Type>(<value>)` expressions on zero-feature property defs.
+ */
+export function openSysMLSourceRequest(file: string, overrideText?: string): SourceDocumentRequest {
+    if (overrideText !== undefined) {
+        return { source: { case: 'content', value: overrideText }, name: file };
+    }
+    const normalizedPath = file.replace(/\\/g, '/');
+    if (normalizedPath.includes('/aadl.library/')) {
+        let text = readFileSync(file, 'utf8');
+        let changed = false;
+        const headerAdapted = text.replace(/^(\s*)\/\*([\s\S]*?)\*\//, (_m, lead: string, body: string) => {
+            changed = true;
+            return lead + body.split('\n').map(line => `//${line.replace(/^\s*\*/, '')}`).join('\n');
+        });
+        text = headerAdapted;
+        const stdlibAdapted = text.replace(/^(\s*)standard library package\b/gm, '$1library package');
+        if (stdlibAdapted !== text) {
+            text = stdlibAdapted;
+            changed = true;
+        }
+        if (basename(file) === 'AADL.sysml') {
+            const aadlAdapted = text
+                .replace(
+                    /default new Memory_Properties::Access_Right\(Read_Write\)/g,
+                    'default (Memory_Properties::Read_Write as Memory_Properties::Access_Right)',
+                )
+                .replace(
+                    /default new ([A-Za-z0-9_:]+)\s*\(([^()]+)\)/g,
+                    'default ($2 as $1)',
+                );
+            if (aadlAdapted !== text) {
+                text = aadlAdapted;
+                changed = true;
+            }
+        }
+        if (changed) {
+            return { source: { case: 'content', value: text }, name: file };
+        }
+    }
+    return { source: { case: 'filePath', value: file } };
+}
+
 /** The documents one model holds: the project's sources, or the ones named, and every library root's. */
 export function openSysMLDocuments(context: ProviderContext): string[] {
     const project = context.files && context.files.length > 0
@@ -225,7 +278,7 @@ async function check(context: ProviderContext): Promise<ProviderRunResult> {
         const version = connection.info?.version;
         const documents = openSysMLDocuments(context);
         const response = await connection.rpc.parseSources({
-            documents: documents.map(file => ({ source: { case: 'filePath', value: file } })),
+            documents: documents.map(file => openSysMLSourceRequest(file)),
         });
         const diagnostics = response.diagnostics.map(d => toDiagnostic(d, version));
         if (response.error) {

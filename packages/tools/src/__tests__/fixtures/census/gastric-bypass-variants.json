@@ -26,6 +26,8 @@
         "FunctionUsage": 11,
         "Jejunum": 1,
         "OperationalEntity": 1,
+        "OperationalUseCase": 3,
+        "OperationalWorkflow": 3,
         "OperativeAction": 5,
         "OperativeScenario": 8,
         "PerformLeakTest": 4,
@@ -34,8 +36,6 @@
         "SurgicalPlatform": 4,
         "System": 1,
         "SystemFunction": 3,
-        "OperationalUseCase": 3,
-        "OperationalWorkflow": 3,
         "User": 3,
         "WorkflowResource": 1
       },

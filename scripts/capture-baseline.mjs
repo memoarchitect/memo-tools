@@ -27,6 +27,20 @@ import { RECOMMENDED_COMPILER } from '../packages/tools/lib/toolchain/providers/
 // place, packages/tools/src/toolchain/providers/recommended.ts.
 process.env.MEMO_TOOLCHAIN_COMPILER ??= RECOMMENDED_COMPILER;
 
+// Re-frozen 2026-12-06 (AADL ontology integration), `gpca` and `robot-cell-family` only:
+// - `gpca` (705 -> 707 elements, 55 -> 56 violations): adds `mainControllerFlash` (`MemoryDevice`) and
+//   `mainCyclicExecutive` (`RuntimeEnvironment`, `DeployedOn` `mainController`) replacing retired `memoryMB` /
+//   `operatingSystem` attributes; moves `SoftwarePort`/`ComponentExchange`/`DataInterface` from `logical` to
+//   `implementation`, `PhysicalPort` from `realization` to `implementation`, and `Interface` to `core`;
+//   `mainControllerFlash` adds one `CR-ONT-118` warning (unrealized child hardware item).
+// - `robot-cell-family` (141 -> 143 elements, 13 violations): adds `controllerMemory` (`MemoryDevice`) and
+//   `controllerRtos` (`RuntimeEnvironment`, `DeployedOn` `controllerCpu`) replacing retired `memoryMB` /
+//   `operatingSystem`; moves `InterfaceItem` (`GraspEvent`, `PointCloud`, `RobotPose`, `CollisionAlert`) from
+//   `logical` to `implementation`, `Interface` (`ManipulationToNavigationIcd`, `PerceptionToNavigationIcd`)
+//   from `logical` to `core`, and `PhysicalPort`/`PhysicalInterface` (`ForceSensingLink`, drive/sensing ports)
+//   from `realization` to `implementation`.
+// `ui-regions`, `default`, `extension-clinical`, and `nested-architecture-dsm` did not move.
+
 // Re-frozen 2026-12-04 (phase 16, the arm becomes the committed example), `robot-cell-family` only. Its manipulation
 // system is grown through the UI, every layer down to Realization plus assurance:
 // - elements: 47 → 141; relationships: 49 → 232.

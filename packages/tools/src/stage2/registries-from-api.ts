@@ -15,6 +15,7 @@ import type { RelationshipEnd, RelationshipRegistryEntry } from '../model/relati
 import { pascalToCamelCase, RelationshipRegistry } from '../model/relationship-registry.js';
 import type { DirectionWordsDTO, KindAttributeDTO, KindItemDTO, MultiplicityDTO } from '../model/relationship-legality.js';
 import { quantityValueTypes } from '../model/quantity.js';
+import { humanizeIdentifier } from '../model/humanize.js';
 import type { ApiElement, ApiModel } from './api-model.js';
 import { apiDefinitionFacts } from './build-from-api.js';
 import { handoffFileOf } from './handoff-files.js';
@@ -103,6 +104,11 @@ export interface ApiViewpointUsage {
  * ontology the registries describe; a project's own definitions are added to a
  * copy of the registry (`withProjectExtensions`), as with MEMO's parse.
  */
+/** Whether a root package name belongs to MEMO's own ontology or extensions. */
+function isMemoOntologyPackage(name: string | undefined): boolean {
+    return Boolean(name && (name === 'memo' || name.startsWith('memo_')));
+}
+
 function rootPackages(
     api: ApiModel,
     role: 'library' | 'project' = 'library',
@@ -114,7 +120,14 @@ function rootPackages(
         if (api.source(namespace['@id'])?.role !== role) continue;
         if (include && !include(namespace)) continue;
         for (const member of api.ownedMembers(namespace['@id'])) {
-            if (member['@type'] === 'Package' || member['@type'] === 'LibraryPackage') roots.push(member);
+            if (member['@type'] !== 'Package' && member['@type'] !== 'LibraryPackage') continue;
+            // External upstream libraries (such as AADL, which also defines System, Process,
+            // Memory, Data, Bus, DataPort) are loaded for compiler specialization only; keep kind
+            // and relationship discovery scoped to MEMO packages and project dependencies.
+            if (role === 'library' && !isMemoOntologyPackage(api.name(member['@id'])) && !api.isDependency(member['@id'])) {
+                continue;
+            }
+            roots.push(member);
         }
     }
     return roots;
@@ -141,17 +154,53 @@ function extensionsOf(api: ApiModel, roots: readonly ApiElement[], fileOf: (elem
     return out;
 }
 
+/** Whether `element` belongs to an external (non-MEMO, non-standard, non-dependency) library package. */
+function isExternalLibraryElement(api: ApiModel, element: ApiElement): boolean {
+    if (api.source(element['@id'])?.role !== 'library') return false;
+    if (api.isDependency(element['@id'])) return false;
+    const rootPkg = api.qualifiedName(element['@id'])?.split('::')[0];
+    return Boolean(rootPkg && !isMemoOntologyPackage(rootPkg));
+}
+
 /**
  * The names a definition specializes, first the one `superType` keeps: a
  * standard library type by its qualified name (`Connections::BinaryConnection`,
  * as the ontology writes it), any other by its own name.
+ *
+ * When a direct supertype comes from an external library excluded from the kind
+ * registry (such as `AADL::Processor :> AADL::Component`), its external library
+ * ancestors are appended so conformance checks (`kindConformsTo`) can still
+ * match external base types on relationship ends (such as `DeployedOn`'s
+ * `AADL::Component` ends).
  */
 function superTypes(api: ApiModel, definition: ApiElement): string[] {
-    return api.superclassifiers(definition['@id'])
-        .map(general => (api.source(general['@id'])?.role === 'standard'
+    const direct = api.superclassifiers(definition['@id']);
+    const out: string[] = [];
+    const seenNames = new Set<string>();
+    const pushName = (name: string | undefined) => {
+        if (name && !seenNames.has(name)) { seenNames.add(name); out.push(name); }
+    };
+    const externalQueue: ApiElement[] = [];
+    for (const general of direct) {
+        const name = api.source(general['@id'])?.role === 'standard'
             ? api.qualifiedName(general['@id'])
-            : api.name(general['@id'])) ?? '')
-        .filter(Boolean);
+            : api.name(general['@id']);
+        pushName(name);
+        if (isExternalLibraryElement(api, general)) externalQueue.push(general);
+    }
+    const visitedExternal = new Set<string>(externalQueue.map(el => el['@id']));
+    while (externalQueue.length > 0) {
+        const current = externalQueue.shift()!;
+        for (const ancestor of api.superclassifiers(current['@id'])) {
+            if (!isExternalLibraryElement(api, ancestor)) continue;
+            pushName(api.name(ancestor['@id']));
+            if (!visitedExternal.has(ancestor['@id'])) {
+                visitedExternal.add(ancestor['@id']);
+                externalQueue.push(ancestor);
+            }
+        }
+    }
+    return out;
 }
 
 /**
@@ -300,8 +349,8 @@ export function apiKindEntries(
             const directionWords = directionWordsOf(apiDefinitionFacts(api, member).attributes);
             kinds.push({
                 name: memberName,
-                // Its `@MemoIdentity` label when the ontology states one, else its declared name.
-                label: apiDefinitionFacts(api, member).attributes['label'] || memberName,
+                // Its `@MemoIdentity` label when the ontology states one, else its humanized declared name.
+                label: apiDefinitionFacts(api, member).attributes['label'] || humanizeIdentifier(memberName, { sentenceCase: true }),
                 layer: resolveLayerFromPath(file),
                 sysmlConstruct: construct,
                 superType: superType || undefined,
@@ -353,7 +402,7 @@ export function apiRelationshipEntries(
                 if (sysmlName !== TYPED_DEPENDENCY_MARKER) entries.push({
                     sysmlName,
                     name: pascalToCamelCase(sysmlName),
-                    label: apiDefinitionFacts(api, member).attributes['label'] || sysmlName,
+                    label: apiDefinitionFacts(api, member).attributes['label'] || humanizeIdentifier(sysmlName, { sentenceCase: true }),
                     layer,
                     sysmlConstruct: TYPED_DEPENDENCY_CONSTRUCT,
                     description: docOf(api, member),
@@ -398,7 +447,7 @@ export function apiRelationshipEntries(
             entries.push({
                 sysmlName,
                 name: pascalToCamelCase(sysmlName),
-                label: apiDefinitionFacts(api, member).attributes['label'] || sysmlName,
+                label: apiDefinitionFacts(api, member).attributes['label'] || humanizeIdentifier(sysmlName, { sentenceCase: true }),
                 layer,
                 sysmlConstruct: construct,
                 description: docOf(api, member),

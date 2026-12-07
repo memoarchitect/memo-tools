@@ -310,6 +310,16 @@ export function discoverLibraryRoots(
         for (const subpath of Object.values(found.manifest.extensions ?? {})) {
             add(resolveManifestPath(found, subpath));
         }
+        // External upstream libraries (e.g. sysmlv2-aadl) keep their upstream layout with no
+        // MEMO package descriptor, so register their resolved source folder directly.
+        for (const [name, subpath] of Object.entries(found.manifest.externals ?? {})) {
+            const abs = resolveManifestPath(found, subpath);
+            if (!existsSync(abs) || roots.has(abs)) continue;
+            const root: LibraryRoot = { dir: abs, sysmlDir: abs, packageName: name };
+            const kept = [...roots.values()].find(candidate => candidate.packageName === root.packageName);
+            if (kept) { onShadowed?.(kept, root); continue; }
+            roots.set(abs, root);
+        }
     }
 
     // Imported KPARs are immutable, restart-scoped library roots.  Their cache

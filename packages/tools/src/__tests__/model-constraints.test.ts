@@ -83,8 +83,8 @@ describe.runIf(examplesPresent)('the pump example constraints', () => {
     it('are elements with readable text, and hold', async () => {
         const project = await compiledExample('embedded-infusion-pump');
         const text = (id: string) => project.model.elements.get(`memo_examples_embedded_infusion_pump::${id}`)?.attributes.expression;
-        expect(text('reqControlLoopDeadline::withinDeadline')).toBe('rtControlLoop.wcetMs <= 10 [milli * second]');
-        expect(text('vcControlLoopDeadline::wcetWithinBudget')).toBe('rtControlLoop.wcetMs <= rtControlLoop.deadlineMs');
+        expect(text('reqControlLoopDeadline::withinDeadline')).toBe('rtControlLoop.Execution_Time <= 10 [milli * second]');
+        expect(text('vcControlLoopDeadline::wcetWithinBudget')).toBe('rtControlLoop.Execution_Time <= rtControlLoop.Deadline');
         expect(validateModelConstraints(project.model)).toEqual([]);
     }, 120_000);
 });

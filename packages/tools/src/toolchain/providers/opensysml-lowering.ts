@@ -48,6 +48,7 @@ import type {
 import {
     OPENSYSML_PROVIDER_ID,
     openSysMLSettingsKey,
+    openSysMLSourceRequest,
     probeOpenSysML,
     toDiagnostic,
 } from './opensysml.js';
@@ -528,7 +529,7 @@ export async function shipOpenSysMLLibrary(config: MEMOConfig, libraryDirs: read
     const connection = await sharedOpenSysMLConnection(config);
     try {
         const version = connection.info?.version;
-        const parsed = await connection.rpc.parseSources({ documents: files.map(file => ({ source: { case: 'filePath', value: file } })) });
+        const parsed = await connection.rpc.parseSources({ documents: files.map(file => openSysMLSourceRequest(file)) });
         const errors = [...parsed.diagnostics.map(d => toDiagnostic(d, version)), ...(parsed.error ? [{ message: parsed.error, severity: 'error' }] : [])]
             .filter(d => d.severity === 'error');
         if (errors.length > 0) {
@@ -566,7 +567,7 @@ async function runStage1(
         if (session && (!byDocument || session.libraryKey !== libraryKey || documents.length === 1)) session = undefined;
         const asking = session !== undefined && Boolean(connection.info?.has?.(PARSE_SOURCES_AFFECTED));
         const parsed = await connection.rpc.parseSources({
-            documents: documents.map(file => ({ source: { case: 'filePath', value: file } })),
+            documents: documents.map(file => openSysMLSourceRequest(file)),
             ...(asking ? { baseModelHash: session!.modelHash } : {}),
         });
         const diagnostics = parsed.diagnostics.map(d => toDiagnostic(d, version));

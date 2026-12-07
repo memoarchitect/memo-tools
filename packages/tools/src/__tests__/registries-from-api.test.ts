@@ -212,4 +212,56 @@ describe('ontology registries read from a stage 1 handoff', () => {
         expect(resolved.kindRegistry.has('Pump')).toBe(true);
         expect(resolved.relationshipRegistry.getRelType('refines')).toMatchObject({ sysmlName: 'Refines', superType: 'Connections::BinaryConnection' });
     });
+
+    it('restricts library kind discovery to memo_ packages so external AADL kinds do not overwrite MEMO\'s', () => {
+        const localElements: ApiElement[] = [];
+        const localIndex: NonNullable<Stage1Output['index']> = {};
+        const addLocal = (element: ApiElement, file: string, qualifiedName?: string): ApiElement => {
+            localElements.push(element);
+            localIndex[element['@id']] = { file, role: 'library', ...(qualifiedName ? { qualifiedName } : {}) };
+            return element;
+        };
+        const ownLocal = (owner: ApiElement, member: ApiElement, file: string): void => {
+            const om = addLocal({
+                '@type': 'OwningMembership', '@id': `${member['@id']}_om`,
+                ownedRelatedElement: [ref(member['@id'])], memberElement: ref(member['@id']),
+            }, file);
+            (owner.ownedRelationship as unknown[] ?? (owner.ownedRelationship = [])).push(ref(om['@id']));
+            member.owningRelationship = ref(om['@id']);
+            om.owningRelatedElement = ref(owner['@id']);
+        };
+
+        const memoFile = 'src/architecture/logical/structure/memo_logical_structure.sysml';
+        const memoNs = addLocal({ '@type': 'Namespace', '@id': 'ns-memo' }, memoFile);
+        const memoPkg = addLocal({ '@type': 'Package', '@id': 'pkg-memo', declaredName: 'memo_architecture_logical_structure' }, memoFile, 'memo_architecture_logical_structure');
+        ownLocal(memoNs, memoPkg, memoFile);
+        const memoSystem = addLocal({ '@type': 'PartDefinition', '@id': 'memo-sys', declaredName: 'System' }, memoFile, 'memo_architecture_logical_structure::System');
+        ownLocal(memoPkg, memoSystem, memoFile);
+
+        const aadlFile = 'externals/sysmlv2-aadl/aadl.library/AADL.sysml';
+        const aadlNs = addLocal({ '@type': 'Namespace', '@id': 'ns-aadl' }, aadlFile);
+        const aadlPkg = addLocal({ '@type': 'LibraryPackage', '@id': 'pkg-aadl', declaredName: 'AADL' }, aadlFile, 'AADL');
+        ownLocal(aadlNs, aadlPkg, aadlFile);
+        for (const name of ['System', 'Process', 'Memory', 'Data', 'Device', 'Bus']) {
+            const def = addLocal({ '@type': 'PartDefinition', '@id': `aadl-${name}`, declaredName: name }, aadlFile, `AADL::${name}`);
+            ownLocal(aadlPkg, def, aadlFile);
+        }
+        const aadlPort = addLocal({ '@type': 'PortDefinition', '@id': 'aadl-DataPort', declaredName: 'DataPort' }, aadlFile, 'AADL::DataPort');
+        ownLocal(aadlPkg, aadlPort, aadlFile);
+
+        const combined = new ApiModel({
+            format: 'memo-stage1/1', provider: 'test', clean: true, index: localIndex,
+            documents: [
+                { file: memoFile, role: 'library', elements: localElements.filter(e => localIndex[e['@id']]?.file === memoFile) },
+                { file: aadlFile, role: 'library', elements: localElements.filter(e => localIndex[e['@id']]?.file === aadlFile) },
+            ],
+        });
+        const { kindRegistry } = apiOntologyRegistries(combined, e => combined.source(e['@id'])?.file ?? '');
+        expect(kindRegistry.getKind('System')?.qualifiedName).toBe('memo_architecture_logical_structure::System');
+        expect(kindRegistry.getCollisions()).toEqual([]);
+        expect(kindRegistry.has('Process')).toBe(false);
+        expect(kindRegistry.has('Memory')).toBe(false);
+        expect(kindRegistry.has('Bus')).toBe(false);
+        expect(kindRegistry.has('DataPort')).toBe(false);
+    });
 });

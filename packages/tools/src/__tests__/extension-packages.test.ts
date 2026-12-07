@@ -34,22 +34,24 @@ describe.runIf(compilerConfigured && existsSync(ROS_PROJECT))('a project that im
         expect(registries.relationshipRegistry).toBeDefined();
         const kinds = registries.kindRegistry!;
 
-        // Declared in extensions/ros/src, which is under no `src/<layer>/`
-        // path — so placement can only come from the specialization.
+        // Declared in src/middleware/ros, which is under no `src/architecture/<layer>/`
+        // path — so placement comes from the specialization, and because it is an
+        // opt-in ontology package rather than an extension, `extension` is undefined.
         expect(kinds.getKind('RosNode')).toMatchObject({
             superType: 'SoftwareComponent', layer: 'implementation',
         });
-        // Each extension kind names its extension, labelled as the extension's package declares it; the base's
-        // own kinds name none.
-        expect(kinds.getKind('RosNode')?.extension).toEqual({ name: 'ros', label: 'ROS 2' });
-        expect(kinds.getKind('ContainerImage')?.extension).toEqual({ name: 'container', label: 'Containers' });
+        expect(kinds.getKind('RosNode')?.extension).toBeUndefined();
+        expect(kinds.getKind('ContainerImage')?.extension).toBeUndefined();
         expect(kinds.getKind('SoftwareComponent')?.extension).toBeUndefined();
-        expect(kinds.toDefinitionDTOs().find(kind => kind.name === 'RosNode')?.extension).toEqual({ name: 'ros', label: 'ROS 2' });
-        // Two links up: RosContainerImage -> ContainerImage -> DeploymentUnit.
+        // Two links up: RosContainerImage -> ContainerImage -> SoftwareDeploymentUnit.
         expect(kinds.getKind('RosContainerImage')).toMatchObject({
             superType: 'ContainerImage', layer: 'realization',
         });
         expect(kinds.getKind('ContainerImage')?.layer).toBe('realization');
+
+        // A real domain extension (extensions/clinical) still carries its extension metadata.
+        const clinical = await compiledExample('surgical-closure-workflow');
+        expect(clinical.registries?.kindRegistry?.getKind('ClinicalProcedureWorkflow')?.extension?.name).toBe('clinical');
 
         // ROS communication uses native item/port/interface families rather
         // than custom publish/subscribe relations.
@@ -69,20 +71,20 @@ describe.runIf(compilerConfigured && existsSync(ROS_PROJECT))('a project that im
             superType: 'SoftwareElement', sysmlConstruct: 'part def',
         });
         expect(kinds.getKind('RosPublisher')).toMatchObject({
-            superType: 'MessagingPublisher', layer: 'logical',
+            superType: 'MessagingPublisher', layer: 'implementation',
         });
         expect(kinds.getKind('RosServiceInterface')).toMatchObject({
-            superType: 'SoftwareInterface', layer: 'logical',
+            superType: 'SoftwareInterface', layer: 'implementation',
         });
         expect(kinds.getKind('RosActionInterface')).toMatchObject({
-            superType: 'SoftwareInterface', layer: 'logical',
+            superType: 'SoftwareInterface', layer: 'implementation',
         });
 
         const names = new Set(registries.relationshipRegistry!.entries().map(entry => entry.name));
         expect(names).not.toContain('rosPublishesTo');
         expect(names).not.toContain('rosSubscribesTo');
         // And the base relations the ROS deployment chain reuses unchanged.
-        for (const base of ['buildsInto', 'deploysTo', 'providesEnvironment']) {
+        for (const base of ['buildsInto', 'deploysTo', 'deployedOn']) {
             expect(names).toContain(base);
         }
     });

@@ -17,8 +17,8 @@
         "MemoEvidence": 1,
         "Need": 1,
         "Requirement": 1,
-        "SoftwareComponent": 1,
         "SoftwareModule": 1,
+        "SoftwareThread": 1,
         "System": 1,
         "VerificationCase": 1
       },

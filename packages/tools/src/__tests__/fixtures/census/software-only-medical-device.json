@@ -2,35 +2,38 @@
   "project": "software-only-medical-device",
   "totals": {
     "files": 4,
-    "elements": 13,
+    "elements": 15,
     "definitions": 1,
-    "relationships": 9,
+    "relationships": 12,
     "packages": 4,
     "parseErrors": 0,
     "builderFindings": 0
   },
   "files": {
     "model/catalog/software_only_medical_device.sysml": {
-      "elements": 11,
+      "elements": 13,
       "definitions": 1,
       "kinds": {
         "Algorithm": 1,
         "CloudService": 1,
+        "Container": 1,
+        "ContainerImage": 1,
+        "ContainerRuntime": 1,
         "Need": 1,
         "OTSSoftwareModule": 1,
         "ProcessingNode": 1,
         "Requirement": 2,
-        "SoftwareDeploymentUnit": 1,
         "SoftwareModule": 1,
         "SoftwareSystem": 1,
         "System": 1
       },
-      "relationships": 9,
+      "relationships": 12,
       "relationshipTypes": {
+        "buildsInto": 1,
         "dependency": 2,
+        "deployedOn": 3,
         "deploysTo": 1,
         "derivesFrom": 2,
-        "hostedBy": 1,
         "realizes": 1,
         "satisfiedBy": 2
       },

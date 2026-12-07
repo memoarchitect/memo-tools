@@ -216,7 +216,7 @@
         "id": "memo_examples_gpca_pump_gpca_architecture::audibleAlarm::portAlarmIn",
         "kind": "PhysicalPort",
         "construct": "port",
-        "layer": "realization",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
@@ -237,7 +237,7 @@
         "id": "memo_examples_gpca_pump_gpca_architecture::bolusButton::portPendantOut",
         "kind": "PhysicalPort",
         "construct": "port",
-        "layer": "realization",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
@@ -279,35 +279,35 @@
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaDevice::devDbIn",
         "kind": "PhysicalPort",
         "construct": "port",
-        "layer": "realization",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaDevice::devGpcaOut",
         "kind": "PhysicalPort",
         "construct": "port",
-        "layer": "realization",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaDevice::devOpCmdIn",
         "kind": "PhysicalPort",
         "construct": "port",
-        "layer": "realization",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaDevice::devPatientIn",
         "kind": "PhysicalPort",
         "construct": "port",
-        "layer": "realization",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaDevice::devPresIn",
         "kind": "PhysicalPort",
         "construct": "port",
-        "layer": "realization",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
@@ -321,14 +321,14 @@
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaDevice::gpcaActuators::actGpcaOut",
         "kind": "PhysicalPort",
         "construct": "port",
-        "layer": "realization",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaDevice::gpcaActuators::actGpcaSwIn",
         "kind": "PhysicalPort",
         "construct": "port",
-        "layer": "realization",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
@@ -342,70 +342,70 @@
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaDevice::gpcaDeviceSensors::snsConstOut",
         "kind": "PhysicalPort",
         "construct": "port",
-        "layer": "realization",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaDevice::gpcaDeviceSensors::snsDbIn",
         "kind": "PhysicalPort",
         "construct": "port",
-        "layer": "realization",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaDevice::gpcaDeviceSensors::snsDbOut",
         "kind": "PhysicalPort",
         "construct": "port",
-        "layer": "realization",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaDevice::gpcaDeviceSensors::snsOpCmdIn",
         "kind": "PhysicalPort",
         "construct": "port",
-        "layer": "realization",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaDevice::gpcaDeviceSensors::snsOpCmdOut",
         "kind": "PhysicalPort",
         "construct": "port",
-        "layer": "realization",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaDevice::gpcaDeviceSensors::snsPatientIn",
         "kind": "PhysicalPort",
         "construct": "port",
-        "layer": "realization",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaDevice::gpcaDeviceSensors::snsPatientOut",
         "kind": "PhysicalPort",
         "construct": "port",
-        "layer": "realization",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaDevice::gpcaDeviceSensors::snsPresIn",
         "kind": "PhysicalPort",
         "construct": "port",
-        "layer": "realization",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaDevice::gpcaDeviceSensors::snsPresOut",
         "kind": "PhysicalPort",
         "construct": "port",
-        "layer": "realization",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaDevice::gpcaDeviceSensors::snsSensorOut",
         "kind": "PhysicalPort",
         "construct": "port",
-        "layer": "realization",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
@@ -475,70 +475,70 @@
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::alarm::portAlarmAlarmOut",
         "kind": "SoftwarePort",
         "construct": "port",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::alarm::portAlarmConfigIn",
         "kind": "SoftwarePort",
         "construct": "port",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::alarm::portAlarmConstIn",
         "kind": "SoftwarePort",
         "construct": "port",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::alarm::portAlarmDbIn",
         "kind": "SoftwarePort",
         "construct": "port",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::alarm::portAlarmImIn",
         "kind": "SoftwarePort",
         "construct": "port",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::alarm::portAlarmOpCmdIn",
         "kind": "SoftwarePort",
         "construct": "port",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::alarm::portAlarmSensorIn",
         "kind": "SoftwarePort",
         "construct": "port",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::alarm::portAlarmSysMonIn",
         "kind": "SoftwarePort",
         "construct": "port",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::alarm::portAlarmSysStatIn",
         "kind": "SoftwarePort",
         "construct": "port",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::alarm::portAlarmTlmModeIn",
         "kind": "SoftwarePort",
         "construct": "port",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
@@ -552,49 +552,49 @@
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::config::portConfigConfigOut",
         "kind": "SoftwarePort",
         "construct": "port",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::config::portConfigConstIn",
         "kind": "SoftwarePort",
         "construct": "port",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::config::portConfigDbIn",
         "kind": "SoftwarePort",
         "construct": "port",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::config::portConfigOpCmdIn",
         "kind": "SoftwarePort",
         "construct": "port",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::config::portConfigPresIn",
         "kind": "SoftwarePort",
         "construct": "port",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::config::portConfigSysStatIn",
         "kind": "SoftwarePort",
         "construct": "port",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::config::portConfigTlmModeIn",
         "kind": "SoftwarePort",
         "construct": "port",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
@@ -608,49 +608,49 @@
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::infusionMgr::portImAlarmIn",
         "kind": "SoftwarePort",
         "construct": "port",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::infusionMgr::portImConfigIn",
         "kind": "SoftwarePort",
         "construct": "port",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::infusionMgr::portImImOut",
         "kind": "SoftwarePort",
         "construct": "port",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::infusionMgr::portImOpCmdIn",
         "kind": "SoftwarePort",
         "construct": "port",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::infusionMgr::portImPatientIn",
         "kind": "SoftwarePort",
         "construct": "port",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::infusionMgr::portImSysStatIn",
         "kind": "SoftwarePort",
         "construct": "port",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::infusionMgr::portImTlmModeIn",
         "kind": "SoftwarePort",
         "construct": "port",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
@@ -664,42 +664,42 @@
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::logging::portLogAlarmIn",
         "kind": "SoftwarePort",
         "construct": "port",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::logging::portLogConfigIn",
         "kind": "SoftwarePort",
         "construct": "port",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::logging::portLogImIn",
         "kind": "SoftwarePort",
         "construct": "port",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::logging::portLogLogOut",
         "kind": "SoftwarePort",
         "construct": "port",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::logging::portLogSysStatIn",
         "kind": "SoftwarePort",
         "construct": "port",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::logging::portLogTlmModeIn",
         "kind": "SoftwarePort",
         "construct": "port",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
@@ -713,105 +713,105 @@
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::outputBus::portOutputAlarmIn",
         "kind": "SoftwarePort",
         "construct": "port",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::outputBus::portOutputConfigIn",
         "kind": "SoftwarePort",
         "construct": "port",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::outputBus::portOutputGpcaSwOut",
         "kind": "SoftwarePort",
         "construct": "port",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::outputBus::portOutputImIn",
         "kind": "SoftwarePort",
         "construct": "port",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::outputBus::portOutputLogIn",
         "kind": "SoftwarePort",
         "construct": "port",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::outputBus::portOutputSysMonIn",
         "kind": "SoftwarePort",
         "construct": "port",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::outputBus::portOutputSysStatIn",
         "kind": "SoftwarePort",
         "construct": "port",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::outputBus::portOutputTlmModeIn",
         "kind": "SoftwarePort",
         "construct": "port",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::portConstIn",
         "kind": "SoftwarePort",
         "construct": "port",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::portDbIn",
         "kind": "SoftwarePort",
         "construct": "port",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::portGpcaSwOut",
         "kind": "SoftwarePort",
         "construct": "port",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::portOpCmdIn",
         "kind": "SoftwarePort",
         "construct": "port",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::portPatientIn",
         "kind": "SoftwarePort",
         "construct": "port",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::portPresIn",
         "kind": "SoftwarePort",
         "construct": "port",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::portSensorIn",
         "kind": "SoftwarePort",
         "construct": "port",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
@@ -825,14 +825,14 @@
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::systemMonitor::portSysMonSysMonOut",
         "kind": "SoftwarePort",
         "construct": "port",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::systemMonitor::portSysMonTlmModeIn",
         "kind": "SoftwarePort",
         "construct": "port",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
@@ -846,42 +846,42 @@
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::systemStatus::portSysStatConfigIn",
         "kind": "SoftwarePort",
         "construct": "port",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::systemStatus::portSysStatConstIn",
         "kind": "SoftwarePort",
         "construct": "port",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::systemStatus::portSysStatImIn",
         "kind": "SoftwarePort",
         "construct": "port",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::systemStatus::portSysStatSensorIn",
         "kind": "SoftwarePort",
         "construct": "port",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::systemStatus::portSysStatSysStatOut",
         "kind": "SoftwarePort",
         "construct": "port",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::systemStatus::portSysStatTlmModeIn",
         "kind": "SoftwarePort",
         "construct": "port",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
@@ -895,21 +895,21 @@
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::tlm::portTlmConstIn",
         "kind": "SoftwarePort",
         "construct": "port",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::tlm::portTlmOpCmdIn",
         "kind": "SoftwarePort",
         "construct": "port",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_architecture::gpcaSoftware::tlm::portTlmTlmModeOut",
         "kind": "SoftwarePort",
         "construct": "port",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
@@ -923,7 +923,7 @@
         "id": "memo_examples_gpca_pump_gpca_architecture::occlusionSensor::portOcclusionOut",
         "kind": "PhysicalPort",
         "construct": "port",
-        "layer": "realization",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
@@ -944,7 +944,7 @@
         "id": "memo_examples_gpca_pump_gpca_architecture::operatorKeypad::portPrescriptionOut",
         "kind": "PhysicalPort",
         "construct": "port",
-        "layer": "realization",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
@@ -965,7 +965,7 @@
         "id": "memo_examples_gpca_pump_gpca_architecture::pumpMotorAssembly::portFlowCommandIn",
         "kind": "PhysicalPort",
         "construct": "port",
-        "layer": "realization",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_architecture"
       },
       {
@@ -1315,42 +1315,42 @@
         "id": "memo_examples_gpca_pump_gpca_behavior_subsystems::cdAlarmSignal",
         "kind": "InterfaceItem",
         "construct": "item",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_behavior_subsystems"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_behavior_subsystems::cdFlowCommand",
         "kind": "InterfaceItem",
         "construct": "item",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_behavior_subsystems"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_behavior_subsystems::ddBolusRequest",
         "kind": "InterfaceItem",
         "construct": "item",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_behavior_subsystems"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_behavior_subsystems::ddEventRecord",
         "kind": "InterfaceItem",
         "construct": "item",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_behavior_subsystems"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_behavior_subsystems::ddPrescription",
         "kind": "InterfaceItem",
         "construct": "item",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_behavior_subsystems"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_behavior_subsystems::ddSensorVector",
         "kind": "InterfaceItem",
         "construct": "item",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_behavior_subsystems"
       },
       {
@@ -1833,7 +1833,7 @@
         "id": "memo_examples_gpca_pump_gpca_interfaces::batteryMonitorLine",
         "kind": "PhysicalInterface",
         "construct": "interface",
-        "layer": "realization",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_interfaces"
       },
       {
@@ -1854,301 +1854,301 @@
         "id": "memo_examples_gpca_pump_gpca_interfaces::ddActualInfusionDurationMacro",
         "kind": "InterfaceItem",
         "construct": "item",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_interfaces"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_interfaces::ddActualVolumeInfusedMacro",
         "kind": "InterfaceItem",
         "construct": "item",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_interfaces"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_interfaces::ddBolusRequestProg",
         "kind": "InterfaceItem",
         "construct": "item",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_interfaces"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_interfaces::ddDataConfigProg",
         "kind": "InterfaceItem",
         "construct": "item",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_interfaces"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_interfaces::ddDisableAudioProg",
         "kind": "InterfaceItem",
         "construct": "item",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_interfaces"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_interfaces::ddDrugConcentrationHiHd",
         "kind": "InterfaceItem",
         "construct": "item",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_interfaces"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_interfaces::ddDrugConcentrationLoHd",
         "kind": "InterfaceItem",
         "construct": "item",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_interfaces"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_interfaces::ddDrugConcentrationProg",
         "kind": "InterfaceItem",
         "construct": "item",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_interfaces"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_interfaces::ddDrugNameHd",
         "kind": "InterfaceItem",
         "construct": "item",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_interfaces"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_interfaces::ddDrugNameProg",
         "kind": "InterfaceItem",
         "construct": "item",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_interfaces"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_interfaces::ddDurationPbolusProg",
         "kind": "InterfaceItem",
         "construct": "item",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_interfaces"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_interfaces::ddDurationSbolusProg",
         "kind": "InterfaceItem",
         "construct": "item",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_interfaces"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_interfaces::ddDurationTotalProg",
         "kind": "InterfaceItem",
         "construct": "item",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_interfaces"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_interfaces::ddEnableAudioProg",
         "kind": "InterfaceItem",
         "construct": "item",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_interfaces"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_interfaces::ddFlowRateBasalProg",
         "kind": "InterfaceItem",
         "construct": "item",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_interfaces"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_interfaces::ddFlowRateHiHd",
         "kind": "InterfaceItem",
         "construct": "item",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_interfaces"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_interfaces::ddFlowRateKvoHd",
         "kind": "InterfaceItem",
         "construct": "item",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_interfaces"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_interfaces::ddFlowRateLoHd",
         "kind": "InterfaceItem",
         "construct": "item",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_interfaces"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_interfaces::ddFlowRateModeMacro",
         "kind": "InterfaceItem",
         "construct": "item",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_interfaces"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_interfaces::ddFlowRateOutput",
         "kind": "InterfaceItem",
         "construct": "item",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_interfaces"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_interfaces::ddFlowRatePbolusProg",
         "kind": "InterfaceItem",
         "construct": "item",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_interfaces"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_interfaces::ddFlowRateSbolusProg",
         "kind": "InterfaceItem",
         "construct": "item",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_interfaces"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_interfaces::ddInfusionInhibitProg",
         "kind": "InterfaceItem",
         "construct": "item",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_interfaces"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_interfaces::ddInfusionInitiateProg",
         "kind": "InterfaceItem",
         "construct": "item",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_interfaces"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_interfaces::ddInhibitedBolusMacro",
         "kind": "InterfaceItem",
         "construct": "item",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_interfaces"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_interfaces::ddInhibitedInfusionMacro",
         "kind": "InterfaceItem",
         "construct": "item",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_interfaces"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_interfaces::ddInhibitedPatientBolusMacro",
         "kind": "InterfaceItem",
         "construct": "item",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_interfaces"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_interfaces::ddIntervalPbolusHd",
         "kind": "InterfaceItem",
         "construct": "item",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_interfaces"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_interfaces::ddIntervalSbolusProg",
         "kind": "InterfaceItem",
         "construct": "item",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_interfaces"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_interfaces::ddLockOutPeriodPbolusProg",
         "kind": "InterfaceItem",
         "construct": "item",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_interfaces"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_interfaces::ddNotificationAudioOutput",
         "kind": "InterfaceItem",
         "construct": "item",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_interfaces"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_interfaces::ddNotificationCancelProg",
         "kind": "InterfaceItem",
         "construct": "item",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_interfaces"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_interfaces::ddNotificationVisualOutput",
         "kind": "InterfaceItem",
         "construct": "item",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_interfaces"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_interfaces::ddNumberMaxPbolusHd",
         "kind": "InterfaceItem",
         "construct": "item",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_interfaces"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_interfaces::ddNumberMaxPbolusProg",
         "kind": "InterfaceItem",
         "construct": "item",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_interfaces"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_interfaces::ddPatientIDProg",
         "kind": "InterfaceItem",
         "construct": "item",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_interfaces"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_interfaces::ddReservoirInitialVolumeProg",
         "kind": "InterfaceItem",
         "construct": "item",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_interfaces"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_interfaces::ddSystemSaveProg",
         "kind": "InterfaceItem",
         "construct": "item",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_interfaces"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_interfaces::ddSystemStartProg",
         "kind": "InterfaceItem",
         "construct": "item",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_interfaces"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_interfaces::ddSystemStopProg",
         "kind": "InterfaceItem",
         "construct": "item",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_interfaces"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_interfaces::ddVTBIHiHd",
         "kind": "InterfaceItem",
         "construct": "item",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_interfaces"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_interfaces::ddVTBILoHd",
         "kind": "InterfaceItem",
         "construct": "item",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_interfaces"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_interfaces::ddVTBITotalProg",
         "kind": "InterfaceItem",
         "construct": "item",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_interfaces"
       },
       {
@@ -2176,7 +2176,7 @@
         "id": "memo_examples_gpca_pump_gpca_interfaces::hwSoftwareBus",
         "kind": "PhysicalInterface",
         "construct": "interface",
-        "layer": "realization",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_interfaces"
       },
       {
@@ -2274,7 +2274,7 @@
         "id": "memo_examples_gpca_pump_gpca_interfaces::SensorDataInterface",
         "kind": "DataInterface",
         "construct": "interface",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_interfaces"
       },
       {
@@ -2286,9 +2286,9 @@
       },
       {
         "id": "memo_examples_gpca_pump_gpca_interfaces::SensorInputPort",
-        "kind": "SensorPort",
+        "kind": "SoftwareDataPort",
         "construct": "port",
-        "layer": "logical",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_interfaces"
       },
       {
@@ -2698,38 +2698,52 @@
         "package": "memo_examples_gpca_pump_gpca_physical"
       },
       {
+        "id": "memo_examples_gpca_pump_gpca_physical::mainController::mainControllerFlash",
+        "kind": "MemoryDevice",
+        "construct": "part",
+        "layer": "realization",
+        "package": "memo_examples_gpca_pump_gpca_physical"
+      },
+      {
+        "id": "memo_examples_gpca_pump_gpca_physical::mainCyclicExecutive",
+        "kind": "RuntimeEnvironment",
+        "construct": "part",
+        "layer": "realization",
+        "package": "memo_examples_gpca_pump_gpca_physical"
+      },
+      {
         "id": "memo_examples_gpca_pump_gpca_physical::portMainsInlet",
         "kind": "PhysicalPort",
         "construct": "port",
-        "layer": "realization",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_physical"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_physical::portMotorDrive",
         "kind": "PhysicalPort",
         "construct": "port",
-        "layer": "realization",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_physical"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_physical::portPatientPendant",
         "kind": "PhysicalPort",
         "construct": "port",
-        "layer": "realization",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_physical"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_physical::portSensorHarness",
         "kind": "PhysicalPort",
         "construct": "port",
-        "layer": "realization",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_physical"
       },
       {
         "id": "memo_examples_gpca_pump_gpca_physical::portServiceAccess",
         "kind": "PhysicalPort",
         "construct": "port",
-        "layer": "realization",
+        "layer": "implementation",
         "package": "memo_examples_gpca_pump_gpca_physical"
       },
       {
@@ -5736,6 +5750,11 @@
       },
       {
         "type": "composes",
+        "sourceId": "memo_examples_gpca_pump_gpca_physical::mainController",
+        "targetId": "memo_examples_gpca_pump_gpca_physical::mainController::mainControllerFlash"
+      },
+      {
+        "type": "composes",
         "sourceId": "memo_examples_gpca_pump_gpca_system::fcAlarmStop",
         "targetId": "memo_examples_gpca_pump_gpca_system::fcAlarmStop::fcsAlarmAnnunciate"
       },
@@ -6088,6 +6107,11 @@
         "type": "dependency",
         "sourceId": "memo_examples_gpca_pump_gpca_system::fcPatientBolus",
         "targetId": "memo_examples_gpca_pump_gpca_system::ssBolusDuringBasal"
+      },
+      {
+        "type": "deployedOn",
+        "sourceId": "memo_examples_gpca_pump_gpca_physical::mainCyclicExecutive",
+        "targetId": "memo_examples_gpca_pump_gpca_physical::mainController"
       },
       {
         "type": "deploysTo",
@@ -9656,6 +9680,7 @@
       "MemoDiagramView": 17,
       "MemoDocumentView": 6,
       "MemoEvidence": 13,
+      "MemoryDevice": 1,
       "MemoState": 9,
       "MemoUsabilityEngineeringView": 1,
       "MinimalCutSet": 2,
@@ -9682,10 +9707,11 @@
       "Risk": 7,
       "RiskControlMeasure": 13,
       "RiskMatrix": 1,
+      "RuntimeEnvironment": 1,
       "SafetyRelatedCharacteristic": 1,
       "SecurityRequirement": 1,
-      "SensorPort": 1,
       "SequenceOfEvents": 7,
+      "SoftwareDataPort": 1,
       "SoftwareDeploymentUnit": 1,
       "SoftwareModule": 8,
       "SoftwarePort": 56,
@@ -9713,11 +9739,11 @@
       "cybersecurity": 10,
       "functional": 68,
       "human-factors": 4,
-      "implementation": 27,
-      "logical": 123,
+      "implementation": 163,
+      "logical": 16,
       "methodology": 1,
       "operational": 44,
-      "realization": 31,
+      "realization": 4,
       "requirements": 146,
       "safety_risk": 105,
       "unknown": 77,
@@ -9963,6 +9989,11 @@
         "elementId": "memo_examples_gpca_pump_gpca_architecture::gpcaDevice::gpcaDeviceSensors"
       },
       {
+        "rule": "CR-ONT-118",
+        "severity": "warning",
+        "elementId": "memo_examples_gpca_pump_gpca_physical::mainController::mainControllerFlash"
+      },
+      {
         "rule": "MC-001",
         "severity": "info",
         "elementId": "memo_examples_gpca_pump_gpca_interfaces::BolusFrequencySetting"
@@ -10005,12 +10036,12 @@
     ],
     "counts": {
       "info": 8,
-      "warning": 47
+      "warning": 48
     }
   },
   "errors": [],
   "summary": {
-    "elements": 705,
+    "elements": 707,
     "completeness": 100
   }
 }

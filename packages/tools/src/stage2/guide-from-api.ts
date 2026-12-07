@@ -12,6 +12,7 @@
 import { UsageReader } from './project-from-api.js';
 import { apiDefinitionFacts } from './build-from-api.js';
 import type { ApiElement, ApiModel } from './api-model.js';
+import { humanizeIdentifier } from '../model/humanize.js';
 
 export interface GuideStep {
     /** The step's qualified name. */
@@ -110,7 +111,7 @@ export interface GuideSources {
 const lastSegment = (name: string) => name.slice(name.lastIndexOf('::') + 2);
 
 /** `stepSysRisk` as words: `Sys Risk`. */
-const humanize = (name: string) => name.replace(/^step/, '').replace(/([a-z0-9])([A-Z])/g, '$1 $2');
+const humanize = (name: string) => humanizeIdentifier(name, { stripPrefix: /^step/ });
 
 /**
  * The steps and role views of the methodologies declared in `packages`, base first, in declaration order.

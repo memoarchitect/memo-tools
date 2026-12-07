@@ -171,7 +171,7 @@ describe('an exchange agrees with the ports it joins', () => {
 describe.runIf(compilerConfigured && examplesPresent)('AR-EXCH-001 and AR-EXCH-002 on a compiled model', () => {
     // Port direction as the compiler states it, conjugation included: a contradiction written in source is found.
     const SEEDED = `package seeded_directions {
-    private import memo_architecture_logical_interfaces::*;
+    private import memo_architecture_implementation_software_interfaces::*;
     private import memo_architecture_logical_structure::*;
     part station : LogicalComponent {
         part sender : LogicalComponent { out port tx : SoftwarePort; }

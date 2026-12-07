@@ -177,6 +177,39 @@ def opened(shared):
         yield shared
 
 
+STDLIB_PACKAGE_RE = re.compile(r"^\s*standard\s+library\s+package\b", re.MULTILINE)
+
+
+def is_stdlib_package(path: Path) -> bool:
+    """True when a library file declares a `standard library package` (e.g. external AADL)."""
+    try:
+        return bool(STDLIB_PACKAGE_RE.search(path.read_text("utf-8", errors="ignore")))
+    except OSError:
+        return False
+
+
+def environment_with_stdlib(stdlib_files: list[Path]):
+    """Build a SysIDE Environment holding the built-in OMG stdlib plus any extra stdlib library files."""
+    if not stdlib_files:
+        return None
+    default_env = syside.Environment.get_default()
+    default_paths: list[Path] = []
+    for shared in default_env.documents:
+        with opened(shared) as doc:
+            default_paths.append(Path(doc.url.path))
+    return syside.Environment.from_stdlib_files(default_paths + stdlib_files)
+
+
+def load_model_files(library_files: list[Path], extra_files: list[Path] = []):
+    """Load `library_files` and `extra_files`, placing `standard library package` files into
+    SysIDE's stdlib environment so unmodified external standard libraries resolve without errors."""
+    stdlib_files = [f for f in library_files if is_stdlib_package(f)]
+    regular_files = [f for f in library_files if not is_stdlib_package(f)]
+    env = environment_with_stdlib(stdlib_files)
+    paths = [str(f) for f in regular_files + list(extra_files)]
+    return syside.try_load_model(paths, environment=env) if env is not None else syside.try_load_model(paths)
+
+
 def export(model, files: list[Path], role: str, project_root: Path, library_roots: list[Path],
            standard: dict[str, str | None], carried: frozenset[str] = frozenset()):
     """The API JSON of the model's documents among `files`, all of one role,
@@ -187,11 +220,15 @@ def export(model, files: list[Path], role: str, project_root: Path, library_root
     referenced: set[str] = set()
     documents = []
     index: dict[str, dict] = {}
-    for shared in user_documents(model):
+    seen_paths: set[str] = set()
+    all_docs = list(user_documents(model)) + (list(standard_documents(model)) if role == "library" else [])
+    for shared in all_docs:
         with opened(shared) as document:
             path = Path(document.url.path).resolve()
-            if str(path) not in wanted_files:
+            path_key = str(path)
+            if path_key not in wanted_files or path_key in seen_paths:
                 continue
+            seen_paths.add(path_key)
             exported, entries, names = export_document(document, role, base_of(path, role, project_root, library_roots))
             documents.append(exported)
             index.update(entries)
@@ -246,7 +283,7 @@ def main() -> int:
     library_files, project_files = classify(project_root, library_roots)
 
     started = time.perf_counter()
-    model, diagnostics = syside.try_load_model([str(f) for f in library_files + project_files])
+    model, diagnostics = load_model_files(library_files, project_files)
     loaded = time.perf_counter()
 
     found = reported(diagnostics)
@@ -278,7 +315,7 @@ class Libraries:
         self.key = key
         self.roots = roots
         self.files = files
-        model, diagnostics = syside.try_load_model([str(f) for f in files])
+        model, diagnostics = load_model_files(files)
         self.model = model
         self.diagnostics = reported(diagnostics)
         self.environment = None if has_errors(self.diagnostics) else model.to_environment()

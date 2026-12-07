@@ -23,6 +23,8 @@ export interface MemoManifest {
      * `examples/` still loads.
      */
     extensions?: Record<string, string>;
+    /** External upstream SysML v2 libraries shipped beside `src/` under their own licence. */
+    externals?: Record<string, string>;
 }
 
 export interface LoadedMemoManifest {
@@ -47,6 +49,9 @@ export function loadMemoManifest(manifestPath: string): LoadedMemoManifest {
     }
     if (parsed.extensions !== undefined && !isStringRecord(parsed.extensions)) {
         throw new Error(`MEMO manifest has an invalid extensions section: ${path}`);
+    }
+    if (parsed.externals !== undefined && !isStringRecord(parsed.externals)) {
+        throw new Error(`MEMO manifest has an invalid externals section: ${path}`);
     }
     const init = parsed.init;
     if (!init || typeof init.defaultExtends !== 'string' || typeof init.rootImport !== 'string'

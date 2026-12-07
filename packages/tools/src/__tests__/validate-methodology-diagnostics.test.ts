@@ -45,11 +45,11 @@ describe.runIf(examplesPresent)('a selection that names a package nothing declar
             expect(validate(root).stdout).not.toContain('Methodology resolution');
 
             edit(join(root, 'model/methodology/project.sysml'),
-                'public import memo_extension_ros::*;', 'public import memo_extension_rss::*;');
+                'public import memo_middleware_ros::*;', 'public import memo_middleware_rss::*;');
             const misspelled = validate(root);
             // The example has rule violations of its own, so exit 1 alone proves
             // nothing: the compiler has to be what stopped the run.
-            expect(misspelled.stdout + misspelled.stderr).toContain('memo_extension_rss');
+            expect(misspelled.stdout + misspelled.stderr).toContain('memo_middleware_rss');
             expect(misspelled.stderr).toContain('stage 2 and the rules did not run');
             expect(misspelled.status).toBe(1);
         });
@@ -61,8 +61,8 @@ describe.runIf(examplesPresent)('a selection that names a package nothing declar
     it('fails the run when a project imports a misspelled layer', () => {
         withCopy('ros-mobile-robot', root => {
             edit(join(root, 'model/methodology/project.sysml'),
-                'public import memo_extension_ros::*;',
-                'public import memo_extension_ros::*;\n    public import memo_architecture_logicl::*;');
+                'public import memo_middleware_ros::*;',
+                'public import memo_middleware_ros::*;\n    public import memo_architecture_logicl::*;');
             const misspelled = validate(root);
             // The example has rule violations of its own, so exit 1 alone proves
             // nothing: the compiler has to be what stopped the run.
@@ -86,7 +86,7 @@ describe.runIf(compilerConfigured && examplesPresent)('the GPCA methodology sele
         const scope = buildEffectiveScope(effective);
         expect(scope.mode).toBe('explicit');
         for (const selected of [
-            'memo_architecture_logical_interfaces', 'memo_architecture_operational_context_actors',
+            'memo_architecture_implementation_software_interfaces', 'memo_architecture_operational_context_actors',
             'memo_architecture_implementation_hardware_sensing', 'memo_assurance_safety_risk', 'memo_rules_closure',
         ]) expect(isPackageInScope(scope, selected), selected).toBe(true);
         for (const excluded of [

@@ -2,9 +2,9 @@
   "project": "gpca-pump",
   "totals": {
     "files": 57,
-    "elements": 689,
-    "definitions": 3,
-    "relationships": 934,
+    "elements": 707,
+    "definitions": 11,
+    "relationships": 937,
     "packages": 57,
     "parseErrors": 0,
     "builderFindings": 0
@@ -201,14 +201,22 @@
       "builderFindings": 0
     },
     "model/catalog/gpca_interfaces.sysml": {
-      "elements": 56,
-      "definitions": 2,
+      "elements": 72,
+      "definitions": 10,
       "kinds": {
+        "AssertConstraintUsage": 8,
         "DataInterface": 1,
+        "DurationValue": 1,
+        "ElectricPotentialDifferenceValue": 1,
+        "FrequencyValue": 1,
         "InterfaceItem": 43,
         "LogicalInterface": 9,
+        "MassConcentrationValue": 1,
         "PhysicalInterface": 2,
-        "SensorPort": 1
+        "PressureValue": 1,
+        "SoftwareDataPort": 1,
+        "VolumeFlowRateValue": 2,
+        "VolumeValue": 1
       },
       "relationships": 80,
       "relationshipTypes": {
@@ -227,17 +235,18 @@
         "ActionUsage": 16,
         "OperationalCapability": 2,
         "OperationalEntity": 8,
-        "OperativeAction": 14,
-        "OperativeScenario": 6,
         "OperationalUseCase": 1,
         "OperationalWorkflow": 3,
+        "OperativeAction": 14,
+        "OperativeScenario": 6,
         "ValidationCase": 2
       },
-      "relationships": 84,
+      "relationships": 85,
       "relationshipTypes": {
         "composes": 28,
         "dependency": 6,
         "enablesUseCase": 2,
+        "hasSubject": 1,
         "participatesIn": 4,
         "performs": 9,
         "realizes": 6,
@@ -251,14 +260,19 @@
       "builderFindings": 0
     },
     "model/catalog/gpca_physical.sysml": {
-      "elements": 6,
+      "elements": 8,
       "definitions": 0,
       "kinds": {
+        "MemoryDevice": 1,
         "PhysicalPort": 5,
-        "ProcessingNode": 1
+        "ProcessingNode": 1,
+        "RuntimeEnvironment": 1
       },
-      "relationships": 0,
-      "relationshipTypes": {},
+      "relationships": 2,
+      "relationshipTypes": {
+        "composes": 1,
+        "deployedOn": 1
+      },
       "packages": 1,
       "parseErrors": 0,
       "builderFindings": 0

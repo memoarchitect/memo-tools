@@ -19,7 +19,7 @@ import { discoverProjectSources } from '../../model/native-project.js';
 import { findSysmlFiles } from '../../model/sysml-files.js';
 import type { Diagnostic } from '../diagnostic.js';
 import { OPENSYSML_DISPLAY_NAME, OPENSYSML_PROVIDER_ID } from './opensysml-names.js';
-import { connectOpenSysML, openSysMLSettingsKey, toDiagnostic, type OpenSysMLConnection } from './opensysml.js';
+import { connectOpenSysML, openSysMLSettingsKey, openSysMLSourceRequest, toDiagnostic, type OpenSysMLConnection } from './opensysml.js';
 
 /** How long an idle service is kept before it is closed. */
 const IDLE_MS = 60_000;
@@ -116,12 +116,7 @@ export async function checkWithOpenSysML(
     let parsed;
     try {
         parsed = await connection.rpc.parseSources({
-            documents: documents.map(file => {
-                const text = content.get(file);
-                return text === undefined
-                    ? { source: { case: 'filePath' as const, value: file } }
-                    : { source: { case: 'content' as const, value: text }, name: file };
-            }),
+            documents: documents.map(file => openSysMLSourceRequest(file, content.get(file))),
         });
     } catch (error) {
         // A service that died is not kept for the next edit.

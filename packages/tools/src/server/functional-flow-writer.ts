@@ -119,7 +119,7 @@ export async function writeFunctionalFlow(projectRoot: string, model: MemoModelD
                 else {
                     const name = definitionNameFor(label, candidate => Boolean(model.elements[`${homePackage}::${candidate}`]) || [...itemNames.values()].includes(`${homePackage}::${candidate}`))!;
                     itemId = `${homePackage}::${name}`; itemNames.set(label.toLowerCase(), itemId);
-                    newItems.push(`item def ${name} specializes memo_architecture_logical_interfaces::InterfaceItem {\n    @memo_core_common::MemoIdentity { :>> label = ${JSON.stringify(label)}; }\n}`);
+                    newItems.push(`item def ${name} specializes memo_architecture_implementation_software_interfaces::InterfaceItem {\n    @memo_core_common::MemoIdentity { :>> label = ${JSON.stringify(label)}; }\n}`);
                 }
             }
             const itemName = model.elements[itemId]?.shortName ?? itemId.split('::').pop()!;

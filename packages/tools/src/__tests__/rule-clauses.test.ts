@@ -81,16 +81,16 @@ function run(root: string, args: string[], flags: string[]): string {
 
 function integration(name: string, flags: string[]): void {
     describe(`rule domains and clauses, through ${name}`, () => {
-        it('lists 41 medical-device rules, 34 with a clause; the other 7 trace to none, which is allowed', () => {
+        it('lists 42 medical-device rules, 35 with a clause; the other 7 trace to none, which is allowed', () => {
             const root = mkdtempSync(join(tmpdir(), 'memo-rule-clauses-'));
             try {
                 cpSync(example, root, { recursive: true, filter: source => !source.includes(`${example}/.memo`) });
                 const listed = JSON.parse(run(root, ['validate', '--rules', '--format', 'json', '--rules-domain', 'medicalDevice'], flags)) as {
                     tailorable: { sourceRuleId: string; domain: string; clauses: { label: string }[] }[];
                 };
-                expect(listed.tailorable).toHaveLength(41);
+                expect(listed.tailorable).toHaveLength(42);
                 expect(listed.tailorable.every(r => r.domain === 'medicalDevice')).toBe(true);
-                expect(listed.tailorable.filter(r => r.clauses.length > 0)).toHaveLength(34);
+                expect(listed.tailorable.filter(r => r.clauses.length > 0)).toHaveLength(35);
                 expect(listed.tailorable.find(r => r.sourceRuleId === 'CR-MED-011')?.clauses[0].label)
                     .toBe('IEC 62304:2006+AMD1:2015 §5.2.1');
 
@@ -102,9 +102,9 @@ function integration(name: string, flags: string[]): void {
                 expect(checked.ruleCoverage.untracedRules.filter(r => r.domain === 'medicalDevice').map(r => r.id).sort())
                     .toEqual(['CR-MED-021', 'CR-MED-030', 'CR-MED-031', 'CR-MED-032', 'CR-ONT-032', 'CR-ONT-116', 'CR-ONT-120']);
                 expect(checked.ruleCoverage.untracedRules.some(r => r.domain === 'modelling')).toBe(true);
-                expect(checked.ruleCoverage.tracedRules).toBe(36);
+                expect(checked.ruleCoverage.tracedRules).toBe(37);
                 expect(checked.ruleCoverage.unknownClauses).toEqual([]);
-                expect(checked.ruleCoverage.byDomain).toMatchObject({ medicalDevice: 41, modelling: 72 });
+                expect(checked.ruleCoverage.byDomain).toMatchObject({ medicalDevice: 42, modelling: 77 });
             } finally {
                 rmSync(root, { recursive: true, force: true });
             }

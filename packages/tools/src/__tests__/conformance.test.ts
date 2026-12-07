@@ -160,10 +160,13 @@ describe('DD-4: Syside compatibility — structural invariants', () => {
                 const text = readFileSync(f, 'utf-8');
                 const relPath = relative(root, f);
                 const { all, leaves } = extractPackages(text);
+                const stripped = text
+                    .replace(/\/\*[\s\S]*?\*\//g, '')
+                    .replace(/\/\/[^\n]*/g, '');
                 const imports: string[] = [];
                 const importRe = /(?:private|public)?\s*import\s+([\w:]+)::\*/g;
                 let m: RegExpExecArray | null;
-                while ((m = importRe.exec(text)) !== null) {
+                while ((m = importRe.exec(stripped)) !== null) {
                     imports.push(m[1]);
                 }
                 entries.push({ relPath, text, allPackages: all, leafPackages: leaves, imports });
