@@ -150,6 +150,14 @@ export interface DhfDocumentSection {
     status?: 'complete' | 'partial' | 'empty';
 }
 
+/** Embedded raster logo image carried into DOCX exports */
+export interface DhfLogoImage {
+    mime: 'image/png' | 'image/jpeg';
+    base64: string;
+    width: number;
+    height: number;
+}
+
 /** Frontmatter metadata for a DHF document */
 export interface DhfFrontmatter {
     /** Document type ID (from registry) */
@@ -172,6 +180,14 @@ export interface DhfFrontmatter {
     approvers?: { name: string; role: string; date?: string }[];
     /** Generation timestamp */
     generatedAt: string;
+    /** Resolved running header text (supports {{page}} and {{pages}}) */
+    headerText?: string;
+    /** Resolved running footer text (supports {{page}} and {{pages}}) */
+    footerText?: string;
+    /** Full logo shown above the document title */
+    logo?: DhfLogoImage;
+    /** Compact logo shown in the running header */
+    compactLogo?: DhfLogoImage;
     /** Custom metadata */
     custom?: Record<string, string>;
 }

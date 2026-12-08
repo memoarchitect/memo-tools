@@ -99,6 +99,7 @@ export type ServerMessage =
     | DhfTemplatesResultMessage
     | DhfTemplateContentMessage
     | DhfTemplateSaveResultMessage
+    | DhfAssetSaveResultMessage
     | DashboardsMessage
     | DashboardResultMessage
     | RelationshipCreateResultMessage
@@ -488,6 +489,7 @@ export type ClientMessage =
     | DhfTemplatesListMessage
     | DhfTemplateReadMessage
     | DhfTemplateSaveMessage
+    | DhfAssetSaveMessage
     | DashboardSaveMessage
     | DashboardDeleteMessage
     | DashboardMoveMessage;
@@ -1570,13 +1572,34 @@ export interface DhfTemplateContentMessage {
 /** Client → Server: add a reusable project template under dhf/templates. */
 export interface DhfTemplateSaveMessage {
     type: 'dhf:template:save';
-    payload: { requestId: string; title: string; content: string; category?: string };
+    payload: {
+        requestId: string;
+        title: string;
+        content: string;
+        category?: string;
+        standard?: string;
+        header?: string;
+        footer?: string;
+        logo?: string;
+    };
 }
 
 /** Server → Client: project template persistence result. */
 export interface DhfTemplateSaveResultMessage {
     type: 'dhf:template:save:result';
     payload: { requestId: string; path?: string; error?: string };
+}
+
+/** Client → Server: upload a branding logo image into assets/branding/. */
+export interface DhfAssetSaveMessage {
+    type: 'dhf:asset:save';
+    payload: { requestId: string; filename: string; base64: string };
+}
+
+/** Server → Client: branding asset persistence result. */
+export interface DhfAssetSaveResultMessage {
+    type: 'dhf:asset:save:result';
+    payload: { requestId: string; url?: string; error?: string };
 }
 
 // ─── Custom dashboards ───────────────────────────────────────────────────────

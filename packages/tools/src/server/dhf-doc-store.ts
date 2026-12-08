@@ -147,8 +147,19 @@ export function listRepoTemplates(projectRoot: string): DhfRepoTemplateInfo[] {
     return out.sort((a, b) => a.path.localeCompare(b.path));
 }
 
+const TEMPLATE_INSTANCE_META_KEYS = new Set([
+    'id', 'group', 'template', 'created', 'system', 'authors', 'approvers',
+]);
+
 /** Persist a reusable project template and return its project-relative path. */
-export function saveRepoTemplate(projectRoot: string, title: string, content: string, category?: string): string {
+export function saveRepoTemplate(
+    projectRoot: string,
+    title: string,
+    content: string,
+    category?: string,
+    standard?: string,
+    extras?: { header?: string; footer?: string; logo?: string },
+): string {
     const cleanTitle = title.trim();
     if (!cleanTitle) throw new Error('Template title is required.');
     const slug = cleanTitle.toLowerCase()
@@ -159,14 +170,63 @@ export function saveRepoTemplate(projectRoot: string, title: string, content: st
     let filename = `${slug}.md`;
     let suffix = 2;
     while (existsSync(resolve(dir, filename))) filename = `${slug}-${suffix++}.md`;
-    const body = content.trim() || `# ${cleanTitle}\n\n_[TODO: Add template content]_`;
-    const meta: Record<string, string> = { title: cleanTitle };
+
+    const { meta: existingMeta, body: rawBody } = splitFrontmatter(content);
+    const meta: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(existingMeta)) {
+        if (!TEMPLATE_INSTANCE_META_KEYS.has(key)) meta[key] = value;
+    }
+    meta.title = cleanTitle;
     if (category?.trim()) meta.category = category.trim();
+    else delete meta.category;
+    if (standard !== undefined) {
+        if (standard.trim()) meta.standard = standard.trim();
+        else delete meta.standard;
+    }
+    if (extras?.header !== undefined) {
+        if (extras.header.trim()) meta.header = extras.header.trim();
+        else delete meta.header;
+    }
+    if (extras?.footer !== undefined) {
+        if (extras.footer.trim()) meta.footer = extras.footer.trim();
+        else delete meta.footer;
+    }
+    if (extras?.logo !== undefined) {
+        if (extras.logo.trim()) meta.logo = extras.logo.trim();
+        else delete meta.logo;
+    }
+
+    const body = rawBody.trim() || `# ${cleanTitle}\n\n_[TODO: Add template content]_`;
     const frontmatter = stringifyYaml(meta).trimEnd();
     const markdown = `---\n${frontmatter}\n---\n\n${body}\n`;
     const path = resolve(dir, filename);
     writeFileSync(path, markdown, 'utf8');
     return relative(resolve(projectRoot), path).split('\\').join('/');
+}
+
+const BRANDING_EXTS = new Set(['.png', '.jpg', '.jpeg', '.svg', '.webp', '.gif']);
+const MAX_BRANDING_BYTES = 5 * 1024 * 1024;
+
+/** Persist an uploaded branding image under assets/branding/ and return its server URL. */
+export function saveBrandingAsset(projectRoot: string, filename: string, base64: string): string {
+    const rawExt = extname(filename.trim()).toLowerCase();
+    if (!BRANDING_EXTS.has(rawExt)) {
+        throw new Error('Logo must be a PNG, JPG, SVG, WebP, or GIF image.');
+    }
+    const cleanBase64 = base64.replace(/^data:[^;]+;base64,/i, '').trim();
+    const bytes = Buffer.from(cleanBase64, 'base64');
+    if (bytes.length === 0) throw new Error('Uploaded image is empty.');
+    if (bytes.length > MAX_BRANDING_BYTES) throw new Error('Uploaded image exceeds 5 MB limit.');
+
+    const stem = filename.trim().slice(0, -rawExt.length)
+        .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'logo';
+    const dir = resolve(projectRoot, 'assets', 'branding');
+    if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
+    let outName = `${stem}${rawExt}`;
+    let suffix = 2;
+    while (existsSync(resolve(dir, outName))) outName = `${stem}-${suffix++}${rawExt}`;
+    writeFileSync(resolve(dir, outName), bytes);
+    return `/assets/branding/${outName}`;
 }
 
 function templateMeta(fullPath: string): { title: string; category?: string; standard?: string } {

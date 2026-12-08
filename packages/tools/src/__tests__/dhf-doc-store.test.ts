@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import {
     loadDhfDocs, saveDhfDoc, deleteDhfDoc,
     loadDhfSettings, saveDhfSettings,
-    listRepoTemplates, readRepoTemplate, saveRepoTemplate,
+    listRepoTemplates, readRepoTemplate, saveRepoTemplate, saveBrandingAsset,
 } from '../server/dhf-doc-store.js';
 import type { DhfDocDTO } from '@memoarchitect/tools';
 
@@ -149,5 +149,74 @@ describe('project template library', () => {
         expect(rawFirst).toContain('title: Risk Review');
         expect(rawFirst).toContain('category: Risk & Safety');
         expect(listRepoTemplates(root).map(t => t.path).sort()).toEqual([first, second].sort());
+    });
+
+    it('strips instance frontmatter and preserves reusable template metadata and standard', () => {
+        const sourceDoc = [
+            '---',
+            'id: DOC-SAD-001',
+            'title: Old Document Title',
+            'group: Architecture & Design',
+            'template: iec-62304/sad',
+            'created: 1700000000',
+            'system: InfusionPumpSystem',
+            'authors:',
+            '  - Jane | Lead',
+            'approvers:',
+            '  - Bob | QA',
+            'standard: IEC 62304:2006',
+            'clauses:',
+            '  - "5.3"',
+            '---',
+            '# Software Architecture',
+            '',
+            '```memo-query',
+            'kind: SoftwareElement',
+            '```',
+        ].join('\n');
+
+        const saved = saveRepoTemplate(root, 'Project Software Architecture', sourceDoc, 'Architecture & Design', 'IEC 62304:2006+AMD1:2015');
+        const raw = readFileSync(join(root, saved), 'utf8');
+        // No duplicate frontmatter blocks.
+        expect(raw.match(/^---$/gm)).toHaveLength(2);
+        expect(raw).not.toContain('DOC-SAD-001');
+        expect(raw).not.toContain('InfusionPumpSystem');
+        expect(raw).not.toContain('authors:');
+        expect(raw).not.toContain('approvers:');
+        expect(raw).toContain('clauses:');
+        expect(raw).toContain('standard: IEC 62304:2006+AMD1:2015');
+        expect(raw).toContain('# Software Architecture');
+
+        const listed = listRepoTemplates(root).find(t => t.path === saved)!;
+        expect(listed).toMatchObject({
+            title: 'Project Software Architecture',
+            category: 'Architecture & Design',
+            standard: 'IEC 62304:2006+AMD1:2015',
+        });
+    });
+
+    it('stores header, footer, and logo frontmatter when provided to saveRepoTemplate', () => {
+        const saved = saveRepoTemplate(
+            root,
+            'Branded Spec',
+            '# Branded Spec\n',
+            'Architecture & Design',
+            'IEC 62304',
+            { header: '**{{system.name}}** | {{id}}', footer: 'Confidential | Page {{page}} of {{pages}}', logo: '/assets/branding/logo.png' },
+        );
+        const raw = readFileSync(join(root, saved), 'utf8');
+        expect(raw).toContain('header: "**{{system.name}}** | {{id}}"');
+        expect(raw).toContain('footer: Confidential | Page {{page}} of {{pages}}');
+        expect(raw).toContain('logo: /assets/branding/logo.png');
+    });
+
+    it('persists branding images under assets/branding/ and rejects invalid extensions', () => {
+        const pngBase64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+        const url1 = saveBrandingAsset(root, 'Company Logo.png', `data:image/png;base64,${pngBase64}`);
+        const url2 = saveBrandingAsset(root, 'Company Logo.png', pngBase64);
+        expect(url1).toBe('/assets/branding/company-logo.png');
+        expect(url2).toBe('/assets/branding/company-logo-2.png');
+        expect(existsSync(join(root, 'assets', 'branding', 'company-logo.png'))).toBe(true);
+        expect(() => saveBrandingAsset(root, 'notes.txt', pngBase64)).toThrow(/image/);
     });
 });

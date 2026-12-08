@@ -61,7 +61,7 @@ import { usageKeyword } from '../model/semantic.js';
 import {
     loadDhfDocs, saveDhfDoc, deleteDhfDoc,
     loadDhfSettings, saveDhfSettings,
-    listRepoTemplates, readRepoTemplate, saveRepoTemplate,
+    listRepoTemplates, readRepoTemplate, saveRepoTemplate, saveBrandingAsset,
 } from './dhf-doc-store.js';
 import { loadDashboards, saveDashboard, deleteDashboard, moveDashboard } from './dashboard-store.js';
 import { loadProjectPreferences, loadUserPreferences, saveProjectPreferences, saveUserPreferences } from './user-preferences.js';
@@ -3074,12 +3074,20 @@ Return ONLY a JSON array of strings. Each string is a concise, actionable sugges
                         ws.send(JSON.stringify({ type: 'dhf:template:content', payload: { requestId, path, error: e?.message ?? String(e) } }));
                     }
                 } else if (msg.type === 'dhf:template:save') {
-                    const { requestId, title, content, category } = msg.payload ?? {};
+                    const { requestId, title, content, category, standard, header, footer, logo } = msg.payload ?? {};
                     try {
-                        const path = saveRepoTemplate(options.projectRoot, title, content, category);
+                        const path = saveRepoTemplate(options.projectRoot, title, content, category, standard, { header, footer, logo });
                         ws.send(JSON.stringify({ type: 'dhf:template:save:result', payload: { requestId, path } }));
                     } catch (e: any) {
                         ws.send(JSON.stringify({ type: 'dhf:template:save:result', payload: { requestId, error: e?.message ?? String(e) } }));
+                    }
+                } else if (msg.type === 'dhf:asset:save') {
+                    const { requestId, filename, base64 } = msg.payload ?? {};
+                    try {
+                        const url = saveBrandingAsset(options.projectRoot, filename, base64);
+                        ws.send(JSON.stringify({ type: 'dhf:asset:save:result', payload: { requestId, url } }));
+                    } catch (e: any) {
+                        ws.send(JSON.stringify({ type: 'dhf:asset:save:result', payload: { requestId, error: e?.message ?? String(e) } }));
                     }
                 } else if (msg.type === 'ontology:remove') {
                     // Remove an installed ontology package
