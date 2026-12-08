@@ -27,6 +27,7 @@ import { canonicalPath, ownProjectFiles } from '../model/native-project.js';
 import { readManifest } from '../model/package-manifest.js';
 import { PROVIDER_ROLES } from '../toolchain/registry.js';
 import { OPENSYSML_PROVIDER_ID } from '../toolchain/providers/opensysml-names.js';
+import { SYSML_TOOLKIT_PROVIDER_ID } from '../toolchain/providers/sysml-toolkit-names.js';
 
 export type StructuredFormat = 'text' | 'json' | 'yaml';
 
@@ -103,8 +104,9 @@ export async function configEffectiveCommand(
 // member names, which the sample views need.
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** Whether a validator's warnings are findings that fail the check. OpenSysML's are reported, not failing. */
-export const warningsFail = (provider: string): boolean => provider !== OPENSYSML_PROVIDER_ID;
+/** Whether a validator's warnings are findings that fail the check. OpenSysML's and sysml-toolkit's are reported, not failing. */
+export const warningsFail = (provider: string): boolean =>
+    provider !== OPENSYSML_PROVIDER_ID && provider !== SYSML_TOOLKIT_PROVIDER_ID;
 
 export interface ToolchainCheckOptions extends Record<string, unknown> {
     project?: string;

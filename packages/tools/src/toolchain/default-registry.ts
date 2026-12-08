@@ -11,6 +11,8 @@ import { openSysMLValidatorDescriptor } from './providers/opensysml.js';
 import { openSysMLLoweringDescriptor } from './providers/opensysml-lowering.js';
 import { sysideValidatorDescriptor } from './providers/syside.js';
 import { sysideLoweringDescriptor } from './providers/syside-lowering.js';
+import { sysmlToolkitValidatorDescriptor } from './providers/sysml-toolkit.js';
+import { sysmlToolkitLoweringDescriptor } from './providers/sysml-toolkit-lowering.js';
 import { sysandPackageDescriptor } from './providers/sysand.js';
 
 /**
@@ -27,6 +29,8 @@ export function createDefaultRegistry(): ProviderRegistry {
         .register(sysideLoweringDescriptor)
         .register(openSysMLLoweringDescriptor)
         .register(openSysMLValidatorDescriptor)
+        .register(sysmlToolkitLoweringDescriptor)
+        .register(sysmlToolkitValidatorDescriptor)
         .register(sysandPackageDescriptor);
 }
 

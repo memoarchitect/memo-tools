@@ -64,8 +64,8 @@ describe('role resolution', () => {
 
     it('names each compiler as a panel shows it', () => {
         const leaf = createDefaultRegistry().schema().find(l => l.path === 'compiler');
-        expect(leaf?.values).toEqual(['syside', 'opensysml']);
-        expect(leaf?.valueLabels).toEqual({ syside: 'SysIDE Pro', opensysml: 'OpenSysML' });
+        expect(leaf?.values).toEqual(['syside', 'opensysml', 'sysml-toolkit']);
+        expect(leaf?.valueLabels).toEqual({ syside: 'SysIDE Pro', opensysml: 'OpenSysML', 'sysml-toolkit': 'sysml-toolkit' });
     });
 
     it('reads toolchain.compiler as the stage 1 compiler: validator and lowering together', () => {
