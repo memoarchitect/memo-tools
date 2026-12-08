@@ -398,3 +398,26 @@ describe('relationship query rules', () => {
         expect(rules(lint(raw, ONTOLOGY))).toContain('no-text-matching');
     });
 });
+
+// ─── select: diagram ─────────────────────────────────────────────────────────
+
+describe('diagram query rules', () => {
+    it('accepts a valid select: diagram block with zero findings', () => {
+        const raw = template(query(
+            'select: diagram',
+            'ref: VIEW-ARCH-01',
+            'include: full',
+            'caption: false',
+            'height: 420',
+        ));
+        expect(lint(raw, ONTOLOGY)).toEqual([]);
+    });
+
+    it('flags an invalid select: diagram block via validateQuerySpec', () => {
+        const raw = template(query(
+            'select: diagram',
+            'include: unknown-mode',
+        ));
+        expect(rules(lint(raw, ONTOLOGY))).toContain('query-unexecutable');
+    });
+});

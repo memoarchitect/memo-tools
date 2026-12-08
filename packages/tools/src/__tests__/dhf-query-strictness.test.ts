@@ -17,7 +17,7 @@ import {
     type MemoQuerySpec,
 } from '../dhf/query-executor.js';
 import { createQueryContext } from '../dhf/query-engine.js';
-import type { MemoModel, MemoElement, MemoRelationship } from '../model/semantic.js';
+import type { MemoModel, MemoModelDTO, MemoElement, MemoRelationship } from '../model/semantic.js';
 import type { ValidationResult, CompletenessReport } from '../validator/types.js';
 import { toElementIndex } from '../model/element-index.js';
 
@@ -451,5 +451,69 @@ describe('a quantity column in one unit', () => {
     it('refuses a value in another dimension, and an unknown unit, rather than print a wrong number', () => {
         expect(() => run('name, wcetMs in kilo*g')).toThrow(/not a quantity in kilo\*g/);
         expect(() => run('name, wcetMs in furlongs')).toThrow(/furlongs/);
+    });
+});
+
+// ─── select: diagram ──────────────────────────────────────────────────────────
+
+describe('select: diagram', () => {
+    const pumpEl = makeElement({ id: 'pkg::pump', name: 'PumpUnit', kind: 'PartDefinition', doc: 'Drives fluid flow.' });
+    const valveEl = makeElement({ id: 'pkg::valve', name: 'SafetyValve', kind: 'PartDefinition', doc: 'Prevents over-pressure.' });
+    const dto: MemoModelDTO = {
+        elements: {
+            'pkg::pump': pumpEl,
+            'pkg::valve': valveEl,
+        },
+        relationships: [],
+        diagrams: [{
+            id: 'view::arch',
+            shortId: 'VIEW-ARCH-01',
+            name: 'System Architecture View',
+            diagramType: 'ibd',
+            viewpointId: 'vp-1',
+            auto: true,
+            description: 'High-level pump and safety valve interconnection.',
+            elementIds: ['pkg::pump', 'pkg::valve'],
+        }],
+        errors: [],
+        metadata: { modelName: 'InfusionPumpSystem' },
+    };
+
+    const makeDtoCtx = () => ({
+        ...makeCtx([pumpEl, valveEl]),
+        modelView: () => dto,
+    });
+
+    it('validates select: diagram keys and field types strictly', () => {
+        expect(validateQuerySpec({ select: 'diagram', ref: 'VIEW-ARCH-01', include: 'both', caption: false, height: 400 })).toEqual([]);
+        expect(validateQuerySpec({ select: 'diagram' }).join(' ')).toMatch(/needs `ref:`/);
+        expect(validateQuerySpec({ select: 'diagram', ref: 'VIEW-ARCH-01', where: 'a == b' }).join(' ')).toMatch(/does not apply/);
+        expect(validateQuerySpec({ select: 'diagram', ref: 'VIEW-ARCH-01', include: 'bogus' as 'diagram' }).join(' ')).toMatch(/unknown `include:/);
+        expect(validateQuerySpec({ select: 'diagram', ref: 'VIEW-ARCH-01', caption: 'nope' as unknown as boolean }).join(' ')).toMatch(/`caption:` must be true or false/);
+        expect(validateQuerySpec({ select: 'diagram', ref: 'VIEW-ARCH-01', height: -10 }).join(' ')).toMatch(/`height:` must be a positive number/);
+    });
+
+    it('renders diagram note, description, both, and full exposed elements table', () => {
+        const ctx = makeDtoCtx();
+        const block = (lines: string[]) => processMemoQueryBlocks(['```memo-query', 'select: diagram', ...lines, '```'].join('\n'), ctx);
+
+        expect(block(['ref: VIEW-ARCH-01'])).toContain('**[Diagram: VIEW-ARCH-01]**');
+        expect(block(['ref: VIEW-ARCH-01', 'include: description'])).toContain('#### System Architecture View');
+        expect(block(['ref: VIEW-ARCH-01', 'include: description'])).toContain('High-level pump and safety valve interconnection.');
+        expect(block(['ref: VIEW-ARCH-01', 'include: description', 'caption: false'])).not.toContain('#### System Architecture View');
+        expect(block(['ref: VIEW-ARCH-01', 'include: both'])).toContain('**[Diagram: VIEW-ARCH-01]**');
+        expect(block(['ref: VIEW-ARCH-01', 'include: both'])).toContain('High-level pump and safety valve interconnection.');
+
+        const full = block(['ref: VIEW-ARCH-01', 'include: full']);
+        expect(full).toContain('**[Diagram: VIEW-ARCH-01]**');
+        expect(full).toContain('| Element | Kind | Description |');
+        expect(full).toContain('| PumpUnit | PartDefinition | Drives fluid flow. |');
+        expect(full).toContain('| SafetyValve | PartDefinition | Prevents over-pressure. |');
+    });
+
+    it('throws when the referenced diagram is missing for description/both/full', () => {
+        const ctx = makeDtoCtx();
+        const md = ['```memo-query', 'select: diagram', 'ref: VIEW-MISSING', 'include: description', '```'].join('\n');
+        expect(() => processMemoQueryBlocks(md, ctx)).toThrow(/diagram "VIEW-MISSING" not found/);
     });
 });

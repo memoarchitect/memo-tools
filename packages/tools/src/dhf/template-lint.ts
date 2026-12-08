@@ -21,7 +21,7 @@ import { join, dirname } from 'node:path';
 import { parseFrontmatter, findVendorTemplatesDir, listBuiltinTemplates } from './template-resolver.js';
 import {
     parseMemoQuery, validateQuerySpec, parseWhereClause, unqualifyEnum, selectsInterfaces,
-    htmlCommentRanges, isCommentedOut, selectsRelationships, kindList,
+    selectsDiagram, htmlCommentRanges, isCommentedOut, selectsRelationships, kindList,
     endpointOf, RELATIONSHIP_FIELDS, type MemoQuerySpec,
 } from './query-executor.js';
 import { parseMemoStandards, validateStandardsSpec } from './standards-block.js';
@@ -209,6 +209,9 @@ function lintQueryBlock(
     // An interfaces block names parts by id, not kinds or columns: what it says is checked above, and the parts
     // exist only in a project's model.
     if (selectsInterfaces(spec)) return;
+
+    // A diagram block names a view by id or name; structural validation ran above.
+    if (selectsDiagram(spec)) return;
 
     // 2. Compliance content must never be selected by matching text.
     //    A document whose contents depend on whether an engineer typed "emc"
