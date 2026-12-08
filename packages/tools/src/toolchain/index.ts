@@ -17,5 +17,6 @@ export * from './schema.js';
 export * from './operations.js';
 export * from './default-registry.js';
 export { compileWithSyside, sysideLoweringDescriptor, type SysideCompileResult } from './providers/syside-lowering.js';
+export { compileWithSysmlToolkit, sysmlToolkitLoweringDescriptor, type SysmlToolkitCompileResult } from './providers/sysml-toolkit-lowering.js';
 export { whichExecutable, resolveExecutable, resolveProjectPath, findBundledExecutable } from './process.js';
 export * from './project-model.js';
