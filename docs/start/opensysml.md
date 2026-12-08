@@ -2,8 +2,10 @@
 
 OpenSysML is the open-source SysML v2 compiler from Open-MBEE. A project that
 sets `toolchain.compiler: opensysml` uses it as both validator and lowering, in
-place of [SysIDE](syside.md). MEMO has no compiler of its own: either one produces
-the SysML v2 API JSON that the rest of MEMO builds from.
+place of [SysIDE](syside.md) or [sysml-toolkit (Rust)](sysml-toolkit.md). MEMO
+has no compiler of its own: every provider produces the SysML v2 API JSON that
+the rest of MEMO builds from. See [Choose a SysML v2 Compiler](compilers.md) for
+a side-by-side comparison.
 
 !!! note "Newer than SysIDE support"
     OpenSysML support arrived in MEMO 0.15.0 and is labelled experimental there.
@@ -18,13 +20,30 @@ the `sysml-grpc` service for your operating system and CPU
 MEMO starts one `sysml-grpc` process per MEMO process, or connects to one that is
 already running.
 
-```bash
-npm install @memoarchitect/tools    # brings the OpenSysML client with it
-memo compile --probe                # shows whether the opensysml provider is available, and its version
-```
+=== "macOS"
+
+    ```bash
+    npm install @memoarchitect/tools    # installs @openmbee/opensysml + darwin binary
+    memo compile --probe                # confirms opensysml availability and version
+    ```
+
+=== "Linux"
+
+    ```bash
+    npm install @memoarchitect/tools    # installs @openmbee/opensysml + linux binary
+    memo compile --probe                # confirms opensysml availability and version
+    ```
+
+=== "Windows (PowerShell)"
+
+    ```powershell
+    npm install @memoarchitect/tools    # installs @openmbee/opensysml + win32 binary
+    memo compile --probe                # confirms opensysml availability and version
+    ```
 
 When the platform package is not installed, the client looks for a `sysml-grpc`
-on `PATH`. You can also point MEMO at one (below).
+(or `sysml-grpc.exe` on Windows) on `PATH`. You can also point MEMO at a custom
+binary or an already-running service (below).
 
 ## Configure a project
 
@@ -61,6 +80,32 @@ variable. Most people never need them.
 | `toolchain.opensysml.binary` | `OPENSYSML_BINARY` | the `sysml-grpc` executable to start, instead of the one the platform package installed |
 | `toolchain.opensysml.service` | `OPENSYSML_SERVICE` | the address of a `sysml-grpc` that is already running, used instead of starting one |
 | `toolchain.opensysml.client` | `MEMO_OPENSYSML_CLIENT` | a built `dist/node/index.js` of the Node client, to try a client ahead of its release |
+
+To override the binary or connect to a running `sysml-grpc` service:
+
+=== "macOS / Linux"
+
+    ```bash
+    # Point at a custom sysml-grpc binary
+    export OPENSYSML_BINARY="$HOME/.local/opt/opensysml/bin/sysml-grpc"
+    # Or connect to an already-running gRPC daemon
+    export OPENSYSML_SERVICE="127.0.0.1:50051"
+
+    # Persist in user settings instead of env vars:
+    memo-architect config set opensysml.binary "$HOME/.local/opt/opensysml/bin/sysml-grpc"
+    ```
+
+=== "Windows (PowerShell)"
+
+    ```powershell
+    # Point at a custom sysml-grpc.exe binary for this session
+    $env:OPENSYSML_BINARY = "C:\tools\opensysml\bin\sysml-grpc.exe"
+    # Or connect to an already-running gRPC daemon
+    $env:OPENSYSML_SERVICE = "127.0.0.1:50051"
+
+    # Persist in user settings instead of env vars:
+    memo-architect config set opensysml.binary "C:\tools\opensysml\bin\sysml-grpc.exe"
+    ```
 
 A long-lived MEMO process (`memo dev`, Architect) keeps the service running and
 re-parses a file only when it changes, because the service caches a parsed model by

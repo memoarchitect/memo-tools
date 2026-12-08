@@ -48,6 +48,8 @@ markdown_extensions:
   - pymdownx.details
   - pymdownx.highlight
   - pymdownx.inlinehilite
+  - pymdownx.tabbed:
+      alternate_style: true
   - pymdownx.superfences:
       custom_fences:
         - name: mermaid
@@ -66,8 +68,10 @@ nav:
       - 0.26 Project and Automation Guide: start/release-0.26.md
       - Prerequisites: start/prerequisites.md
       - Install and Create a Project: start/install.md
+      - Choose a Compiler: start/compilers.md
       - Install and Configure SysIDE: start/syside.md
       - Install and Configure OpenSysML: start/opensysml.md
+      - Install and Configure sysml-toolkit: start/sysml-toolkit.md
       - First Useful Workflow: start/first-workflow.md
   - Everyday Tasks:
       - Validate a Model: tasks/validate.md

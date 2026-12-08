@@ -9,8 +9,9 @@ SysIDE is Sensmetry's SysML v2 compiler. A project that sets
 | Lowering (stage 1) | SysIDE's Python API, which loads the project and exports it as SysML v2 API JSON | a Python that can `import syside` |
 
 SysIDE is licensed. MEMO does not install it, and `npm install` does not provide
-it. If you would rather start without it, [OpenSysML](opensysml.md) is the other
-compiler MEMO supports.
+it. If you would rather start with an open-source compiler, see
+[Choose a SysML v2 Compiler](compilers.md) for [OpenSysML](opensysml.md) and
+[sysml-toolkit (Rust)](sysml-toolkit.md).
 
 ## Versions
 
@@ -32,43 +33,109 @@ MEMO reads both shapes, so a project does not change when you move between them.
 You need 64-bit Python 3.12.4 or later, `glibc` 2.31 or later on Linux, and a
 SysIDE licence key. Follow Sensmetry's
 [install guide](https://docs.sensmetry.com/latest/python-lib/install/) for the
-package index address; its shape is:
+package index address, then install with `uv`:
 
-```bash
-uv auth login <index-url> --username license      # the password is your licence key
-uv tool install syside --index syside=<index-url>
-uv tool update-shell                              # puts ~/.local/bin on PATH
-```
+=== "macOS"
 
-`uv tool install` puts the `syside` command in `~/.local/bin` and keeps its
-Python in `~/.local/share/uv/tools/syside`. MEMO looks there for the interpreter
-(see [Where MEMO looks for Python](#where-memo-looks-for-python)). SysIDE 1.0 is
+    ```bash
+    uv auth login <index-url> --username license      # password is your licence key
+    uv tool install syside --index syside=<index-url>
+    uv tool update-shell                              # puts ~/.local/bin on PATH
+    ```
+
+    `uv tool install` puts `syside` in `~/.local/bin` and its Python environment in
+    `~/.local/share/uv/tools/syside`.
+
+=== "Linux"
+
+    ```bash
+    uv auth login <index-url> --username license      # password is your licence key
+    uv tool install syside --index syside=<index-url>
+    uv tool update-shell                              # puts ~/.local/bin on PATH
+    ```
+
+    `uv tool install` puts `syside` in `~/.local/bin` and its Python environment in
+    `~/.local/share/uv/tools/syside`. Requires `glibc` 2.31 or later.
+
+=== "Windows (PowerShell)"
+
+    ```powershell
+    uv auth login <index-url> --username license      # password is your licence key
+    uv tool install syside --index syside=<index-url>
+    uv tool update-shell                              # adds %USERPROFILE%\.local\bin to user PATH
+    ```
+
+    Open a new PowerShell window after `uv tool update-shell`. `uv` places
+    `syside.exe` in `%USERPROFILE%\.local\bin` and its Python environment in
+    `%APPDATA%\uv\tools\syside` (or `%LOCALAPPDATA%\uv\tools\syside`).
+
+MEMO automatically searches `uv`'s tool directory for the interpreter (see
+[Where MEMO looks for Python](#where-memo-looks-for-python)). SysIDE 1.0 is
 only on Sensmetry's licensed index. The 0.x releases are on public PyPI, so
-`uv tool install 'syside==0.10.3'` needs no index or licence to install (the licence is still checked when
-it runs).
+`uv tool install 'syside==0.10.3'` needs no index or licence to install (the
+licence is still checked when it runs).
 
-To try 1.0 without touching an existing install, give uv its own directories:
+To try 1.0 without touching an existing install, give `uv` its own directories:
 
-```bash
-UV_TOOL_DIR=/tmp/syside1/tools UV_TOOL_BIN_DIR=/tmp/syside1/bin \
-  uv tool install syside --index syside=<index-url>
-PATH=/tmp/syside1/bin:$PATH syside version
-```
+=== "macOS / Linux"
+
+    ```bash
+    UV_TOOL_DIR=/tmp/syside1/tools UV_TOOL_BIN_DIR=/tmp/syside1/bin \
+      uv tool install syside --index syside=<index-url>
+    PATH=/tmp/syside1/bin:$PATH syside version
+    ```
+
+=== "Windows (PowerShell)"
+
+    ```powershell
+    $env:UV_TOOL_DIR = Join-Path $env:TEMP "syside1\tools"
+    $env:UV_TOOL_BIN_DIR = Join-Path $env:TEMP "syside1\bin"
+    uv tool install syside --index syside=<index-url>
+    & (Join-Path $env:UV_TOOL_BIN_DIR "syside.exe") version
+    ```
 
 ### The licence key
 
 SysIDE checks the licence each time `syside` runs or `import syside` executes.
 Give it the key in one of these ways, never in a checked-in file:
 
-```bash
-export SYSIDE_LICENSE_KEY_FILE="$HOME/.config/syside/license.key"   # a file readable only by you
-export SYSIDE_LICENSE_KEY=<key>                                      # or the key itself
-```
+=== "macOS"
+
+    Add to `~/.zshrc` (or `~/.bash_profile` if using bash):
+
+    ```bash
+    export SYSIDE_LICENSE_KEY_FILE="$HOME/.config/syside/license.key"   # chmod 600
+    # or: export SYSIDE_LICENSE_KEY=<key>
+    ```
+
+=== "Linux"
+
+    Add to `~/.bashrc` (or `~/.profile`):
+
+    ```bash
+    export SYSIDE_LICENSE_KEY_FILE="$HOME/.config/syside/license.key"   # chmod 600
+    # or: export SYSIDE_LICENSE_KEY=<key>
+    ```
+
+=== "Windows (PowerShell)"
+
+    Store the key in a user-only file (for example `%USERPROFILE%\.config\syside\license.key`)
+    and expose it via a user environment variable:
+
+    ```powershell
+    # Current session
+    $env:SYSIDE_LICENSE_KEY_FILE = Join-Path $env:USERPROFILE ".config\syside\license.key"
+
+    # Persist across future sessions
+    [Environment]::SetEnvironmentVariable(
+      "SYSIDE_LICENSE_KEY_FILE",
+      (Join-Path $env:USERPROFILE ".config\syside\license.key"),
+      "User"
+    )
+    ```
 
 Sensmetry's guide also covers the system keyring and an offline licence file for
-machines that cannot reach its servers. Put the `export` in your shell profile
-(`~/.bashrc` or `~/.zshrc`) so every terminal, and every tool started from one,
-has it.
+machines that cannot reach its servers.
 
 A profile file is read only by shells. `npm run` scripts started from an editor task, a
 desktop launcher or a background service inherit little of it, and SysIDE then falls back
@@ -76,6 +143,28 @@ to the system keyring and may open a keychain dialog even though
 `echo $SYSIDE_LICENSE_KEY` works in your terminal. For those launches, export the key in
 the process that starts MEMO, or in a git-ignored `.env` that your launch script loads
 before it starts `memo-architect`.
+
+### Point MEMO at SysIDE's Python (when auto-detection misses it)
+
+If `import syside` lives in a custom virtual environment outside MEMO's default
+search paths, set `toolchain.syside.python` once in your user config or export
+`MEMO_SYSIDE_PYTHON`:
+
+=== "macOS / Linux"
+
+    ```bash
+    memo-architect config set syside.python /path/to/venv/bin/python
+    # or per-session:
+    export MEMO_SYSIDE_PYTHON="/path/to/venv/bin/python"
+    ```
+
+=== "Windows (PowerShell)"
+
+    ```powershell
+    memo-architect config set syside.python C:\path\to\venv\Scripts\python.exe
+    # or per-session:
+    $env:MEMO_SYSIDE_PYTHON = "C:\path\to\venv\Scripts\python.exe"
+    ```
 
 ### Check the install
 

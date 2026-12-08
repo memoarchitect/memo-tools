@@ -10,12 +10,14 @@
 `@memoarchitect/tools` installs the compatible MEMO Ontology package. A
 separate ontology checkout is not required.
 
-The default parser and validator are included in MEMO Tools. SysIDE and
-`sysand` are optional:
+MEMO supports three interchangeable SysML v2 compilers — see
+[Choose a SysML v2 Compiler](compilers.md) for a comparison and setup guides:
 
-| Optional tool | Needed when |
+| Tool | Needed when |
 | --- | --- |
-| SysIDE | A project selects `syside` as its external compiler |
+| [SysIDE Pro](syside.md) (`syside`) | A project selects `syside` (current recommended default; requires a Sensmetry license) |
+| [OpenSysML](opensysml.md) (`opensysml`) | A project selects `opensysml` (bundled via `@openmbee/opensysml` on `npm install`) |
+| [sysml-toolkit](sysml-toolkit.md) (`sysml-toolkit`) | A project selects `sysml-toolkit` (optional external `@sysml/wasm` in-process Rust/WASM runtime) |
 | [`sysand`](https://docs.sysand.org/) | A project selects `sysand` for package creation or SysAnd-specific exchange |
 
 When selected, the executable must be available on `PATH` or configured in the
