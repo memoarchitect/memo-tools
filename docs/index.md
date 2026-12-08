@@ -11,7 +11,7 @@ MEMO Tools does not define the medical-device vocabulary—that belongs to the
 review application—that is [MEMO Architect documentation](https://memoarchitect.com/memo-architect/)
 and its [GitHub repository](https://github.com/memoarchitect/memo-architect).
 
-**Documentation version: 0.26.0.** Start with the [project and automation guide](start/release-0.26.md)
+**Documentation version: 0.26.1.** Start with the [project and automation guide](start/release-0.26.md)
 for setup, compiler selection, validation, model queries and exports.
 
 !!! warning "Experimental before 1.0"

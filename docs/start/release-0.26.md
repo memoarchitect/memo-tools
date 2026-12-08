@@ -2,7 +2,7 @@
 
 MEMO Tools reads a SysML v2 project, compiles its source and evaluates the methodology declared by the model.
 It also supplies the shared model services used by Architect, document exports and analysis notebooks.
-This guide describes the 0.26.0 source release.
+This guide describes the 0.26.1 release.
 Check your configured registry before you install that version.
 
 ## Product responsibilities
@@ -35,7 +35,7 @@ Use the [ontology migration guide](https://memoarchitect.com/memo/reference/migr
 For a Tools-only installation, select an exact package version:
 
 ```bash
-npm install --save-exact @memoarchitect/tools@0.26.0
+npm install --save-exact @memoarchitect/tools@0.26.1
 npx memo --help
 ```
 
@@ -45,13 +45,13 @@ For an application project with Architect already available:
 2. Preview the upgrade.
 
    ```bash
-   npx memo-architect upgrade 0.26.0 --dry-run
+   npx memo-architect upgrade 0.26.1 --dry-run
    ```
 
 3. Apply the upgrade.
 
    ```bash
-   npx memo-architect upgrade 0.26.0
+   npx memo-architect upgrade 0.26.1
    ```
 
 4. Check the installed versions.
@@ -235,7 +235,7 @@ See [export and sharing](../tasks/export.md).
 | SysIDE Python cannot import `syside` | Check the interpreter selected by the provider. |
 | Explicit provider fails | Check `compile --probe`; install or configure that provider. |
 | Model compiles but new rules fail | Explain the rule; review ownership, timing and deployment information. |
-| Diagram embed reports a missing view | Check the reference against authored views, including description-only embeds. In 0.26.0, `memo-architect export dhf` reports every view missing, existing ones included; the preview is not affected. This is fixed after 0.26.0; see the [release notes](../release-notes.md#unreleased). |
+| Diagram embed reports a missing view | Check the reference against authored views, including description-only embeds. In 0.26.0, `memo-architect export dhf` reports every view missing, existing ones included; the preview is not affected. This is fixed in 0.26.1; see the [release notes](../release-notes.md#0261). |
 | Interface section reports gaps | Correct the part or port information in the model. |
 | Exported artifact has unexpected scope | Check the workspace or device selection and document identity. |
 
