@@ -23,6 +23,7 @@ import { resolve, join, dirname } from 'node:path';
 import type { QueryContext } from './query-engine.js';
 import { parseDirectives, applyDirectives } from './directive-parser.js';
 import { processMemoQueryBlocks } from './query-executor.js';
+import { diagramDrawsPicture, diagramTextMarkdown, parseDiagramDirective, resolveDiagramRef } from './diagram-embed.js';
 import { processMemoScriptBlocks } from './script-runner.js';
 import { processMemoStandardsBlocks } from './standards-block.js';
 import { loadTemplate, resolveIncludes, resolveProjectDirectives, parseFrontmatter } from './template-resolver.js';
@@ -227,8 +228,25 @@ function runCompilePipeline(
                 return val !== undefined ? String(val) : directive.raw;
             }
             case 'diagram': {
-                const diagramId = directive.diagramId ?? '';
-                return diagramNote(diagramId);
+                // The same reading and words as a `select: diagram` block; the picture is a note an exporter may draw.
+                const { embed, problems } = parseDiagramDirective(directive.diagramId ?? '');
+                if (!embed) {
+                    warnings.push(`${directive.raw}: ${problems.join('; ')}`);
+                    return `_[${directive.raw}: ${problems.join('; ')}]_`;
+                }
+                const picture = diagramDrawsPicture(embed) ? diagramNote(embed.ref) : '';
+                if (embed.include === 'diagram') return picture;
+                const model = ctx.modelView?.();
+                if (!model) {
+                    warnings.push(`${directive.raw}: no model view to read the diagram from`);
+                    return `${picture}_[${directive.raw}: no model view]_`;
+                }
+                const diagram = resolveDiagramRef(model, embed.ref);
+                if (!diagram) {
+                    warnings.push(`${directive.raw}: diagram "${embed.ref}" not found`);
+                    return `_[${directive.raw}: diagram "${embed.ref}" not found]_`;
+                }
+                return `${picture || '\n\n'}${diagramTextMarkdown(model, diagram, embed)}\n\n`;
             }
             case 'toc': {
                 // TOC is resolved after all other directives, so we use a placeholder

@@ -63,6 +63,9 @@ export type { QueuedProposal } from '../llm/proposal-queue.js';
 export type { AiClientCheck, AiClientId, AiClientStatus } from '../mcp/clients.js';
 export type { UserToolchainStatus, UserSettingReport } from '../toolchain/user-settings-status.js';
 
+// A diagram referenced from a document: read, checked, resolved and described the same way everywhere.
+export * from '../dhf/diagram-embed.js';
+
 // The Word document built from a DHF document (a real .docx; the `docx` package runs in a browser).
 export { docxToBlob, buildDocxDocument, fitToPage, WORD_TEXT_WIDTH_PX } from '../dhf/exporters/docx-document.js';
 export type {

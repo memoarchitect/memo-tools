@@ -37,10 +37,11 @@
 import { parseQuantity, unitTable } from '../model/quantity.js';
 import { convertQuantity } from '../model/quantity-core.js';
 import type { QueryContext } from './query-engine.js';
-import type { DiagramDTO, MemoElement, MemoModelDTO, MemoRelationship } from '../model/semantic.js';
+import type { MemoElement, MemoRelationship } from '../model/semantic.js';
 import * as yaml from 'yaml';
 import { toModelType } from '../model/naming.js';
 import { interfacesDocument, interfacesLayout } from '../analysis/interfaces-document.js';
+import { diagramEmbedFromQuery, diagramTextMarkdown, resolveDiagramRef, type DiagramInclude } from './diagram-embed.js';
 
 // ─── Query Block Schema ───────────────────────────────────────────────────────
 
@@ -94,7 +95,7 @@ export interface MemoQuerySpec {
     /** `select: diagram`: diagram id, shortId, or name. */
     ref?: string;
     /** `select: diagram`: what to include — `diagram` (default), `both`, `description`, or `full`. */
-    include?: 'diagram' | 'both' | 'description' | 'full';
+    include?: DiagramInclude;
     /** `select: diagram`: whether to show the diagram title/caption (default true). */
     caption?: boolean;
     /** `select: diagram`: optional preview height in pixels. */
@@ -145,36 +146,9 @@ const KNOWN_SELECTS = new Set<QuerySelect>(['elements', 'relationships', 'interf
 /** What a `select: interfaces` block may say, and how it may display. */
 const INTERFACE_KEYS = new Set(['select', 'of', 'with', 'ports', 'display', 'sections', 'group', 'empty', 'limit']);
 
-/** What a `select: diagram` block may say. */
-const DIAGRAM_KEYS = new Set(['select', 'ref', 'include', 'caption', 'height']);
-const DIAGRAM_INCLUDES = new Set(['diagram', 'both', 'description', 'full']);
-
 /** True when this spec asks for a diagram embed (`select: diagram`). */
 export function selectsDiagram(spec: MemoQuerySpec): boolean {
     return spec.select === 'diagram';
-}
-
-/** The problems with a `select: diagram` block, checked without a model. */
-function validateDiagramSpec(spec: MemoQuerySpec): string[] {
-    const problems: string[] = [];
-    for (const key of Object.keys(spec)) {
-        if (!DIAGRAM_KEYS.has(key)) {
-            problems.push(`\`${key}:\` does not apply to \`select: diagram\` (known: ${[...DIAGRAM_KEYS].sort().join(', ')})`);
-        }
-    }
-    if (typeof spec.ref !== 'string' || !spec.ref.trim()) {
-        problems.push('`select: diagram` needs `ref:`, the id, short id, or name of a diagram');
-    }
-    if (spec.include !== undefined && (typeof spec.include !== 'string' || !DIAGRAM_INCLUDES.has(spec.include))) {
-        problems.push(`unknown \`include: ${String(spec.include)}\` (known: diagram, both, description, full)`);
-    }
-    if (spec.caption !== undefined && typeof spec.caption !== 'boolean') {
-        problems.push('`caption:` must be true or false');
-    }
-    if (spec.height !== undefined && (typeof spec.height !== 'number' || !Number.isFinite(spec.height) || spec.height <= 0)) {
-        problems.push('`height:` must be a positive number');
-    }
-    return problems;
 }
 
 /** True when this spec asks for interfaces (`select: interfaces`), which the interfaces document renders. */
@@ -330,7 +304,7 @@ function diagnoseDottedPath(path: string, relationships: boolean): string | unde
  */
 export function validateQuerySpec(spec: MemoQuerySpec): string[] {
     if (selectsInterfaces(spec)) return validateInterfacesSpec(spec);
-    if (selectsDiagram(spec)) return validateDiagramSpec(spec);
+    if (selectsDiagram(spec)) return diagramEmbedFromQuery(spec as Record<string, unknown>).problems;
     const problems: string[] = [];
     const relationships = selectsRelationships(spec);
 
@@ -830,72 +804,24 @@ function renderInterfacesQuery(spec: MemoQuerySpec, ctx: QueryContext, where: st
     return `\n${result.markdown}\n`;
 }
 
-const normDiagramRef = (s: string | undefined) => (s ?? '').toLowerCase().replace(/[^a-z0-9]/g, '').replace(/view$/, '');
-
-function findDiagramByRef(model: MemoModelDTO, ref: string): DiagramDTO | undefined {
-    const diagrams = model.diagrams ?? [];
-    const wanted = normDiagramRef(ref);
-    const lower = ref.toLowerCase();
-    return diagrams.find(d => d.id === ref || d.shortId === ref)
-        ?? diagrams.find(d => d.id.toLowerCase() === lower || d.shortId?.toLowerCase() === lower || d.name.toLowerCase() === lower)
-        ?? diagrams.find(d => normDiagramRef(d.id) === wanted || normDiagramRef(d.name) === wanted)
-        ?? diagrams.find(d => wanted.length >= 6 && (normDiagramRef(d.name).includes(wanted) || normDiagramRef(d.id).includes(wanted)));
-}
-
-function mdCell(text: unknown): string {
-    const s = text === undefined || text === null ? '' : String(text).trim();
-    return s ? s.replace(/\s+/g, ' ').replace(/\|/g, '\\|') : '—';
-}
-
-/** A `select: diagram` block, emitting a diagram note, authored view description, and/or exposed elements table. */
+/**
+ * A `select: diagram` block. The picture is a note here (the command line draws
+ * none); the description and elements table are the words every surface writes.
+ */
 function renderDiagramQuery(spec: MemoQuerySpec, ctx: QueryContext, where: string): string {
-    const problems = validateDiagramSpec(spec);
-    if (problems.length > 0) throw new MemoQueryError(problems.join('; '), where);
+    const { embed, problems } = diagramEmbedFromQuery(spec as Record<string, unknown>);
+    if (!embed) throw new MemoQueryError(problems.join('; '), where);
 
-    const ref = spec.ref!.trim();
-    const include = spec.include ?? 'diagram';
-    const hideCaption = spec.caption === false;
-    const note = `\n\n> **[Diagram: ${ref}]** _(diagram embed — run \`memo-architect dev\` to view)_\n\n`;
-    if (include === 'diagram') return note;
+    const note = `\n\n> **[Diagram: ${embed.ref}]** _(diagram embed — run \`memo-architect dev\` to view)_\n\n`;
+    if (embed.include === 'diagram') return note;
 
     const model = ctx.modelView?.();
     if (!model) throw new MemoQueryError('`select: diagram` needs the model view, which this caller did not provide', where);
-    const diagram = findDiagramByRef(model, ref);
-    if (!diagram) throw new MemoQueryError(`diagram "${ref}" not found`, where);
+    const diagram = resolveDiagramRef(model, embed.ref);
+    if (!diagram) throw new MemoQueryError(`diagram "${embed.ref}" not found`, where);
 
-    const viewEl = diagram.elementId ? model.elements[diagram.elementId] : undefined;
-    const rawDesc = diagram.description?.trim()
-        || viewEl?.doc?.trim()
-        || (typeof viewEl?.attributes?.shortDescription === 'string' ? viewEl.attributes.shortDescription.trim() : '')
-        || '';
-
-    const heading = include === 'description' && !hideCaption ? `#### ${diagram.name}\n\n` : '';
-    const descMd = `${heading}${rawDesc || '_No description authored on this view._'}`;
-    if (include === 'description') return `\n\n${descMd}\n\n`;
-
-    const parts: string[] = [note.trim(), descMd];
-    if (include === 'full') {
-        const seen = new Set<string>();
-        const elements: MemoElement[] = [];
-        for (const id of diagram.elementIds ?? []) {
-            if (seen.has(id)) continue;
-            seen.add(id);
-            const el = model.elements[id];
-            if (el) elements.push(el);
-        }
-        elements.sort((a, b) => (a.name || a.id).localeCompare(b.name || b.id));
-        if (elements.length === 0) {
-            parts.push('_No elements exposed on this view._');
-        } else {
-            const tableLines = [
-                '| Element | Kind | Description |',
-                '| --- | --- | --- |',
-                ...elements.map(el => `| ${mdCell(el.name || el.id)} | ${mdCell(el.kind)} | ${mdCell(el.doc)} |`),
-            ];
-            parts.push(tableLines.join('\n'));
-        }
-    }
-    return `\n\n${parts.join('\n\n')}\n\n`;
+    const text = diagramTextMarkdown(model, diagram, embed);
+    return embed.include === 'description' ? `\n\n${text}\n\n` : `${note}${text}\n\n`;
 }
 
 export function processMemoQueryBlocks(
