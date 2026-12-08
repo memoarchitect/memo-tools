@@ -40,10 +40,18 @@ const record = (name: string, itemType: string, commit: string, id: number, cont
     }
     #ReleaseOf dependency from ${name} to ${itemType};${contains.length ? `\n    #Contains dependency from ${name} to ${contains.join(', ')};` : ''}`;
 
-export function createFamilyRepo(): FamilyRepo {
+/**
+ * `extraFiles` are written before the first commit, so every commit holds them: a suite that needs one more
+ * element in each release (a view to draw, say) adds it without changing the family the other suites read.
+ */
+export function createFamilyRepo(extraFiles: Record<string, string> = {}): FamilyRepo {
     const source = resolve(__dirname, '../../../../../../memo/examples/robot-cell-family');
     const root = realpathSync(mkdtempSync(join(tmpdir(), 'memo-family-')));
     cpSync(source, root, { recursive: true, filter: path => !path.includes('/.memo') });
+    for (const [path, text] of Object.entries(extraFiles)) {
+        mkdirSync(dirname(join(root, path)), { recursive: true });
+        writeFileSync(join(root, path), text);
+    }
     for (const [path, text] of Object.entries(releaseFiles())) {
         if (path.endsWith('release_records.sysml')) continue;
         mkdirSync(dirname(join(root, path)), { recursive: true });

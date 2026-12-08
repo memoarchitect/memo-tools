@@ -21,6 +21,7 @@ import type { Diagnostic } from '../toolchain/diagnostic.js';
 import type { ProviderRegistry } from '../toolchain/registry.js';
 import { loadProjectModel } from '../toolchain/project-model.js';
 import { validateProject } from '../toolchain/project-validation.js';
+import { computeWorkspaceMembership, workspaceMembershipToDTO } from '../model/workspace-membership.js';
 
 
 export interface ProjectSnapshot {
@@ -77,6 +78,27 @@ export function forgetLastGoodModel(projectRoot?: string): void {
 export function viewerModel(semanticModel: MemoModel, kindRegistry?: KindRegistry): MemoModelDTO {
     const derived = deriveModelViews(semanticModel, kindRegistry);
     return modelToDTO(semanticModel, { viewpoints: [...derived.viewpoints], architectureLayers: undefined, diagrams: [...derived.diagrams] });
+}
+
+/**
+ * The model as an exported document reads it: the viewer's model, with the ontology's kinds and relationships and
+ * the workspaces, so a document compiled on the command line says what the Architect's preview says. A
+ * `select: diagram` block, a `{{diagram:…}}` directive and an interfaces section all read it; without the derived
+ * views every diagram reference is reported missing.
+ */
+export function documentModelView(semanticModel: MemoModel, registries?: BuilderRegistries): MemoModelDTO {
+    const derived = deriveModelViews(semanticModel, registries?.kindRegistry);
+    return modelToDTO(semanticModel, {
+        viewpoints: [...derived.viewpoints],
+        diagrams: [...derived.diagrams],
+        registries: registries ? {
+            relationships: registries.relationshipRegistry?.toDefinitionDTOs() ?? [],
+            kinds: registries.kindRegistry?.toDefinitionDTOs() ?? [],
+        } : undefined,
+        workspaceMembership: registries?.kindRegistry && registries.relationshipRegistry
+            ? workspaceMembershipToDTO(computeWorkspaceMembership(semanticModel, registries), semanticModel)
+            : undefined,
+    });
 }
 
 /**

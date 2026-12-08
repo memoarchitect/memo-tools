@@ -4,11 +4,11 @@
 // Replaces the M58 stub with Phase 13 implementation.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { computeWorkspaceMembership, selectWorkspace, workspaceMembershipToDTO, type WorkspaceScope } from '../model/workspace-membership.js';
-import { modelToDTO, type MemoModelDTO } from '../model/semantic.js';
+import { computeWorkspaceMembership, selectWorkspace, type WorkspaceScope } from '../model/workspace-membership.js';
+import type { MemoModelDTO } from '../model/semantic.js';
 import { narrowModel } from '../model/narrow-model.js';
 import { compileDeviceDhf } from '../dhf/device-dhf.js';
-import { viewerModel } from '../operations/project-snapshot.js';
+import { documentModelView, viewerModel } from '../operations/project-snapshot.js';
 import type { BuilderRegistries } from '../model/complete-model.js';
 import { resolve, dirname } from 'node:path';
 import { writeFileSync, mkdirSync, existsSync, rmSync, readdirSync } from 'node:fs';
@@ -84,17 +84,11 @@ async function loadModel(workspaceName?: string): Promise<LoadedModel> {
     // not in the model, which is exactly what makes it worth reporting.
     const standardsReport = buildStandardsReport({ model, registries: ontologyRegistries, projectRoot: cwd });
     const queryCtx = createQueryContext(model, validation, completeness, config, standardsReport, workspace);
-    // The model as the Architect reads it, with the ontology's kinds and the workspaces: what an interfaces section
-    // renders from, so the exported document says what the preview says. Built on first use.
+    // The model as the Architect reads it, with its views, the ontology's kinds and the workspaces: what a diagram
+    // reference and an interfaces section render from, so the exported document says what the preview says. Built
+    // on first use.
     let view: MemoModelDTO | undefined;
-    queryCtx.modelView = () => view ??= modelToDTO(model, {
-        registries: ontologyRegistries ? {
-            relationships: ontologyRegistries.relationshipRegistry?.toDefinitionDTOs() ?? [],
-            kinds: ontologyRegistries.kindRegistry?.toDefinitionDTOs() ?? [],
-        } : undefined,
-        workspaceMembership: ontologyRegistries?.kindRegistry && ontologyRegistries.relationshipRegistry
-            ? workspaceMembershipToDTO(computeWorkspaceMembership(model, ontologyRegistries), model) : undefined,
-    });
+    queryCtx.modelView = () => view ??= documentModelView(model, ontologyRegistries);
 
     return { model, config, validation, completeness, dhfConfig, queryCtx, workspace, projectRoot: dirname(configPath), kindRegistry: ontologyRegistries?.kindRegistry };
 }

@@ -20,7 +20,14 @@ describe.runIf(compilerConfigured && examplesPresent)('the design history of a r
     const read = (result: DeviceDhfResult, release: string, path: string) => readFileSync(join(result.outputDir, release, path), 'utf8');
 
     beforeAll(async () => {
-        repo = createFamilyRepo();
+        // One view, so a document's diagram reference has something to resolve in the release it is drawn from.
+        repo = createFamilyRepo({ 'model/catalog/views/device_dhf_view.sysml': `package robot_cell_family_device_dhf_view {
+    private import memo_viewpoints_definitions::*;
+    private import memo_core_common::MemoIdentity;
+    view someView : MemoDiagramView {
+        @MemoIdentity { :>> label = "Some view"; }
+    }
+}` });
         working = await loadProjectModel({ projectRoot: repo.root, config, cache: false });
         scratch = realpathSync(mkdtempSync(join(tmpdir(), 'memo-device-')));
         custom = join(scratch, 'templates');

@@ -29,10 +29,11 @@ import { compileMarkdownDocument } from './document-compiler.js';
 import { createQueryContext } from './query-engine.js';
 import { DiagramPictures, type DiagramRenderer } from './diagram-images.js';
 import { listBuiltinTemplates } from './template-resolver.js';
-import { viewerModel } from '../operations/project-snapshot.js';
+import { documentModelView, viewerModel } from '../operations/project-snapshot.js';
 import { buildStandardsReport } from '../commands/standards.js';
 import type { MEMOConfig } from '../model/config.js';
 import { narrowModel } from '../model/narrow-model.js';
+import type { MemoModelDTO } from '../model/semantic.js';
 import { withContentPackageRoot } from '../model/paths.js';
 import { buildForRecord, ontologyRootAt } from '../model/pinned.js';
 import type { MemoModel } from '../model/semantic.js';
@@ -195,6 +196,10 @@ export async function compileDeviceDhf(options: DeviceDhfOptions): Promise<Devic
             model: kept, registries: pinned.registries, projectRoot: built.build.projectDir, regimeOverride: [jurisdiction],
         }));
         const ctx = createQueryContext(kept, validation, completeness, config, standards, workspace);
+        // The release's model as the Architect reads it, from the commit's own ontology: what a diagram reference and an
+        // interfaces section render from. Built on first use, once per release.
+        let view: MemoModelDTO | undefined;
+        ctx.modelView = () => view ??= documentModelView(kept, pinned.registries);
         const dhfConfig = loadDhfConfigV2(built.build.projectDir) ?? ({} as never);
 
         const documents: DeviceDocument[] = [];
