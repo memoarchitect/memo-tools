@@ -2,6 +2,10 @@
 
 Versioned under [semantic versioning](https://semver.org/). Before 1.0 a breaking change to the ontology raises the minor number; any other release raises the patch. Every release is tagged in the repository. The notes for all three packages are also on [memoarchitect.com/releases.html](https://memoarchitect.com/releases.html).
 
+## Unreleased
+
+- **Fixed.** `memo-architect export dhf` and the export of a regulated device give each document the model's views (`documentModelView`). In 0.26.0 the command-line export read a model without them, so every `select: diagram` block and `{{diagram:…}}` directive reported its view missing, and the device export resolved neither diagram references nor interface sections.
+
 ## 0.26.0
 
 Read the [0.26 project and automation guide](start/release-0.26.md) for setup, migration, validation and document workflows.

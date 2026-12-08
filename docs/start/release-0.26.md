@@ -235,7 +235,7 @@ See [export and sharing](../tasks/export.md).
 | SysIDE Python cannot import `syside` | Check the interpreter selected by the provider. |
 | Explicit provider fails | Check `compile --probe`; install or configure that provider. |
 | Model compiles but new rules fail | Explain the rule; review ownership, timing and deployment information. |
-| Diagram embed reports a missing view | Check the reference against authored views, including description-only embeds. |
+| Diagram embed reports a missing view | Check the reference against authored views, including description-only embeds. In 0.26.0, `memo-architect export dhf` reports every view missing, existing ones included; the preview is not affected. This is fixed after 0.26.0; see the [release notes](../release-notes.md#unreleased). |
 | Interface section reports gaps | Correct the part or port information in the model. |
 | Exported artifact has unexpected scope | Check the workspace or device selection and document identity. |
 
