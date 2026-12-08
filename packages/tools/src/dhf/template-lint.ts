@@ -25,6 +25,7 @@ import {
     endpointOf, RELATIONSHIP_FIELDS, type MemoQuerySpec,
 } from './query-executor.js';
 import { parseMemoStandards, validateStandardsSpec } from './standards-block.js';
+import { parseDiagramDirective } from './diagram-embed.js';
 import type { KindRegistry } from '../model/kind-registry.js';
 import type { RelationshipRegistry } from '../model/relationship-registry.js';
 import { toModelType } from '../model/naming.js';
@@ -74,6 +75,7 @@ const BUILT_IN_FIELDS = new Set(['name', 'id', 'kind', 'layer', 'doc', 'descript
 
 const QUERY_BLOCK_RE = /```memo-query\r?\n([\s\S]*?)```/g;
 const STANDARDS_BLOCK_RE = /```memo-standards\r?\n([\s\S]*?)```/g;
+const DIAGRAM_DIRECTIVE_RE = /\{\{diagram:([^}]*)\}\}/g;
 const INCLUDE_RE = /\{\{include:([^}]+)\}\}/g;
 
 // ─── Attribute discovery ──────────────────────────────────────────────────────
@@ -210,7 +212,8 @@ function lintQueryBlock(
     // exist only in a project's model.
     if (selectsInterfaces(spec)) return;
 
-    // A diagram block names a view by id or name; structural validation ran above.
+    // A diagram block names a view, and views exist only in a project's model (a template's ref is
+    // matched loosely against each project's views): what it says is checked above, the view at compile time.
     if (selectsDiagram(spec)) return;
 
     // 2. Compliance content must never be selected by matching text.
@@ -485,6 +488,16 @@ export function lintTemplateContent(
                 rule: 'standards-directive',
                 message: error instanceof Error ? error.message : String(error),
             });
+        }
+    }
+
+    // `{{diagram:…}}` takes the options a `select: diagram` block does, checked the same way. Its view, like the
+    // block's, is resolved against a project's model when the document compiles.
+    for (const m of body.matchAll(DIAGRAM_DIRECTIVE_RE)) {
+        if (isCommentedOut(commented, m.index!)) continue;
+        const { problems } = parseDiagramDirective(m[1]);
+        for (const problem of problems) {
+            findings.push({ severity: 'error', template: templateId, file, rule: 'diagram-directive', message: `${m[0]}: ${problem}` });
         }
     }
 

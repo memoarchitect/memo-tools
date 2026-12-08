@@ -420,4 +420,12 @@ describe('diagram query rules', () => {
         ));
         expect(rules(lint(raw, ONTOLOGY))).toContain('query-unexecutable');
     });
+
+    it('checks {{diagram:…}} options as it checks the block', () => {
+        expect(lint(template('{{diagram:software-architecture include=both height=420}}'), ONTOLOGY)).toEqual([]);
+        const found = lint(template('{{diagram:software-architecture include=bogus frameless=true}}'), ONTOLOGY);
+        expect(rules(found)).toEqual(['diagram-directive', 'diagram-directive']);
+        expect(found.map(f => f.message).join()).toMatch(/unknown `include=bogus`/);
+        expect(lint(template('<!-- {{diagram:x include=bogus}} -->'), ONTOLOGY)).toEqual([]);
+    });
 });

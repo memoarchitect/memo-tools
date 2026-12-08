@@ -516,4 +516,9 @@ describe('select: diagram', () => {
         const md = ['```memo-query', 'select: diagram', 'ref: VIEW-MISSING', 'include: description', '```'].join('\n');
         expect(() => processMemoQueryBlocks(md, ctx)).toThrow(/diagram "VIEW-MISSING" not found/);
     });
+
+    it('throws for a missing view with the default include too', () => {
+        const md = ['```memo-query', 'select: diagram', 'ref: VIEW-MISSING', '```'].join('\n');
+        expect(() => processMemoQueryBlocks(md, makeDtoCtx())).toThrow(/diagram "VIEW-MISSING" not found/);
+    });
 });

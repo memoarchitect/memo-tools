@@ -813,12 +813,15 @@ function renderDiagramQuery(spec: MemoQuerySpec, ctx: QueryContext, where: strin
     if (!embed) throw new MemoQueryError(problems.join('; '), where);
 
     const note = `\n\n> **[Diagram: ${embed.ref}]** _(diagram embed — run \`memo-architect dev\` to view)_\n\n`;
-    if (embed.include === 'diagram') return note;
-
     const model = ctx.modelView?.();
-    if (!model) throw new MemoQueryError('`select: diagram` needs the model view, which this caller did not provide', where);
+    // With no model view the picture is still a note an exporter may draw; nothing can be checked or described.
+    if (!model) {
+        if (embed.include === 'diagram') return note;
+        throw new MemoQueryError('`select: diagram` needs the model view, which this caller did not provide', where);
+    }
     const diagram = resolveDiagramRef(model, embed.ref);
     if (!diagram) throw new MemoQueryError(`diagram "${embed.ref}" not found`, where);
+    if (embed.include === 'diagram') return note;
 
     const text = diagramTextMarkdown(model, diagram, embed);
     return embed.include === 'description' ? `\n\n${text}\n\n` : `${note}${text}\n\n`;

@@ -235,9 +235,10 @@ function runCompilePipeline(
                     return `_[${directive.raw}: ${problems.join('; ')}]_`;
                 }
                 const picture = diagramDrawsPicture(embed) ? diagramNote(embed.ref) : '';
-                if (embed.include === 'diagram') return picture;
                 const model = ctx.modelView?.();
                 if (!model) {
+                    // The picture is still a note an exporter may draw; nothing can be checked or described.
+                    if (embed.include === 'diagram') return picture;
                     warnings.push(`${directive.raw}: no model view to read the diagram from`);
                     return `${picture}_[${directive.raw}: no model view]_`;
                 }
@@ -246,6 +247,7 @@ function runCompilePipeline(
                     warnings.push(`${directive.raw}: diagram "${embed.ref}" not found`);
                     return `_[${directive.raw}: diagram "${embed.ref}" not found]_`;
                 }
+                if (embed.include === 'diagram') return picture;
                 return `${picture || '\n\n'}${diagramTextMarkdown(model, diagram, embed)}\n\n`;
             }
             case 'toc': {

@@ -94,4 +94,18 @@ describe('{{diagram:…}} on the command line', () => {
         const missing = await compile('{{diagram:VIEW-MISSING include=description}}');
         expect(missing.warnings.join()).toMatch(/diagram "VIEW-MISSING" not found/);
     });
+
+    it('reports a missing view for the picture alone too, and leaves no note to draw', async () => {
+        const { markdown, warnings } = await compile('{{diagram:VIEW-MISSING}}');
+        expect(warnings.join()).toMatch(/diagram "VIEW-MISSING" not found/);
+        expect(diagramNoteRefs(markdown)).toEqual([]);
+    });
+
+    it('keeps the note when there is no model view to check against', async () => {
+        const { markdown, warnings } = await compileMarkdownContent({
+            content: '{{diagram:VIEW-MISSING}}', ctx: {} as QueryContext, config: {} as never,
+        });
+        expect(diagramNoteRefs(markdown)).toEqual(['VIEW-MISSING']);
+        expect(warnings).toEqual([]);
+    });
 });
