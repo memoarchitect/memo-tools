@@ -63,6 +63,7 @@ site_dir: site
 nav:
   - Start Here:
       - What MEMO Tools Is: index.md
+      - 0.26 Project and Automation Guide: start/release-0.26.md
       - Prerequisites: start/prerequisites.md
       - Install and Create a Project: start/install.md
       - Install and Configure SysIDE: start/syside.md

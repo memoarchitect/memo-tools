@@ -105,9 +105,9 @@ be checked against a different toolchain without editing its settings:
 memo validate --toolchain.validator syside --toolchain.syside.diagnose all
 ```
 
-Use the built-in providers for the simplest local workflow; they need nothing
-installed. Select external tools when their compatibility or packaging
-behaviour is part of the project's required evidence.
+The compiler needs its provider's runtime: SysIDE's Python API or OpenSysML's
+packaged service. KPAR packaging additionally needs SysAnd. Use
+`memo compile --probe` to check which tools are available.
 
 ### `toolchain.compiler`: one setting for the SysML compiler
 
@@ -115,7 +115,7 @@ behaviour is part of the project's required evidence.
 together:
 
 ```yaml
-# the project's settings (or yours, to override it: memo-architect config set compiler syside)
+# the project's settings; personal settings supply the default when the project names none
 toolchain:
   compiler: syside
 ```
@@ -139,19 +139,19 @@ needs it. An explicit `toolchain.validator` or `toolchain.lowering` overrides
 its role.
 
 **The project names the compiler, and you can override it.** The toolchain is read
-from three layers, each beating the one before:
+from four layers, each beating the one before:
 
-1. the project's settings file, which names the compiler it uses;
-2. your own settings: `toolchain.compiler` in `~/.config/memo/settings.yaml`
-   (`$XDG_CONFIG_HOME/memo/settings.yaml`, or `$MEMO_CONFIG_DIR/settings.yaml`),
-   which `MEMO_TOOLCHAIN_COMPILER` overrides for CI and scripts;
-3. the command line's `--toolchain.*` flags.
+1. your own settings: `toolchain.compiler` in `~/.config/memo/settings.yaml`
+   (`$XDG_CONFIG_HOME/memo/settings.yaml`, or `$MEMO_CONFIG_DIR/settings.yaml`);
+2. the project's settings file;
+3. `MEMO_TOOLCHAIN_COMPILER`, for CI and scripts;
+4. the command line's `--toolchain.*` flags.
 
 Switching compilers for yourself is one setting and edits no project. A layer that
 names a `compiler` decides both roles it fills: it drops the explicit `validator`
 and `lowering` the layers below it set, so `--toolchain.compiler=syside` overrides a
-project that names both. With every layer silent, nothing is chosen and the command
-fails, saying how to choose one.
+project that names both. With every layer silent, MEMO uses SysIDE Pro where
+installed and OpenSysML otherwise.
 
 To try a project against SysIDE without editing its settings:
 

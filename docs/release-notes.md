@@ -4,6 +4,8 @@ Versioned under [semantic versioning](https://semver.org/). Before 1.0 a breakin
 
 ## 0.26.0
 
+Read the [0.26 project and automation guide](start/release-0.26.md) for setup, migration, validation and document workflows.
+
 - **Changed.** The AADL counterparts and the middleware packages are read from the ontology's core and `src/middleware/` (memo 0.26.0). The SysIDE stage 1 loads the standard library through `Environment.from_stdlib_files`, and the OpenSysML provider adapts the verbatim `aadl.library` files in memory, so both compilers resolve them.
 - **Added.** `interfacesDocument` writes a part's interfaces for the app and the command line alike, from a `memo-query` block with `select: interfaces` or the `{{interfaces:A | B | ports=…}}` shorthand: an overview, a port table grouped by type, each port described (what it carries, which way, in its type's `MemoDirectionWords`), the connected parts, the part's characteristics and the gaps in the model. A block chooses and orders the sections (`sections:`, `group:`), and `ports:` takes port types, several separated by commas, subtypes included.
 - **Added.** `select: diagram` in a `memo-query` block and `{{diagram:ref include=… caption=… height=…}}` place a view in a document: the picture, its description, both, or both with a table of the elements it exposes (`dhf/diagram-embed.ts`, shared with Architect). Both forms are checked alike; an unknown option, a bad value or a `ref` that names no view in the model is reported, in every include mode. Template lint checks `{{diagram:…}}` options.

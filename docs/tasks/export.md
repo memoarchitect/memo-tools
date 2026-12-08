@@ -7,7 +7,7 @@ Choose an output based on the consumer.
 | Script or data pipeline | `memo-architect export json` | Semantic model JSON |
 | Graph tooling | `memo-architect export dot` | Graphviz DOT |
 | Design-history review | `memo-architect export dhf` | HTML, Markdown, or DOCX documents |
-| SysML package consumer | `memo pack` | KPAR archive |
+| SysML package consumer | `memo pack` with `toolchain.packager: sysand` | KPAR archive |
 | Ontology consumer | `memo-architect ontology export` | OWL or SysAnd-oriented output |
 
 ## Model exports
@@ -36,6 +36,8 @@ quality process; generation is not approval.
 memo pack --output build/my-device.kpar
 ```
 
-If `toolchain.packager` is `sysand`, packaging delegates to SysAnd. Keep the
+If `toolchain.packager` is `sysand`, packaging delegates to SysAnd and writes a KPAR archive.
+The `internal` provider writes a `.memo-bundle`, which is a different format.
+Keep the
 toolchain version and project configuration with release evidence so the
 artifact can be reproduced.
