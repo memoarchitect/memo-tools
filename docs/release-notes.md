@@ -2,6 +2,10 @@
 
 Versioned under [semantic versioning](https://semver.org/). Before 1.0 a breaking change to the ontology raises the minor number; any other release raises the patch. Every release is tagged in the repository. The notes for all three packages are also on [memoarchitect.com/releases.html](https://memoarchitect.com/releases.html).
 
+## Unreleased
+
+- **Changed.** The default compiler, used when no project, user setting, environment variable or flag names one, is SysIDE Pro (`syside`) where it is installed, else sysml-toolkit (`sysml-toolkit`) where `@sysml/wasm` is installed, else OpenSysML. A project, user setting, `MEMO_TOOLCHAIN_COMPILER` or `--toolchain.compiler` still chooses another.
+
 ## 0.26.1
 
 - **Added.** The [0.26 project and automation guide](start/release-0.26.md): setup, compiler selection, migration, validation, model queries, exports and packaging.

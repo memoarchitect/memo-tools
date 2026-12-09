@@ -37,7 +37,7 @@ describe('role resolution', () => {
         const registry = createDefaultRegistry();
         const effective = resolveToolchain(config(), registry);
         const chosen = defaultCompiler(undefined, registry);
-        expect(['syside', 'opensysml']).toContain(chosen);
+        expect(['syside', 'sysml-toolkit', 'opensysml']).toContain(chosen);
         expect(effective.selections).toEqual([
             { role: 'validator', provider: chosen, source: 'default' },
             { role: 'lowering', provider: chosen, source: 'default' },
@@ -46,20 +46,28 @@ describe('role resolution', () => {
         expect(() => effective.packager).toThrow(/Set toolchain\.packager/);
     });
 
-    it('defaults to SysIDE Pro where it is installed, else OpenSysML, unasked', () => {
+    it('defaults to SysIDE Pro where it is installed, else sysml-toolkit, else OpenSysML, unasked', () => {
         const probed: string[] = [];
         const stub = (id: string, role: 'validator' | 'lowering', available: boolean) => ({
             id, role, capabilities: [],
             probe: () => { probed.push(`${id} ${role}`); return { available, transport: 'process' as const }; },
             create: () => { throw new Error('not run'); },
         }) as unknown as ValidatorDescriptor & LoweringDescriptor;
-        const withPro = (installed: boolean) => new ProviderRegistry()
-            .register(stub('syside', 'validator', installed)).register(stub('syside', 'lowering', installed))
+        const installed = (pro: boolean, toolkit: boolean) => new ProviderRegistry()
+            .register(stub('sysml-toolkit', 'validator', toolkit)).register(stub('sysml-toolkit', 'lowering', toolkit))
+            .register(stub('syside', 'validator', pro)).register(stub('syside', 'lowering', pro))
             .register(stub('opensysml', 'validator', false)).register(stub('opensysml', 'lowering', false));
-        expect(resolveToolchain(config(), withPro(true)).lowering).toBe('syside');
-        expect(resolveToolchain(config(), withPro(false)).lowering).toBe('opensysml');
+        expect(resolveToolchain(config(), installed(true, true)).lowering).toBe('syside');
+        expect(resolveToolchain(config(), installed(false, true)).lowering).toBe('sysml-toolkit');
+        expect(resolveToolchain(config(), installed(false, false)).lowering).toBe('opensysml');
         // OpenSysML is the last resort, so it is never asked whether it is there.
         expect(probed.some(p => p.startsWith('opensysml'))).toBe(false);
+    });
+
+    it('lets a project, or a user, name another compiler over the default', () => {
+        const registry = createDefaultRegistry();
+        expect(resolveToolchain(config({ compiler: 'opensysml' }), registry).lowering).toBe('opensysml');
+        expect(resolveToolchain(config({ compiler: 'syside' }), registry).validator).toBe('syside');
     });
 
     it('names each compiler as a panel shows it', () => {

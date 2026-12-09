@@ -6,9 +6,9 @@ API JSON) to one of three interchangeable compiler providers:
 
 | Compiler | Provider ID | License / Distribution | Runtime Transport | Install Footprint | Best For |
 | --- | --- | --- | --- | --- | --- |
-| [**SysIDE Pro**](syside.md) | `syside` | Commercial (Sensmetry license key required) | `syside` CLI + Python Automator API | Separate Python 3.12+ (`uv tool install syside`) | Teams already licensed for SysIDE Pro; current MEMO recommended default |
+| [**SysIDE Pro**](syside.md) | `syside` | Commercial (Sensmetry license key required) | `syside` CLI + Python Automator API | Separate Python 3.12+ (`uv tool install syside`) | Teams already licensed for SysIDE Pro; MEMO's default where installed |
 | [**OpenSysML**](opensysml.md) | `opensysml` | Open source (Open-MBEE) | Bundled `sysml-grpc` daemon | Installed automatically with `@memoarchitect/tools` | Zero-setup open-source compilation and CI without a license key |
-| [**sysml-toolkit (Rust)**](sysml-toolkit.md) | `sysml-toolkit` | Open source (Open-MBEE, Rust / WASM) | In-process WebAssembly (`@sysml/wasm`) | Optional external `@sysml/wasm` tarball (no daemon, no Python) | Fast in-process open-source compilation with bundled OMG stdlib snapshot |
+| [**sysml-toolkit (Rust)**](sysml-toolkit.md) | `sysml-toolkit` | Open source (Open-MBEE, Rust / WASM) | In-process WebAssembly (`@sysml/wasm`) | Optional external `@sysml/wasm` tarball (no daemon, no Python) | Fast in-process open-source compilation with bundled OMG stdlib snapshot; MEMO's default where installed and SysIDE Pro is not |
 
 Every provider produces the same Stage 1 API JSON contract, so your SysML v2
 models, views, matrices, traceability, and DHF exports remain identical regardless
@@ -45,7 +45,9 @@ MEMO resolves the active compiler in this order (highest precedence first):
    ```bash
    memo-architect config set compiler sysml-toolkit
    ```
-5. **Built-in recommended default** (`syside`).
+5. **Built-in default**, when none of the above names one: `syside` where SysIDE
+   Pro is installed, else `sysml-toolkit` where `@sysml/wasm` is installed, else
+   `opensysml`, which ships with MEMO.
 
 ## Check what MEMO sees
 
